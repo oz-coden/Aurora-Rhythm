@@ -9,27 +9,23 @@ namespace AuroraRhythm.Models
         public float bgmVolume = 1.0f;
         public float seVolume = 1.0f;
         
-        // Chart Path to Audio Path mappings
-        public List<SongMapping> songMappings = new List<SongMapping>();
-        
-        // Chart Path to Offset mappings (in ms)
-        public List<OffsetMapping> offsets = new List<OffsetMapping>();
+        // List of all charts added by the user
+        public List<RegisteredChart> registeredCharts = new List<RegisteredChart>();
 
-        // Rating
+        // Overall User Rating
         public float userRating = 0f;
     }
 
     [Serializable]
-    public class SongMapping
+    public class RegisteredChart
     {
         public string chartPath;
         public string audioPath;
-    }
-
-    [Serializable]
-    public class OffsetMapping
-    {
-        public string chartPath;
-        public int offsetMs;
+        
+        // Offset to sync audio and chart (in ms). 
+        public int offsetMs = 0;
+        
+        // Per-song volume multiplier (0.0 to 1.0)
+        public float volume = 1.0f;
     }
 }
