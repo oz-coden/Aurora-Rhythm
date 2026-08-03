@@ -1,0 +1,94 @@
+using UnityEngine;
+
+namespace AuroraRhythm.Game
+{
+    public enum JudgementType
+    {
+        Aurora, // Perfect
+        Great,
+        Good,
+        Miss
+    }
+
+    public class JudgementManager : MonoBehaviour
+    {
+        public static JudgementManager Instance { get; private set; }
+
+        // Windows in milliseconds
+        public float AuroraWindow = 40f;
+        public float GreatWindow = 80f;
+        public float GoodWindow = 120f;
+        
+        public int Combo { get; private set; }
+        public int Score { get; private set; }
+        
+        private int _totalNotes = 0;
+        private int _judgedNotes = 0;
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        public void Init(int totalNotes)
+        {
+            _totalNotes = totalNotes;
+            _judgedNotes = 0;
+            Combo = 0;
+            Score = 0;
+        }
+
+        public void JudgeTap(double hitTimeMs, double targetTimeMs)
+        {
+            double diff = hitTimeMs - targetTimeMs;
+            double absDiff = System.Math.Abs(diff);
+            bool isFast = diff < 0;
+
+            JudgementType result;
+
+            if (absDiff <= AuroraWindow)
+            {
+                result = JudgementType.Aurora;
+                Combo++;
+            }
+            else if (absDiff <= GreatWindow)
+            {
+                result = JudgementType.Great;
+                Combo++;
+            }
+            else if (absDiff <= GoodWindow)
+            {
+                result = JudgementType.Good;
+                Combo = 0;
+            }
+            else
+            {
+                result = JudgementType.Miss;
+                Combo = 0;
+            }
+
+            ProcessJudgement(result, isFast, absDiff);
+        }
+
+        public void JudgeMiss()
+        {
+            Combo = 0;
+            ProcessJudgement(JudgementType.Miss, false, 0);
+        }
+
+        private void ProcessJudgement(JudgementType type, bool isFast, double diffMs)
+        {
+            _judgedNotes++;
+            
+            if (type != JudgementType.Miss)
+            {
+                string timing = isFast ? "FAST" : "LATE";
+                Debug.Log($"Judgement: {type} ({timing} {diffMs:F1}ms) - Combo: {Combo}");
+            }
+            else
+            {
+                Debug.Log("Judgement: MISS - Combo Broken!");
+            }
+        }
+    }
+}

@@ -1,0 +1,99 @@
+using UnityEngine;
+using System.Collections.Generic;
+using AuroraRhythm.Models;
+
+namespace AuroraRhythm.Game
+{
+    public class NoteController : MonoBehaviour
+    {
+        public static NoteController Instance { get; private set; }
+
+        public GameObject TapNotePrefab;
+        public GameObject LongNotePrefab;
+
+        private Queue<NoteData> _unspawnedNotes = new Queue<NoteData>();
+        private List<NoteObject> _activeNotes = new List<NoteObject>();
+
+        // How many milliseconds in advance to spawn a note
+        public double SpawnAdvanceMs = 2000.0;
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        public void InitNotes(List<NoteData> notes)
+        {
+            notes.Sort((a, b) => a.time.CompareTo(b.time));
+            _unspawnedNotes = new Queue<NoteData>(notes);
+            _activeNotes.Clear();
+        }
+
+        private void Update()
+        {
+            if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
+
+            double currentTime = PlayManager.Instance.CurrentTimeMs;
+
+            // Spawn notes
+            while (_unspawnedNotes.Count > 0 && _unspawnedNotes.Peek().time <= currentTime + SpawnAdvanceMs)
+            {
+                NoteData nextNote = _unspawnedNotes.Dequeue();
+                SpawnNote(nextNote);
+            }
+        }
+
+        private void SpawnNote(NoteData data)
+        {
+            // For now, spawn dummy if prefabs aren't set
+            GameObject prefab = data.GetNoteType() == NoteType.Tap ? TapNotePrefab : LongNotePrefab;
+            
+            GameObject go;
+            if (prefab != null)
+            {
+                go = Instantiate(prefab, transform);
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.transform.SetParent(transform);
+                go.transform.localScale = new Vector3(data.width * 1.5f, 0.2f, 0.5f);
+            }
+
+            NoteObject noteObj = go.GetComponent<NoteObject>();
+            if (noteObj == null) noteObj = go.AddComponent<NoteObject>();
+            
+            noteObj.Init(data);
+            _activeNotes.Add(noteObj);
+        }
+
+        public void OnLaneTap(int lane, double hitTimeMs)
+        {
+            NoteObject targetNote = null;
+            double earliestTime = double.MaxValue;
+
+            foreach (var note in _activeNotes)
+            {
+                if (note.Data.lane == lane)
+                {
+                    double diff = System.Math.Abs(note.Data.time - hitTimeMs);
+                    if (diff <= JudgementManager.Instance.GoodWindow && note.Data.time < earliestTime)
+                    {
+                        earliestTime = note.Data.time;
+                        targetNote = note;
+                    }
+                }
+            }
+
+            if (targetNote != null)
+            {
+                JudgementManager.Instance.JudgeTap(hitTimeMs, targetNote.Data.time);
+                _activeNotes.Remove(targetNote);
+                Destroy(targetNote.gameObject);
+                
+                // DEEMO style: if it's a long note, we would start checking if the lane is held
+                // in the Update loop of NoteObject instead of destroying it immediately.
+            }
+        }
+    }
+}
