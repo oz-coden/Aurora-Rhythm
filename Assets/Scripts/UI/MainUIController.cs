@@ -101,6 +101,13 @@ namespace AuroraRhythm.UI
             
             if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.onValueChanged.AddListener(val => SaveGlobalSettings());
 
+            // Set default values immediately so text fields populate (must be after listeners are added)
+            var settings = UserSettingsManager.Instance.Settings;
+            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = Mathf.RoundToInt(settings.masterVolume * 100f);
+            if (GlobalVolumeSlider) GlobalVolumeSlider.value = Mathf.RoundToInt(settings.bgmVolume * 100f);
+            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = Mathf.RoundToInt(settings.seVolume * 100f);
+            if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.text = settings.judgementOffsetMs.ToString();
+
             RefreshSongList();
         }
 
