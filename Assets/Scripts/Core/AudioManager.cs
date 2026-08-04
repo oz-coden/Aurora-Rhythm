@@ -85,13 +85,13 @@ namespace AuroraRhythm.Core
 
         private Coroutine _testPlayCoroutine;
         
-        public void TestPlayAudio(string filePath)
+        public void TestPlayAudio(string filePath, float targetVolume = 1f)
         {
             if (_testPlayCoroutine != null) StopCoroutine(_testPlayCoroutine);
-            _testPlayCoroutine = StartCoroutine(TestPlayRoutine(filePath));
+            _testPlayCoroutine = StartCoroutine(TestPlayRoutine(filePath, targetVolume));
         }
 
-        private IEnumerator TestPlayRoutine(string path)
+        private IEnumerator TestPlayRoutine(string path, float targetVolume)
         {
             AudioClip testClip = null;
             yield return StartCoroutine(LoadAudioRoutine(path, clip => testClip = clip));
@@ -106,10 +106,10 @@ namespace AuroraRhythm.Core
                 while(timer < 1f)
                 {
                     timer += Time.deltaTime;
-                    BGMSource.volume = Mathf.Lerp(0f, 1f, timer);
+                    BGMSource.volume = Mathf.Lerp(0f, targetVolume, timer);
                     yield return null;
                 }
-                BGMSource.volume = 1f;
+                BGMSource.volume = targetVolume;
 
                 yield return new WaitForSeconds(8f);
 
@@ -117,7 +117,7 @@ namespace AuroraRhythm.Core
                 while(timer < 1f)
                 {
                     timer += Time.deltaTime;
-                    BGMSource.volume = Mathf.Lerp(1f, 0f, timer);
+                    BGMSource.volume = Mathf.Lerp(targetVolume, 0f, timer);
                     yield return null;
                 }
                 BGMSource.volume = 0f;

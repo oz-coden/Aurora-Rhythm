@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using AuroraRhythm.Core;
 using AuroraRhythm.Models;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using System.IO;
 
 namespace AuroraRhythm.UI
@@ -128,16 +129,22 @@ namespace AuroraRhythm.UI
 
             if (_chartList != null && _chartList.Count > 0)
             {
-                if (Input.GetKeyDown(KeyCode.UpArrow)) ChangeSelection(-1);
-                else if (Input.GetKeyDown(KeyCode.DownArrow)) ChangeSelection(1);
-                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+                if (Keyboard.current != null)
                 {
-                    if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count) SelectSong(_selectedIndex);
+                    if (Keyboard.current.upArrowKey.wasPressedThisFrame) ChangeSelection(-1);
+                    else if (Keyboard.current.downArrowKey.wasPressedThisFrame) ChangeSelection(1);
+                    else if (Keyboard.current.enterKey.wasPressedThisFrame || Keyboard.current.numpadEnterKey.wasPressedThisFrame)
+                    {
+                        if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count) SelectSong(_selectedIndex);
+                    }
                 }
                 
-                float scroll = Input.mouseScrollDelta.y;
-                if (scroll > 0) ChangeSelection(-1);
-                else if (scroll < 0) ChangeSelection(1);
+                if (Mouse.current != null)
+                {
+                    float scroll = Mouse.current.scroll.ReadValue().y;
+                    if (scroll > 0) ChangeSelection(-1);
+                    else if (scroll < 0) ChangeSelection(1);
+                }
             }
         }
 
@@ -262,7 +269,15 @@ namespace AuroraRhythm.UI
         {
             if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count)
             {
-                AudioManager.Instance.TestPlayAudio(_chartList[_selectedIndex].audioPath);
+                var chart = _chartList[_selectedIndex];
+                var settings = UserSettingsManager.Instance.Settings;
+                
+                // Get the live volume from the slider in case it was just changed and not saved yet
+                float specificVol = chart.volume;
+                if (VolumeSlider) specificVol = VolumeSlider.value / 100f;
+                
+                float targetVol = settings.masterVolume * settings.bgmVolume * specificVol;
+                AudioManager.Instance.TestPlayAudio(chart.audioPath, targetVol);
             }
         }
 
