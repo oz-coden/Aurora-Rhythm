@@ -67,6 +67,9 @@ namespace AuroraRhythm.UI
                         catch { /* Fallback to filename on error */ }
                     }
                     txt.text = displayText;
+                    
+                    MarqueeText marquee = go.GetComponentInChildren<MarqueeText>();
+                    if (marquee != null) marquee.ResetScroll();
                 }
                 
                 _items.Add(go);

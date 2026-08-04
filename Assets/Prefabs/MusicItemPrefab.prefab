@@ -273,4 +273,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AuroraRhythm.UI.MarqueeText
   scrollSpeed: 50
   delayBeforeScroll: 2
-  maskRect: {fileID: 0}
+  maskRect: {fileID: 7503919157273400973}
