@@ -192,9 +192,24 @@ namespace AuroraRhythm.UI
                 {
                     if (MusicDetailPanel) MusicDetailPanel.SetActive(true);
                     
-                    if (MusicTitle) MusicTitle.text = chartData.metadata.title;
-                    if (ArtistName) ArtistName.text = chartData.metadata.artist;
-                    if (ChartAuthor) ChartAuthor.text = "made by " + (string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author);
+                    if (MusicTitle) 
+                    {
+                        MusicTitle.text = chartData.metadata.title;
+                        var marquee = MusicTitle.GetComponent<MarqueeText>();
+                        if (marquee != null) marquee.ResetScroll();
+                    }
+                    if (ArtistName) 
+                    {
+                        ArtistName.text = chartData.metadata.artist;
+                        var marquee = ArtistName.GetComponent<MarqueeText>();
+                        if (marquee != null) marquee.ResetScroll();
+                    }
+                    if (ChartAuthor) 
+                    {
+                        ChartAuthor.text = "made by " + (string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author);
+                        var marquee = ChartAuthor.GetComponent<MarqueeText>();
+                        if (marquee != null) marquee.ResetScroll();
+                    }
                     if (MusicDifficultyByUser) MusicDifficultyByUser.text = "User: " + chartData.difficulty.ToString("F1");
                     
                     double sysDiff = chartData.systemDifficulty > 0 ? chartData.systemDifficulty : DifficultyCalculator.CalculateDifficulty(chartData);
