@@ -14,10 +14,14 @@ namespace AuroraRhythm.Game
     {
         public static JudgementManager Instance { get; private set; }
 
+        public event System.Action<JudgementType, int, int> OnJudged;
+
         // Windows in milliseconds
         public float AuroraWindow = 40f;
         public float GreatWindow = 80f;
         public float GoodWindow = 120f;
+        
+        private int _judgementOffsetMs = 0;
         
         public int Combo { get; private set; }
         public int Score { get; private set; }
@@ -42,6 +46,11 @@ namespace AuroraRhythm.Game
             Score = 0;
             _currentExactScore = 0;
             
+            if (Core.UserSettingsManager.Instance != null && Core.UserSettingsManager.Instance.Settings != null)
+            {
+                _judgementOffsetMs = Core.UserSettingsManager.Instance.Settings.judgementOffsetMs;
+            }
+            
             if (_totalNotes > 0)
             {
                 _scorePerNote = 10000000.0 / _totalNotes;
@@ -50,7 +59,7 @@ namespace AuroraRhythm.Game
 
         public void JudgeTap(double hitTimeMs, double targetTimeMs)
         {
-            double diff = hitTimeMs - targetTimeMs;
+            double diff = hitTimeMs - (targetTimeMs + _judgementOffsetMs);
             double absDiff = System.Math.Abs(diff);
             bool isFast = diff < 0;
 
@@ -93,6 +102,8 @@ namespace AuroraRhythm.Game
         private void ProcessJudgement(JudgementType type, bool isFast, double diffMs)
         {
             _judgedNotes++;
+            
+            OnJudged?.Invoke(type, Combo, Score);
             
             if (type != JudgementType.Miss)
             {

@@ -1,0 +1,158 @@
+using UnityEngine;
+using AuroraRhythm.Models;
+
+namespace AuroraRhythm.Game
+{
+    public class LongNoteObject : NoteObject
+    {
+        private bool _isHolding = false;
+        private double _endTimeMs;
+
+        // Visual representation of the hold body
+        private Transform _bodyTransform; 
+
+        public override void Init(NoteData data)
+        {
+            base.Init(data);
+            _endTimeMs = data.time + data.duration;
+            
+            // Assuming the first child is the "body" that needs stretching
+            if (transform.childCount > 0)
+            {
+                _bodyTransform = transform.GetChild(0);
+            }
+        }
+
+        protected override void Update()
+        {
+            if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
+            if (IsJudged) return;
+
+            double currentTime = PlayManager.Instance.CurrentTimeMs;
+            
+            if (_isHolding)
+            {
+                // Check if player released early (Miss)
+                if (!InputController.Instance.IsLaneHeld(Data.lane))
+                {
+                    JudgementManager.Instance.JudgeMiss();
+                    IsJudged = true;
+                    Destroy(gameObject);
+                    return;
+                }
+
+                // If we've held past the end time
+                if (currentTime >= _endTimeMs)
+                {
+                    if (!Data.requireRelease)
+                    {
+                        // Auto-judge as Aurora if we just needed to hold it through
+                        JudgementManager.Instance.JudgeTap(currentTime, _endTimeMs); // Will be perfect
+                        IsJudged = true;
+                        Destroy(gameObject);
+                        return;
+                    }
+                    else
+                    {
+                        // If it requires release, and they missed the release window
+                        if (currentTime - _endTimeMs > JudgementManager.Instance.GoodWindow)
+                        {
+                            JudgementManager.Instance.JudgeMiss();
+                            IsJudged = true;
+                            Destroy(gameObject);
+                            return;
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Not holding yet
+                double timeRemaining = Data.time - currentTime;
+                
+                // Missed the head
+                if (timeRemaining < -JudgementManager.Instance.GoodWindow)
+                {
+                    JudgementManager.Instance.JudgeMiss();
+                    IsJudged = true;
+                    Destroy(gameObject);
+                    return;
+                }
+            }
+
+            // Visual update
+            UpdateVisuals();
+        }
+
+        private void UpdateVisuals()
+        {
+            double headVisualPos = PlayManager.Instance.GetVisualPositionFromTime(Data.time);
+            
+            if (_isHolding)
+            {
+                // If holding, head stays at the judgement line
+                headVisualPos = 0; 
+            }
+
+            transform.position = new Vector3(GetXForLane(Data.lane), (float)(TargetHitY + headVisualPos), 0);
+
+            // Stretch body to tail
+            if (_bodyTransform != null)
+            {
+                double tailVisualPos = PlayManager.Instance.GetVisualPositionFromTime(_endTimeMs);
+                float length = (float)(tailVisualPos - headVisualPos);
+                
+                // Assuming local Y scaling stretches the body upwards
+                _bodyTransform.localScale = new Vector3(Data.width * 1.5f, length, 0.5f);
+                _bodyTransform.localPosition = new Vector3(0, length / 2f, 0); 
+            }
+        }
+
+        public override void OnTap(double hitTimeMs)
+        {
+            if (_isHolding) return;
+            
+            // Judge the head
+            JudgementManager.Instance.JudgeTap(hitTimeMs, Data.time);
+            
+            // Only transition to holding if it wasn't a miss
+            if (JudgementManager.Instance.Combo > 0)
+            {
+                _isHolding = true;
+                // DO NOT set IsJudged = true yet, because the tail still needs judging
+            }
+            else
+            {
+                IsJudged = true;
+                Destroy(gameObject);
+            }
+        }
+
+        public override void OnRelease(double releaseTimeMs)
+        {
+            if (!_isHolding) return;
+
+            if (Data.requireRelease)
+            {
+                // Judge the tail
+                JudgementManager.Instance.JudgeTap(releaseTimeMs, _endTimeMs);
+            }
+            else
+            {
+                // If they released early while requireRelease is false
+                if (releaseTimeMs < _endTimeMs - JudgementManager.Instance.GoodWindow)
+                {
+                    JudgementManager.Instance.JudgeMiss();
+                }
+                else
+                {
+                    // Basically perfect if they release super close to the end anyway
+                    JudgementManager.Instance.JudgeTap(releaseTimeMs, _endTimeMs);
+                }
+            }
+            
+            IsJudged = true;
+            Destroy(gameObject);
+        }
+    }
+}

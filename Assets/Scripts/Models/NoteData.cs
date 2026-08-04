@@ -20,6 +20,7 @@ namespace AuroraRhythm.Models
         
         // Only used for Long
         public int duration; 
+        public bool requireRelease = false;
 
         // Only used for Slide
         public List<Waypoint> waypoints = new List<Waypoint>();

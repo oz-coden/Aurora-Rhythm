@@ -40,6 +40,7 @@ namespace AuroraRhythm.Game
                 if (Input.GetKeyUp(_defaultKeys[i]))
                 {
                     _laneHoldState[i] = false;
+                    HandleLaneRelease(i);
                 }
             }
         }
@@ -52,6 +53,17 @@ namespace AuroraRhythm.Game
                 if (NoteController.Instance != null)
                 {
                     NoteController.Instance.OnLaneTap(laneIndex, PlayManager.Instance.CurrentTimeMs);
+                }
+            }
+        }
+
+        private void HandleLaneRelease(int laneIndex)
+        {
+            if (PlayManager.Instance != null && PlayManager.Instance.IsPlaying)
+            {
+                if (NoteController.Instance != null)
+                {
+                    NoteController.Instance.OnLaneRelease(laneIndex, PlayManager.Instance.CurrentTimeMs);
                 }
             }
         }

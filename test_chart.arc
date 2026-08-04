@@ -16,7 +16,7 @@
   "notes": [
     { "time": 1000, "lane": 0, "type": "Tap", "width": 1, "duration": 0 },
     { "time": 1500, "lane": 1, "type": "Tap", "width": 1, "duration": 0 },
-    { "time": 2000, "lane": 2, "type": "Long", "width": 1, "duration": 500 },
+    { "time": 2000, "lane": 2, "type": "Long", "width": 1, "duration": 500, "requireRelease": false },
     { "time": 3000, "lane": 3, "type": "Tap", "width": 2, "duration": 0 }
   ]
 }

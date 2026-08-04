@@ -5,18 +5,19 @@ namespace AuroraRhythm.Game
 {
     public class NoteObject : MonoBehaviour
     {
-        public NoteData Data { get; private set; }
-        
+        public NoteData Data { get; protected set; }
         public double TargetHitY = 0f; // Y position of the judgement line
+        public bool IsJudged = false;
 
-        public void Init(NoteData data)
+        public virtual void Init(NoteData data)
         {
             Data = data;
         }
 
-        private void Update()
+        protected virtual void Update()
         {
             if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
+            if (IsJudged) return;
 
             double timeRemaining = Data.time - PlayManager.Instance.CurrentTimeMs;
             
@@ -24,23 +25,32 @@ namespace AuroraRhythm.Game
             if (timeRemaining < -JudgementManager.Instance.GoodWindow)
             {
                 JudgementManager.Instance.JudgeMiss();
+                IsJudged = true;
                 Destroy(gameObject);
                 return;
             }
 
             // Visual update
             double visualPos = PlayManager.Instance.GetVisualPositionFromTime(Data.time);
-            
-            // visualPos represents distance remaining. 
-            // Position = JudgementLine(Y=0) + Distance
             transform.position = new Vector3(GetXForLane(Data.lane), (float)(TargetHitY + visualPos), 0);
         }
 
-        private float GetXForLane(int lane)
+        protected float GetXForLane(int lane)
         {
-            // Simple layout mapping
             if (lane == 0) return 0f; 
             return (lane - 3.5f) * 1.5f; 
+        }
+
+        public virtual void OnTap(double hitTimeMs)
+        {
+            JudgementManager.Instance.JudgeTap(hitTimeMs, Data.time);
+            IsJudged = true;
+            Destroy(gameObject);
+        }
+
+        public virtual void OnRelease(double releaseTimeMs)
+        {
+            // Tap notes ignore release
         }
     }
 }

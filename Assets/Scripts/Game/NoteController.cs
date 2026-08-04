@@ -60,8 +60,17 @@ namespace AuroraRhythm.Game
                 go.transform.localScale = new Vector3(data.width * 1.5f, 0.2f, 0.5f);
             }
 
-            NoteObject noteObj = go.GetComponent<NoteObject>();
-            if (noteObj == null) noteObj = go.AddComponent<NoteObject>();
+            NoteObject noteObj = null;
+            if (data.GetNoteType() == NoteType.Long)
+            {
+                noteObj = go.GetComponent<LongNoteObject>();
+                if (noteObj == null) noteObj = go.AddComponent<LongNoteObject>();
+            }
+            else
+            {
+                noteObj = go.GetComponent<NoteObject>();
+                if (noteObj == null) noteObj = go.AddComponent<NoteObject>();
+            }
             
             noteObj.Init(data);
             _activeNotes.Add(noteObj);
@@ -87,13 +96,26 @@ namespace AuroraRhythm.Game
 
             if (targetNote != null)
             {
-                JudgementManager.Instance.JudgeTap(hitTimeMs, targetNote.Data.time);
-                _activeNotes.Remove(targetNote);
-                Destroy(targetNote.gameObject);
-                
-                // DEEMO style: if it's a long note, we would start checking if the lane is held
-                // in the Update loop of NoteObject instead of destroying it immediately.
+                targetNote.OnTap(hitTimeMs);
+                if (targetNote.IsJudged)
+                {
+                    _activeNotes.Remove(targetNote);
+                }
             }
+        }
+
+        public void OnLaneRelease(int lane, double releaseTimeMs)
+        {
+            foreach (var note in _activeNotes)
+            {
+                if (note.Data.lane == lane && !note.IsJudged)
+                {
+                    note.OnRelease(releaseTimeMs);
+                    // Long notes might be judged on release
+                }
+            }
+            
+            _activeNotes.RemoveAll(n => n.IsJudged);
         }
     }
 }
