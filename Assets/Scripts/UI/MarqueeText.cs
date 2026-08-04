@@ -8,6 +8,7 @@ namespace AuroraRhythm.UI
     {
         public float scrollSpeed = 50f;
         public float delayBeforeScroll = 2f;
+        public RectTransform maskRect; // The mask bounds
 
         private TMP_Text _text;
         private RectTransform _textRect;
@@ -16,12 +17,13 @@ namespace AuroraRhythm.UI
         private enum MarqueeState { IdleAtStart, Scrolling, IdleAtEnd }
         private MarqueeState _state = MarqueeState.IdleAtStart;
         private float _timer = 0f;
-        private float _scrollPos = 0f;
+        private Vector2 _startPos;
 
         private void Awake()
         {
             _text = GetComponent<TMP_Text>();
             _textRect = _text.rectTransform;
+            _startPos = _textRect.anchoredPosition;
         }
 
         private void OnEnable()
@@ -32,23 +34,25 @@ namespace AuroraRhythm.UI
         public void ResetScroll()
         {
             if (_textRect == null) return;
-            
+            _textRect.anchoredPosition = _startPos;
             _state = MarqueeState.IdleAtStart;
             _timer = 0f;
-            _scrollPos = 0f;
-            _text.margin = Vector4.zero;
             
             _text.enableWordWrapping = false;
-            // Use TMP's built-in masking so we don't need a parent RectMask2D
-            _text.overflowMode = TextOverflowModes.Masking; 
+            _text.overflowMode = TextOverflowModes.Overflow;
             
             _text.ForceMeshUpdate();
             _textWidth = _text.preferredWidth;
-            _maskWidth = _textRect.rect.width; // The TMP's own width acts as the mask
+            if (maskRect != null)
+            {
+                _maskWidth = maskRect.rect.width;
+            }
         }
 
         private void Update()
         {
+            if (maskRect == null) return;
+
             if (_textWidth > _maskWidth)
             {
                 switch (_state)
@@ -62,26 +66,24 @@ namespace AuroraRhythm.UI
                         break;
 
                     case MarqueeState.Scrolling:
-                        float maxScroll = _textWidth - _maskWidth;
-                        _scrollPos += scrollSpeed * Time.deltaTime;
+                        float minX = _startPos.x - (_textWidth - _maskWidth);
+                        float newX = _textRect.anchoredPosition.x - (scrollSpeed * Time.deltaTime);
                         
-                        if (_scrollPos >= maxScroll)
+                        if (newX <= minX)
                         {
-                            _scrollPos = maxScroll;
+                            newX = minX;
                             _state = MarqueeState.IdleAtEnd;
                             _timer = 0f;
                         }
                         
-                        // Shift the text rendering to the left using margin, and push the right margin out so it doesn't squish
-                        _text.margin = new Vector4(-_scrollPos, 0, -_scrollPos, 0);
+                        _textRect.anchoredPosition = new Vector2(newX, _textRect.anchoredPosition.y);
                         break;
 
                     case MarqueeState.IdleAtEnd:
                         _timer += Time.deltaTime;
                         if (_timer >= delayBeforeScroll)
                         {
-                            _scrollPos = 0f;
-                            _text.margin = Vector4.zero;
+                            _textRect.anchoredPosition = _startPos;
                             _state = MarqueeState.IdleAtStart;
                             _timer = 0f;
                         }
