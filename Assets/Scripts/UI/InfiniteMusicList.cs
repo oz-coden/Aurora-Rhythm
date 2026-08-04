@@ -50,8 +50,22 @@ namespace AuroraRhythm.UI
                 TMP_Text txt = go.GetComponentInChildren<TMP_Text>();
                 if (txt != null)
                 {
-                    // Attempt to display just the filename as placeholder
-                    txt.text = System.IO.Path.GetFileNameWithoutExtension(charts[i].chartPath);
+                    string displayText = System.IO.Path.GetFileNameWithoutExtension(charts[i].chartPath);
+                    if (System.IO.File.Exists(charts[i].chartPath))
+                    {
+                        try 
+                        {
+                            string json = System.IO.File.ReadAllText(charts[i].chartPath);
+                            ChartData chartData = JsonUtility.FromJson<ChartData>(json);
+                            if (chartData != null)
+                            {
+                                string author = string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author;
+                                displayText = $"{chartData.metadata.title} - {author} [Lv.{chartData.difficulty:F1}]";
+                            }
+                        } 
+                        catch { /* Fallback to filename on error */ }
+                    }
+                    txt.text = displayText;
                 }
                 
                 _items.Add(go);
