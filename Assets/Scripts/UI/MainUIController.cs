@@ -70,7 +70,11 @@ namespace AuroraRhythm.UI
             if (ExitButton) ExitButton.onClick.AddListener(Application.Quit);
 
             if (PlayButton) PlayButton.onClick.AddListener(OnClickPlay);
-            if (DetailCloseButton) DetailCloseButton.onClick.AddListener(() => MusicDetailPanel.SetActive(false));
+            if (DetailCloseButton) DetailCloseButton.onClick.AddListener(() => 
+            {
+                SaveSelectedChartSettings();
+                MusicDetailPanel.SetActive(false);
+            });
             if (VolumeTestButton) VolumeTestButton.onClick.AddListener(OnClickVolumeTest);
 
             if (SettingCloseButton) SettingCloseButton.onClick.AddListener(() => SettingPanel.SetActive(false));
@@ -281,7 +285,7 @@ namespace AuroraRhythm.UI
             }
         }
 
-        private void OnClickPlay()
+        private void SaveSelectedChartSettings()
         {
             if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count)
             {
@@ -297,6 +301,15 @@ namespace AuroraRhythm.UI
                 }
                 
                 UserSettingsManager.Instance.AddOrUpdateChart(selected);
+            }
+        }
+
+        private void OnClickPlay()
+        {
+            if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count)
+            {
+                SaveSelectedChartSettings();
+                RegisteredChart selected = _chartList[_selectedIndex];
                 Debug.Log("Starting Play with: " + selected.chartPath);
             }
         }
