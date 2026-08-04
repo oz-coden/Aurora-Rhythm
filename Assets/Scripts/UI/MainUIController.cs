@@ -79,6 +79,24 @@ namespace AuroraRhythm.UI
             if (GlobalVolumeSlider) { GlobalVolumeSlider.minValue = 0; GlobalVolumeSlider.maxValue = 100; GlobalVolumeSlider.wholeNumbers = true; }
             if (GlobalSeVolumeSlider) { GlobalSeVolumeSlider.minValue = 0; GlobalSeVolumeSlider.maxValue = 100; GlobalSeVolumeSlider.wholeNumbers = true; }
 
+            // Set default values immediately so text fields populate and sliders don't overwrite each other during initialization
+            var settings = UserSettingsManager.Instance.Settings;
+            
+            int masterVal = Mathf.RoundToInt(settings.masterVolume * 100f);
+            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = masterVal;
+            if (GlobalMasterVolumePercentInput) GlobalMasterVolumePercentInput.text = masterVal.ToString();
+            
+            int bgmVal = Mathf.RoundToInt(settings.bgmVolume * 100f);
+            if (GlobalVolumeSlider) GlobalVolumeSlider.value = bgmVal;
+            if (GlobalVolumePercentInput) GlobalVolumePercentInput.text = bgmVal.ToString();
+            
+            int seVal = Mathf.RoundToInt(settings.seVolume * 100f);
+            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = seVal;
+            if (GlobalSeVolumePercentInput) GlobalSeVolumePercentInput.text = seVal.ToString();
+            
+            if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.text = settings.judgementOffsetMs.ToString();
+
+            // Add Listeners AFTER initialization to prevent race conditions saving 0
             if (VolumeSlider) VolumeSlider.onValueChanged.AddListener(val => { if (VolumePercentInput) VolumePercentInput.text = Mathf.RoundToInt(val).ToString(); });
             if (VolumePercentInput) VolumePercentInput.onValueChanged.AddListener(val => {
                 if (int.TryParse(val, out int v) && VolumeSlider) VolumeSlider.value = v;
@@ -100,23 +118,6 @@ namespace AuroraRhythm.UI
             });
             
             if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.onValueChanged.AddListener(val => SaveGlobalSettings());
-
-            // Set default values immediately so text fields populate (must be after listeners are added)
-            var settings = UserSettingsManager.Instance.Settings;
-            
-            int masterVal = Mathf.RoundToInt(settings.masterVolume * 100f);
-            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = masterVal;
-            if (GlobalMasterVolumePercentInput) GlobalMasterVolumePercentInput.text = masterVal.ToString();
-            
-            int bgmVal = Mathf.RoundToInt(settings.bgmVolume * 100f);
-            if (GlobalVolumeSlider) GlobalVolumeSlider.value = bgmVal;
-            if (GlobalVolumePercentInput) GlobalVolumePercentInput.text = bgmVal.ToString();
-            
-            int seVal = Mathf.RoundToInt(settings.seVolume * 100f);
-            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = seVal;
-            if (GlobalSeVolumePercentInput) GlobalSeVolumePercentInput.text = seVal.ToString();
-            
-            if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.text = settings.judgementOffsetMs.ToString();
 
             RefreshSongList();
         }

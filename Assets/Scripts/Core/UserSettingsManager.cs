@@ -33,15 +33,6 @@ namespace AuroraRhythm.Core
             {
                 string json = File.ReadAllText(_settingsPath);
                 Settings = JsonUtility.FromJson<UserSettings>(json);
-                
-                // Migration for old saves that didn't have these volume fields (defaulted to 0 in JSON)
-                if (Settings.masterVolume == 0f && Settings.bgmVolume == 0f && Settings.seVolume == 0f)
-                {
-                    Settings.masterVolume = 1.0f;
-                    Settings.bgmVolume = 1.0f;
-                    Settings.seVolume = 1.0f;
-                    SaveSettings();
-                }
             }
             
             if (Settings == null)
