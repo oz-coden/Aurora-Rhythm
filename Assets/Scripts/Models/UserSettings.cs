@@ -27,5 +27,8 @@ namespace AuroraRhythm.Models
         
         // Per-song volume multiplier (0.0 to 1.0)
         public float volume = 1.0f;
+        
+        // High score (percentage or raw points)
+        public int highScore = 0;
     }
 }

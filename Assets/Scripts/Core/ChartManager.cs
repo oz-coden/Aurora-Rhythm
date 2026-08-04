@@ -55,7 +55,7 @@ namespace AuroraRhythm.Core
         // For testing/UI invocation
         public void OpenChartFileDialog()
         {
-            string path = Utils.WindowsFileBrowser.OpenFile("Select Chart File", "Aurora Rhythm Chart", "ars");
+            string path = Utils.WindowsFileBrowser.OpenFile("Select Chart File", "Aurora Rhythm Chart", "arc");
             if (!string.IsNullOrEmpty(path))
             {
                 Debug.Log($"Selected Chart: {path}");

@@ -18,6 +18,7 @@ namespace AuroraRhythm.Models
     {
         public string title;
         public string artist;
+        public string author; // 譜面制作者
         public string description;
         public string targetAudio;
         public double baseBpm;
