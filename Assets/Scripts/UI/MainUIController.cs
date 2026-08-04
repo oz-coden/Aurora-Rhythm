@@ -103,9 +103,19 @@ namespace AuroraRhythm.UI
 
             // Set default values immediately so text fields populate (must be after listeners are added)
             var settings = UserSettingsManager.Instance.Settings;
-            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = Mathf.RoundToInt(settings.masterVolume * 100f);
-            if (GlobalVolumeSlider) GlobalVolumeSlider.value = Mathf.RoundToInt(settings.bgmVolume * 100f);
-            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = Mathf.RoundToInt(settings.seVolume * 100f);
+            
+            int masterVal = Mathf.RoundToInt(settings.masterVolume * 100f);
+            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = masterVal;
+            if (GlobalMasterVolumePercentInput) GlobalMasterVolumePercentInput.text = masterVal.ToString();
+            
+            int bgmVal = Mathf.RoundToInt(settings.bgmVolume * 100f);
+            if (GlobalVolumeSlider) GlobalVolumeSlider.value = bgmVal;
+            if (GlobalVolumePercentInput) GlobalVolumePercentInput.text = bgmVal.ToString();
+            
+            int seVal = Mathf.RoundToInt(settings.seVolume * 100f);
+            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = seVal;
+            if (GlobalSeVolumePercentInput) GlobalSeVolumePercentInput.text = seVal.ToString();
+            
             if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.text = settings.judgementOffsetMs.ToString();
 
             RefreshSongList();
@@ -218,9 +228,18 @@ namespace AuroraRhythm.UI
             if (SettingPanel) SettingPanel.SetActive(true);
             var settings = UserSettingsManager.Instance.Settings;
 
-            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = Mathf.RoundToInt(settings.masterVolume * 100f);
-            if (GlobalVolumeSlider) GlobalVolumeSlider.value = Mathf.RoundToInt(settings.bgmVolume * 100f);
-            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = Mathf.RoundToInt(settings.seVolume * 100f);
+            int masterVal = Mathf.RoundToInt(settings.masterVolume * 100f);
+            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = masterVal;
+            if (GlobalMasterVolumePercentInput) GlobalMasterVolumePercentInput.text = masterVal.ToString();
+
+            int bgmVal = Mathf.RoundToInt(settings.bgmVolume * 100f);
+            if (GlobalVolumeSlider) GlobalVolumeSlider.value = bgmVal;
+            if (GlobalVolumePercentInput) GlobalVolumePercentInput.text = bgmVal.ToString();
+
+            int seVal = Mathf.RoundToInt(settings.seVolume * 100f);
+            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = seVal;
+            if (GlobalSeVolumePercentInput) GlobalSeVolumePercentInput.text = seVal.ToString();
+
             if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.text = settings.judgementOffsetMs.ToString();
         }
 
