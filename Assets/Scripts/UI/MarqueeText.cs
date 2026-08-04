@@ -14,7 +14,8 @@ namespace AuroraRhythm.UI
         private RectTransform _textRect;
         private float _textWidth;
         private float _maskWidth;
-        private bool _isScrolling = false;
+        private enum MarqueeState { IdleAtStart, Scrolling, IdleAtEnd }
+        private MarqueeState _state = MarqueeState.IdleAtStart;
         private float _timer = 0f;
         private Vector2 _startPos;
 
@@ -34,8 +35,11 @@ namespace AuroraRhythm.UI
         {
             if (_textRect == null) return;
             _textRect.anchoredPosition = _startPos;
-            _isScrolling = false;
+            _state = MarqueeState.IdleAtStart;
             _timer = 0f;
+            
+            _text.enableWordWrapping = false;
+            _text.overflowMode = TextOverflowModes.Overflow;
             
             _text.ForceMeshUpdate();
             _textWidth = _text.preferredWidth;
@@ -51,24 +55,39 @@ namespace AuroraRhythm.UI
 
             if (_textWidth > _maskWidth)
             {
-                if (!_isScrolling)
+                switch (_state)
                 {
-                    _timer += Time.deltaTime;
-                    if (_timer >= delayBeforeScroll)
-                    {
-                        _isScrolling = true;
-                    }
-                }
-                else
-                {
-                    float newX = _textRect.anchoredPosition.x - (scrollSpeed * Time.deltaTime);
-                    
-                    if (newX < -_textWidth)
-                    {
-                        newX = _maskWidth; 
-                    }
-                    
-                    _textRect.anchoredPosition = new Vector2(newX, _textRect.anchoredPosition.y);
+                    case MarqueeState.IdleAtStart:
+                        _timer += Time.deltaTime;
+                        if (_timer >= delayBeforeScroll)
+                        {
+                            _state = MarqueeState.Scrolling;
+                        }
+                        break;
+
+                    case MarqueeState.Scrolling:
+                        float minX = _startPos.x - (_textWidth - _maskWidth);
+                        float newX = _textRect.anchoredPosition.x - (scrollSpeed * Time.deltaTime);
+                        
+                        if (newX <= minX)
+                        {
+                            newX = minX;
+                            _state = MarqueeState.IdleAtEnd;
+                            _timer = 0f;
+                        }
+                        
+                        _textRect.anchoredPosition = new Vector2(newX, _textRect.anchoredPosition.y);
+                        break;
+
+                    case MarqueeState.IdleAtEnd:
+                        _timer += Time.deltaTime;
+                        if (_timer >= delayBeforeScroll)
+                        {
+                            _textRect.anchoredPosition = _startPos;
+                            _state = MarqueeState.IdleAtStart;
+                            _timer = 0f;
+                        }
+                        break;
                 }
             }
         }
