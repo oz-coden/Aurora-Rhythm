@@ -60,7 +60,8 @@ namespace AuroraRhythm.UI
                             if (chartData != null)
                             {
                                 string author = string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author;
-                                displayText = $"{chartData.metadata.title} - {author} [Lv.{chartData.difficulty:F1}]";
+                                double sysDiff = AuroraRhythm.Core.DifficultyCalculator.CalculateDifficulty(chartData);
+                                displayText = $"{chartData.metadata.title} - {author} [User Lv.{chartData.difficulty:F1} / Sys Lv.{sysDiff:F1}]";
                             }
                         } 
                         catch { /* Fallback to filename on error */ }
