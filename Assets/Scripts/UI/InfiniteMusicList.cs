@@ -19,9 +19,16 @@ namespace AuroraRhythm.UI
         private List<GameObject> _items = new List<GameObject>();
         private int _dataCount = 0;
         private int _selectedIndex = 0;
+        private float _baseHeight = 100f;
 
         public void Initialize(List<RegisteredChart> charts)
         {
+            if (itemPrefab != null)
+            {
+                RectTransform prefabRt = itemPrefab.GetComponent<RectTransform>();
+                if (prefabRt != null) _baseHeight = prefabRt.sizeDelta.y;
+            }
+
             _dataCount = charts.Count;
             
             foreach (var item in _items) Destroy(item);
@@ -78,12 +85,13 @@ namespace AuroraRhythm.UI
                 
                 if (dist == 0)
                 {
-                    rt.localScale = new Vector3(1f, scaleCenter, 1f);
+                    rt.sizeDelta = new Vector2(rt.sizeDelta.x, _baseHeight * scaleCenter);
                 }
                 else
                 {
-                    rt.localScale = new Vector3(1f, scaleNormal, 1f);
+                    rt.sizeDelta = new Vector2(rt.sizeDelta.x, _baseHeight * scaleNormal);
                 }
+                rt.localScale = Vector3.one; // Ensure scale is not distorted
             }
         }
     }
