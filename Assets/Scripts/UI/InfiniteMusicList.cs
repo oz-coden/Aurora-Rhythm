@@ -78,11 +78,11 @@ namespace AuroraRhythm.UI
                 
                 if (dist == 0)
                 {
-                    rt.localScale = Vector3.one * scaleCenter;
+                    rt.localScale = new Vector3(1f, scaleCenter, 1f);
                 }
                 else
                 {
-                    rt.localScale = Vector3.one * scaleNormal;
+                    rt.localScale = new Vector3(1f, scaleNormal, 1f);
                 }
             }
         }
