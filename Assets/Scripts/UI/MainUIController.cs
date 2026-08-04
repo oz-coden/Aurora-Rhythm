@@ -196,7 +196,9 @@ namespace AuroraRhythm.UI
                     if (ArtistName) ArtistName.text = chartData.metadata.artist;
                     if (ChartAuthor) ChartAuthor.text = "made by " + (string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author);
                     if (MusicDifficultyByUser) MusicDifficultyByUser.text = "User: " + chartData.difficulty.ToString("F1");
-                    if (MusicDifficultyBySystem) MusicDifficultyBySystem.text = "System: " + DifficultyCalculator.CalculateDifficulty(chartData).ToString("F1");
+                    
+                    double sysDiff = chartData.systemDifficulty > 0 ? chartData.systemDifficulty : DifficultyCalculator.CalculateDifficulty(chartData);
+                    if (MusicDifficultyBySystem) MusicDifficultyBySystem.text = "System: " + sysDiff.ToString("F1");
                     
                     int theoreticalMax = 10000000;
                     if (ChartHighScore) ChartHighScore.text = $"{selectedChart.highScore} / {theoreticalMax}";

@@ -8,6 +8,7 @@ namespace AuroraRhythm.Models
     {
         public ChartMetadata metadata;
         public double difficulty;
+        public double systemDifficulty;
         public string hash;
         public List<TimingPoint> timingPoints = new List<TimingPoint>();
         public List<NoteData> notes = new List<NoteData>();

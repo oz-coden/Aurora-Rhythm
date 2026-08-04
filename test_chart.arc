@@ -8,6 +8,7 @@
     "baseBpm": 120.0
   },
   "difficulty": 5.5,
+  "systemDifficulty": 1.5,
   "hash": "dummyhash12345",
   "timingPoints": [
     { "time": 0, "bpm": 120.0, "speedMultiplier": 1.0 }
