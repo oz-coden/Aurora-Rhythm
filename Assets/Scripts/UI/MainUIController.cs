@@ -3,6 +3,7 @@ using TMPro;
 using System.Collections.Generic;
 using AuroraRhythm.Core;
 using AuroraRhythm.Models;
+using AuroraRhythm.Game;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
