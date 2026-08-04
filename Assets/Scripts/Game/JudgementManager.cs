@@ -21,9 +21,13 @@ namespace AuroraRhythm.Game
         
         public int Combo { get; private set; }
         public int Score { get; private set; }
+        public int MaxTheoreticalScore { get; private set; } = 10000000;
         
         private int _totalNotes = 0;
         private int _judgedNotes = 0;
+        
+        private double _scorePerNote;
+        private double _currentExactScore;
 
         private void Awake()
         {
@@ -36,6 +40,12 @@ namespace AuroraRhythm.Game
             _judgedNotes = 0;
             Combo = 0;
             Score = 0;
+            _currentExactScore = 0;
+            
+            if (_totalNotes > 0)
+            {
+                _scorePerNote = 10000000.0 / _totalNotes;
+            }
         }
 
         public void JudgeTap(double hitTimeMs, double targetTimeMs)
@@ -50,16 +60,19 @@ namespace AuroraRhythm.Game
             {
                 result = JudgementType.Aurora;
                 Combo++;
+                _currentExactScore += _scorePerNote;
             }
             else if (absDiff <= GreatWindow)
             {
                 result = JudgementType.Great;
                 Combo++;
+                _currentExactScore += _scorePerNote * 0.75;
             }
             else if (absDiff <= GoodWindow)
             {
                 result = JudgementType.Good;
                 Combo = 0;
+                _currentExactScore += _scorePerNote * 0.50;
             }
             else
             {
@@ -67,6 +80,7 @@ namespace AuroraRhythm.Game
                 Combo = 0;
             }
 
+            Score = (int)System.Math.Round(_currentExactScore);
             ProcessJudgement(result, isFast, absDiff);
         }
 
@@ -83,7 +97,7 @@ namespace AuroraRhythm.Game
             if (type != JudgementType.Miss)
             {
                 string timing = isFast ? "FAST" : "LATE";
-                Debug.Log($"Judgement: {type} ({timing} {diffMs:F1}ms) - Combo: {Combo}");
+                Debug.Log($"Judgement: {type} ({timing} {diffMs:F1}ms) - Combo: {Combo} - Score: {Score}");
             }
             else
             {

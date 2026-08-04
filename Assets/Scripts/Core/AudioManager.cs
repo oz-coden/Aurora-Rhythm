@@ -82,5 +82,47 @@ namespace AuroraRhythm.Core
                 default: return AudioType.UNKNOWN;
             }
         }
+
+        private Coroutine _testPlayCoroutine;
+        
+        public void TestPlayAudio(string filePath)
+        {
+            if (_testPlayCoroutine != null) StopCoroutine(_testPlayCoroutine);
+            _testPlayCoroutine = StartCoroutine(TestPlayRoutine(filePath));
+        }
+
+        private IEnumerator TestPlayRoutine(string path)
+        {
+            AudioClip testClip = null;
+            yield return StartCoroutine(LoadAudioRoutine(path, clip => testClip = clip));
+            
+            if (testClip != null)
+            {
+                BGMSource.clip = testClip;
+                BGMSource.volume = 0f; 
+                BGMSource.Play();
+                
+                float timer = 0;
+                while(timer < 1f)
+                {
+                    timer += Time.deltaTime;
+                    BGMSource.volume = Mathf.Lerp(0f, 1f, timer);
+                    yield return null;
+                }
+                BGMSource.volume = 1f;
+
+                yield return new WaitForSeconds(8f);
+
+                timer = 0;
+                while(timer < 1f)
+                {
+                    timer += Time.deltaTime;
+                    BGMSource.volume = Mathf.Lerp(1f, 0f, timer);
+                    yield return null;
+                }
+                BGMSource.volume = 0f;
+                BGMSource.Stop();
+            }
+        }
     }
 }

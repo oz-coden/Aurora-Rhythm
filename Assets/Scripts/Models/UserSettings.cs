@@ -6,8 +6,13 @@ namespace AuroraRhythm.Models
     [Serializable]
     public class UserSettings
     {
+        // Global Audio Settings
+        public float masterVolume = 1.0f;
         public float bgmVolume = 1.0f;
         public float seVolume = 1.0f;
+        
+        // Global Judgement Offset (ms)
+        public int judgementOffsetMs = 0;
         
         // List of all charts added by the user
         public List<RegisteredChart> registeredCharts = new List<RegisteredChart>();

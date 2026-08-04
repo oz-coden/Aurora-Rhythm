@@ -4,143 +4,173 @@ using System.Collections.Generic;
 using AuroraRhythm.Core;
 using AuroraRhythm.Models;
 using UnityEngine.UI;
+using System.IO;
 
 namespace AuroraRhythm.UI
 {
     public class MainUIController : MonoBehaviour
     {
-        [Header("Left Menu")]
-        public Button BtnCreateChart;
-        public Button BtnRegisterChart;
-        public Button BtnSettings;
-        public Button BtnExit;
+        [Header("TitlePanel")]
+        public GameObject TitlePanel;
+        public TMP_Text TitleText;
+        public Button CreateChartButton;
+        public Button RegisterChartButton;
+        public Button SettingChartButton;
+        public Button ExitButton;
 
-        [Header("Right Song List")]
-        public RectTransform SongListContent;
-        // The prefab should have a TMP_Text and a background image that changes on selection
-        public GameObject SongListItemPrefab;
+        [Header("MusicListPanel")]
+        public GameObject MusicListPanel;
+        public InfiniteMusicList InfiniteListLogic;
 
-        [Header("Song Detail Panel")]
-        public GameObject SongDetailPanel;
-        public TMP_Text TxtSongTitle;
-        public TMP_Text TxtAuthor;
-        public TMP_Text TxtDifficultySys;
-        public TMP_Text TxtHighScore;
-        public TMP_InputField InputOffset;
-        public Slider SliderVolume;
-        public Button BtnPlay;
+        [Header("MusicDetailPanel")]
+        public GameObject MusicDetailPanel;
+        public TMP_Text MusicTitle;
+        public TMP_Text ArtistName;
+        public TMP_Text MusicDifficultyByUser;
+        public TMP_Text MusicDifficultyBySystem;
+        public TMP_Text ChartHighScore;
+        public TMP_Text ChartAuthor;
+        public TMP_Text VolumeDescription;
+        public Slider VolumeSlider;
+        public TMP_InputField VolumePercentInput;
+        public Button VolumeTestButton;
+        public TMP_Text OffsetInputFieldDescription;
+        public TMP_InputField OffsetInputField;
+        public Button PlayButton;
+        public Button DetailCloseButton;
+
+        [Header("SettingPanel")]
+        public GameObject SettingPanel;
+        public TMP_Text SettingTitle;
+        public TMP_Text JudgementAdjustmentOffsetDescription;
+        public TMP_InputField JudgementAdjustmentOffsetInput;
+        public TMP_Text GlobalMasterVolumeDescription;
+        public Slider GlobalMasterVolumeSlider;
+        public TMP_InputField GlobalMasterVolumePercentInput;
+        public TMP_Text GlobalVolumeDescription;
+        public Slider GlobalVolumeSlider;
+        public TMP_InputField GlobalVolumePercentInput;
+        public TMP_Text GlobalSeVolumeDescription;
+        public Slider GlobalSeVolumeSlider;
+        public TMP_InputField GlobalSeVolumePercentInput;
+        public Button SettingCloseButton;
 
         private List<RegisteredChart> _chartList;
         private int _selectedIndex = -1;
 
         private void Start()
         {
+            if (MusicDetailPanel) MusicDetailPanel.SetActive(false);
+            if (SettingPanel) SettingPanel.SetActive(false);
+
+            if (CreateChartButton) CreateChartButton.onClick.AddListener(OnClickCreateChart);
+            if (RegisterChartButton) RegisterChartButton.onClick.AddListener(OnClickRegisterChart);
+            if (SettingChartButton) SettingChartButton.onClick.AddListener(OnClickSettings);
+            if (ExitButton) ExitButton.onClick.AddListener(Application.Quit);
+
+            if (PlayButton) PlayButton.onClick.AddListener(OnClickPlay);
+            if (DetailCloseButton) DetailCloseButton.onClick.AddListener(() => MusicDetailPanel.SetActive(false));
+            if (VolumeTestButton) VolumeTestButton.onClick.AddListener(OnClickVolumeTest);
+
+            if (SettingCloseButton) SettingCloseButton.onClick.AddListener(() => SettingPanel.SetActive(false));
+
+            if (VolumeSlider) VolumeSlider.onValueChanged.AddListener(val => { if (VolumePercentInput) VolumePercentInput.text = Mathf.RoundToInt(val).ToString(); });
+            if (VolumePercentInput) VolumePercentInput.onValueChanged.AddListener(val => {
+                if (int.TryParse(val, out int v) && VolumeSlider) VolumeSlider.value = v;
+            });
+
+            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.onValueChanged.AddListener(val => { if (GlobalMasterVolumePercentInput) GlobalMasterVolumePercentInput.text = Mathf.RoundToInt(val).ToString(); SaveGlobalSettings(); });
+            if (GlobalMasterVolumePercentInput) GlobalMasterVolumePercentInput.onValueChanged.AddListener(val => {
+                if (int.TryParse(val, out int v) && GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = v;
+            });
+            
+            if (GlobalVolumeSlider) GlobalVolumeSlider.onValueChanged.AddListener(val => { if (GlobalVolumePercentInput) GlobalVolumePercentInput.text = Mathf.RoundToInt(val).ToString(); SaveGlobalSettings(); });
+            if (GlobalVolumePercentInput) GlobalVolumePercentInput.onValueChanged.AddListener(val => {
+                if (int.TryParse(val, out int v) && GlobalVolumeSlider) GlobalVolumeSlider.value = v;
+            });
+            
+            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.onValueChanged.AddListener(val => { if (GlobalSeVolumePercentInput) GlobalSeVolumePercentInput.text = Mathf.RoundToInt(val).ToString(); SaveGlobalSettings(); });
+            if (GlobalSeVolumePercentInput) GlobalSeVolumePercentInput.onValueChanged.AddListener(val => {
+                if (int.TryParse(val, out int v) && GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = v;
+            });
+            
+            if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.onValueChanged.AddListener(val => SaveGlobalSettings());
+
             RefreshSongList();
-            
-            // Assign button listeners
-            if (BtnCreateChart) BtnCreateChart.onClick.AddListener(OnClickCreateChart);
-            if (BtnRegisterChart) BtnRegisterChart.onClick.AddListener(OnClickRegisterChart);
-            if (BtnSettings) BtnSettings.onClick.AddListener(OnClickSettings);
-            if (BtnExit) BtnExit.onClick.AddListener(Application.Quit);
-            
-            if (BtnPlay) BtnPlay.onClick.AddListener(OnClickPlay);
         }
 
         private void Update()
         {
-            // Keyboard navigation for song list
+            if ((SettingPanel && SettingPanel.activeSelf) || (MusicDetailPanel && MusicDetailPanel.activeSelf)) return;
+
             if (_chartList != null && _chartList.Count > 0)
             {
-                if (Input.GetKeyDown(KeyCode.UpArrow))
-                {
-                    SelectSong(Mathf.Max(0, _selectedIndex - 1));
-                }
-                else if (Input.GetKeyDown(KeyCode.DownArrow))
-                {
-                    SelectSong(Mathf.Min(_chartList.Count - 1, _selectedIndex + 1));
-                }
+                if (Input.GetKeyDown(KeyCode.UpArrow)) ChangeSelection(-1);
+                else if (Input.GetKeyDown(KeyCode.DownArrow)) ChangeSelection(1);
                 else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
                 {
-                    if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count)
-                    {
-                        OnClickPlay();
-                    }
+                    if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count) SelectSong(_selectedIndex);
                 }
                 
-                // Mouse Scroll
                 float scroll = Input.mouseScrollDelta.y;
-                if (scroll > 0)
-                {
-                    SelectSong(Mathf.Max(0, _selectedIndex - 1));
-                }
-                else if (scroll < 0)
-                {
-                    SelectSong(Mathf.Min(_chartList.Count - 1, _selectedIndex + 1));
-                }
+                if (scroll > 0) ChangeSelection(-1);
+                else if (scroll < 0) ChangeSelection(1);
             }
+        }
+
+        private void ChangeSelection(int dir)
+        {
+            if (_chartList.Count == 0) return;
+            int newIdx = _selectedIndex + dir;
+            if (newIdx < 0) newIdx = _chartList.Count - 1;
+            if (newIdx >= _chartList.Count) newIdx = 0;
+            
+            _selectedIndex = newIdx;
+            if (InfiniteListLogic) InfiniteListLogic.SetSelectedIndex(_selectedIndex);
         }
 
         public void RefreshSongList()
         {
             _chartList = UserSettingsManager.Instance.Settings.registeredCharts;
-            
-            if (SongListContent == null) return;
-
-            // Clear current list UI
-            foreach (Transform child in SongListContent)
-            {
-                Destroy(child.gameObject);
-            }
-
-            for (int i = 0; i < _chartList.Count; i++)
-            {
-                int index = i; // capture for closure
-                if (SongListItemPrefab != null)
-                {
-                    GameObject go = Instantiate(SongListItemPrefab, SongListContent);
-                    
-                    // Setup button click
-                    Button btn = go.GetComponent<Button>();
-                    if (btn != null)
-                    {
-                        btn.onClick.AddListener(() => SelectSong(index));
-                    }
-                }
-            }
+            if (InfiniteListLogic) InfiniteListLogic.Initialize(_chartList);
 
             if (_chartList.Count > 0)
             {
-                SelectSong(0);
-            }
-            else
-            {
-                if (SongDetailPanel) SongDetailPanel.SetActive(false);
+                _selectedIndex = 0;
+                if (InfiniteListLogic) InfiniteListLogic.SetSelectedIndex(0);
             }
         }
 
-        private void SelectSong(int index)
+        public void SelectSong(int index)
         {
             if (index < 0 || index >= _chartList.Count) return;
-            
             _selectedIndex = index;
+            if (InfiniteListLogic) InfiniteListLogic.SetSelectedIndex(_selectedIndex);
+            
             RegisteredChart selectedChart = _chartList[_selectedIndex];
             
-            if (System.IO.File.Exists(selectedChart.chartPath))
+            if (File.Exists(selectedChart.chartPath))
             {
-                string json = System.IO.File.ReadAllText(selectedChart.chartPath);
+                string json = File.ReadAllText(selectedChart.chartPath);
                 ChartData chartData = JsonUtility.FromJson<ChartData>(json);
                 
                 if (chartData != null)
                 {
-                    if (SongDetailPanel) SongDetailPanel.SetActive(true);
+                    if (MusicDetailPanel) MusicDetailPanel.SetActive(true);
                     
-                    if (TxtSongTitle != null) TxtSongTitle.text = chartData.metadata.title;
-                    if (TxtAuthor != null) TxtAuthor.text = "Author: " + (string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author);
-                    if (TxtDifficultySys != null) TxtDifficultySys.text = "Difficulty: " + chartData.difficulty.ToString("F1");
-                    if (TxtHighScore != null) TxtHighScore.text = "High Score: " + selectedChart.highScore.ToString();
+                    if (MusicTitle) MusicTitle.text = chartData.metadata.title;
+                    if (ArtistName) ArtistName.text = chartData.metadata.artist;
+                    if (ChartAuthor) ChartAuthor.text = "made by " + (string.IsNullOrEmpty(chartData.metadata.author) ? "Unknown" : chartData.metadata.author);
+                    if (MusicDifficultyByUser) MusicDifficultyByUser.text = "User: " + (UserSettingsManager.Instance.Settings.userRating.ToString("F1"));
+                    if (MusicDifficultyBySystem) MusicDifficultyBySystem.text = "System: " + chartData.difficulty.ToString("F1");
                     
-                    if (InputOffset != null) InputOffset.text = selectedChart.offsetMs.ToString();
-                    if (SliderVolume != null) SliderVolume.value = selectedChart.volume;
+                    int theoreticalMax = 10000000;
+                    if (ChartHighScore) ChartHighScore.text = $"{selectedChart.highScore} / {theoreticalMax}";
+                    
+                    if (OffsetInputField) OffsetInputField.text = selectedChart.offsetMs.ToString();
+                    
+                    if (VolumeSlider) VolumeSlider.value = Mathf.RoundToInt(selectedChart.volume * 100f);
+                    if (VolumePercentInput) VolumePercentInput.text = Mathf.RoundToInt(selectedChart.volume * 100f).ToString();
                 }
             }
         }
@@ -173,7 +203,35 @@ namespace AuroraRhythm.UI
 
         private void OnClickSettings()
         {
-            Debug.Log("Open General Settings Popup (Not fully integrated UI yet)");
+            if (SettingPanel) SettingPanel.SetActive(true);
+            var settings = UserSettingsManager.Instance.Settings;
+
+            if (GlobalMasterVolumeSlider) GlobalMasterVolumeSlider.value = Mathf.RoundToInt(settings.masterVolume * 100f);
+            if (GlobalVolumeSlider) GlobalVolumeSlider.value = Mathf.RoundToInt(settings.bgmVolume * 100f);
+            if (GlobalSeVolumeSlider) GlobalSeVolumeSlider.value = Mathf.RoundToInt(settings.seVolume * 100f);
+            if (JudgementAdjustmentOffsetInput) JudgementAdjustmentOffsetInput.text = settings.judgementOffsetMs.ToString();
+        }
+
+        private void SaveGlobalSettings()
+        {
+            var settings = UserSettingsManager.Instance.Settings;
+            if (GlobalMasterVolumeSlider) settings.masterVolume = GlobalMasterVolumeSlider.value / 100f;
+            if (GlobalVolumeSlider) settings.bgmVolume = GlobalVolumeSlider.value / 100f;
+            if (GlobalSeVolumeSlider) settings.seVolume = GlobalSeVolumeSlider.value / 100f;
+            
+            if (JudgementAdjustmentOffsetInput && int.TryParse(JudgementAdjustmentOffsetInput.text, out int offset))
+            {
+                settings.judgementOffsetMs = offset;
+            }
+            UserSettingsManager.Instance.SaveSettings();
+        }
+
+        private void OnClickVolumeTest()
+        {
+            if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count)
+            {
+                AudioManager.Instance.TestPlayAudio(_chartList[_selectedIndex].audioPath);
+            }
         }
 
         private void OnClickPlay()
@@ -182,18 +240,17 @@ namespace AuroraRhythm.UI
             {
                 RegisteredChart selected = _chartList[_selectedIndex];
                 
-                if (InputOffset != null && int.TryParse(InputOffset.text, out int offset))
+                if (OffsetInputField && int.TryParse(OffsetInputField.text, out int offset))
                 {
                     selected.offsetMs = offset;
                 }
-                if (SliderVolume != null)
+                if (VolumeSlider)
                 {
-                    selected.volume = SliderVolume.value;
+                    selected.volume = VolumeSlider.value / 100f;
                 }
                 
                 UserSettingsManager.Instance.AddOrUpdateChart(selected);
                 Debug.Log("Starting Play with: " + selected.chartPath);
-                // Transition to PlayScene
             }
         }
     }
