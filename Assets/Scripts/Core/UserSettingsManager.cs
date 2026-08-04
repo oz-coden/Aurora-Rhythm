@@ -42,6 +42,15 @@ namespace AuroraRhythm.Core
             }
         }
 
+        public void RemoveChart(string chartPath)
+        {
+            int removedCount = Settings.registeredCharts.RemoveAll(c => c.chartPath == chartPath);
+            if (removedCount > 0)
+            {
+                SaveSettings();
+            }
+        }
+
         public void SaveSettings()
         {
             string json = JsonUtility.ToJson(Settings, true);

@@ -10,12 +10,16 @@ namespace AuroraRhythm.Game
         public static PlayManager Instance { get; private set; }
 
         public bool IsPlaying { get; private set; }
+        public bool IsWaitingToStart { get; private set; }
         
         // Time in milliseconds
         public double CurrentTimeMs { get; private set; }
         
         private double _dspStartTime;
         private int _userOffsetMs = 0; 
+        private double _startDelayMs = 3000.0; // 3 seconds countdown
+        private string _audioPathToPlay;
+        private float _audioTargetVolume;
 
         public ChartData CurrentChart;
 
@@ -24,21 +28,40 @@ namespace AuroraRhythm.Game
             Instance = this;
         }
 
-        public void StartPlay(ChartData chart, int offsetMs)
+        public void StartPlay(ChartData chart, RegisteredChart chartInfo)
         {
             CurrentChart = chart;
-            _userOffsetMs = offsetMs;
+            _userOffsetMs = chartInfo.offsetMs;
+            _audioPathToPlay = chartInfo.audioPath;
             
-            _dspStartTime = AudioSettings.dspTime;
-            IsPlaying = true;
+            var settings = UserSettingsManager.Instance.Settings;
+            _audioTargetVolume = settings.masterVolume * settings.bgmVolume * chartInfo.volume;
+            
+            IsWaitingToStart = true;
+            IsPlaying = false;
+            CurrentTimeMs = -_startDelayMs; // Start at -3000ms
         }
 
         private void Update()
         {
-            if (!IsPlaying) return;
-
-            double timeSinceStart = AudioSettings.dspTime - _dspStartTime;
-            CurrentTimeMs = (timeSinceStart * 1000.0) + _userOffsetMs;
+            if (IsWaitingToStart)
+            {
+                CurrentTimeMs += Time.deltaTime * 1000.0;
+                if (CurrentTimeMs >= 0)
+                {
+                    IsWaitingToStart = false;
+                    IsPlaying = true;
+                    _dspStartTime = AudioSettings.dspTime;
+                    
+                    // Start audio exactly now
+                    AudioManager.Instance.PlayBGM(_audioTargetVolume);
+                }
+            }
+            else if (IsPlaying)
+            {
+                double timeSinceStart = AudioSettings.dspTime - _dspStartTime;
+                CurrentTimeMs = (timeSinceStart * 1000.0) + _userOffsetMs;
+            }
         }
 
         public double GetVisualPositionFromTime(double targetTimeMs)

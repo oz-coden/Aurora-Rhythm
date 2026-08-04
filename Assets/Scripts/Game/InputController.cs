@@ -49,7 +49,10 @@ namespace AuroraRhythm.Game
             if (PlayManager.Instance != null && PlayManager.Instance.IsPlaying)
             {
                 // Dispatch tap to note logic
-                // NoteController.Instance.OnLaneTap(laneIndex, PlayManager.Instance.CurrentTimeMs);
+                if (NoteController.Instance != null)
+                {
+                    NoteController.Instance.OnLaneTap(laneIndex, PlayManager.Instance.CurrentTimeMs);
+                }
             }
         }
 

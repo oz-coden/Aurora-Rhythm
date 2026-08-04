@@ -1,0 +1,61 @@
+using UnityEngine;
+using AuroraRhythm.Models;
+using AuroraRhythm.Core;
+using System.IO;
+
+namespace AuroraRhythm.Game
+{
+    public class GameBootstrapper : MonoBehaviour
+    {
+        private void Start()
+        {
+            if (GameContext.SelectedChart == null)
+            {
+                Debug.LogError("No chart selected. Returning to Main Menu...");
+                UnityEngine.SceneManagement.SceneManager.LoadScene(System.IO.Path.GetFileNameWithoutExtension(SceneName.Scenes.MainMenu));
+                return;
+            }
+
+            var selected = GameContext.SelectedChart;
+            if (!File.Exists(selected.chartPath))
+            {
+                Debug.LogError("Chart file not found: " + selected.chartPath);
+                return;
+            }
+
+            // 1. Parse JSON
+            string json = File.Exists(selected.chartPath) ? File.ReadAllText(selected.chartPath) : null;
+            if (json == null) return;
+
+            ChartData chartData = JsonUtility.FromJson<ChartData>(json);
+
+            // 2. Initialize Managers
+            if (JudgementManager.Instance != null)
+            {
+                JudgementManager.Instance.Init(chartData.notes.Count);
+            }
+
+            if (NoteController.Instance != null)
+            {
+                NoteController.Instance.InitNotes(chartData.notes);
+            }
+
+            // 3. Load Audio Async and Start Play
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.LoadBGMAsync(selected.audioPath, () =>
+                {
+                    Debug.Log("Audio loaded, starting play with countdown!");
+                    if (PlayManager.Instance != null)
+                    {
+                        PlayManager.Instance.StartPlay(chartData, selected);
+                    }
+                });
+            }
+            else
+            {
+                Debug.LogError("AudioManager not found!");
+            }
+        }
+    }
+}

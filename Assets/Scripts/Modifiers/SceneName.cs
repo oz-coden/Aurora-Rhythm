@@ -3,6 +3,7 @@ public static class SceneName
 {
     public static class Scenes
     {
-        public const string SampleScene = "Assets/Scenes/SampleScene.unity";
+        public const string MainMenu = "Assets/Scenes/MainMenu.unity";
+        public const string PlayChart = "Assets/Scenes/PlayChart.unity";
     }
 }

@@ -5,6 +5,7 @@ using AuroraRhythm.Core;
 using AuroraRhythm.Models;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using System.IO;
 
 namespace AuroraRhythm.UI
@@ -38,6 +39,7 @@ namespace AuroraRhythm.UI
         public TMP_Text OffsetInputFieldDescription;
         public TMP_InputField OffsetInputField;
         public Button PlayButton;
+        public Button DeleteChartButton;
         public Button DetailCloseButton;
 
         [Header("SettingPanel")]
@@ -70,6 +72,7 @@ namespace AuroraRhythm.UI
             if (ExitButton) ExitButton.onClick.AddListener(Application.Quit);
 
             if (PlayButton) PlayButton.onClick.AddListener(OnClickPlay);
+            if (DeleteChartButton) DeleteChartButton.onClick.AddListener(OnClickDeleteChart);
             if (DetailCloseButton) DetailCloseButton.onClick.AddListener(() => 
             {
                 SaveSelectedChartSettings();
@@ -252,6 +255,17 @@ namespace AuroraRhythm.UI
             RefreshSongList();
         }
 
+        private void OnClickDeleteChart()
+        {
+            if (_selectedIndex >= 0 && _selectedIndex < _chartList.Count)
+            {
+                RegisteredChart selected = _chartList[_selectedIndex];
+                UserSettingsManager.Instance.RemoveChart(selected.chartPath);
+                if (MusicDetailPanel) MusicDetailPanel.SetActive(false);
+                RefreshSongList();
+            }
+        }
+
         private void OnClickSettings()
         {
             if (SettingPanel) SettingPanel.SetActive(true);
@@ -328,6 +342,13 @@ namespace AuroraRhythm.UI
                 SaveSelectedChartSettings();
                 RegisteredChart selected = _chartList[_selectedIndex];
                 Debug.Log("Starting Play with: " + selected.chartPath);
+                
+                GameContext.SelectedChart = selected;
+                
+                // Use SceneManager to load the play scene
+                // Extract scene name from the constant path if necessary
+                string sceneName = System.IO.Path.GetFileNameWithoutExtension(SceneName.Scenes.PlayChart);
+                SceneManager.LoadScene(sceneName);
             }
         }
     }

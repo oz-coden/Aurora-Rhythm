@@ -42,6 +42,27 @@ namespace AuroraRhythm.Core
             }));
         }
 
+        public void LoadBGMAsync(string filePath, Action onLoaded)
+        {
+            StartCoroutine(LoadAudioRoutine(filePath, clip => 
+            {
+                if (clip != null)
+                {
+                    BGMSource.clip = clip;
+                }
+                onLoaded?.Invoke();
+            }));
+        }
+
+        public void PlayBGM(float targetVolume)
+        {
+            if (BGMSource.clip != null)
+            {
+                BGMSource.volume = targetVolume;
+                BGMSource.Play();
+            }
+        }
+
         private IEnumerator LoadAudioRoutine(string path, Action<AudioClip> onLoaded)
         {
             if (!File.Exists(path))
