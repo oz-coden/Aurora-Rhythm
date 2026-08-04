@@ -74,6 +74,11 @@ namespace AuroraRhythm.UI
 
             if (SettingCloseButton) SettingCloseButton.onClick.AddListener(() => SettingPanel.SetActive(false));
 
+            if (VolumeSlider) { VolumeSlider.minValue = 0; VolumeSlider.maxValue = 100; VolumeSlider.wholeNumbers = true; }
+            if (GlobalMasterVolumeSlider) { GlobalMasterVolumeSlider.minValue = 0; GlobalMasterVolumeSlider.maxValue = 100; GlobalMasterVolumeSlider.wholeNumbers = true; }
+            if (GlobalVolumeSlider) { GlobalVolumeSlider.minValue = 0; GlobalVolumeSlider.maxValue = 100; GlobalVolumeSlider.wholeNumbers = true; }
+            if (GlobalSeVolumeSlider) { GlobalSeVolumeSlider.minValue = 0; GlobalSeVolumeSlider.maxValue = 100; GlobalSeVolumeSlider.wholeNumbers = true; }
+
             if (VolumeSlider) VolumeSlider.onValueChanged.AddListener(val => { if (VolumePercentInput) VolumePercentInput.text = Mathf.RoundToInt(val).ToString(); });
             if (VolumePercentInput) VolumePercentInput.onValueChanged.AddListener(val => {
                 if (int.TryParse(val, out int v) && VolumeSlider) VolumeSlider.value = v;
