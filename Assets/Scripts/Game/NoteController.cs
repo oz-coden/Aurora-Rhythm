@@ -45,31 +45,47 @@ namespace AuroraRhythm.Game
 
         private void SpawnNote(NoteData data)
         {
-            // For now, spawn dummy if prefabs aren't set
             GameObject prefab = data.GetNoteType() == NoteType.Tap ? TapNotePrefab : LongNotePrefab;
             
-            GameObject go;
+            // 1. Create a root GameObject for the logic
+            GameObject rootGo = new GameObject($"Note_{data.lane}_{data.time}");
+            rootGo.transform.SetParent(transform);
+            rootGo.transform.localPosition = Vector3.zero;
+
+            // 2. Create the visual child
+            GameObject visualGo;
             if (prefab != null)
             {
-                go = Instantiate(prefab, transform);
+                visualGo = Instantiate(prefab, rootGo.transform);
+                visualGo.transform.localPosition = Vector3.zero;
+                
+                // Strip logic scripts from the visual if the user accidentally attached them to the prefab
+                var oldLong = visualGo.GetComponent<LongNoteObject>();
+                if (oldLong != null) Destroy(oldLong);
+                var oldTap = visualGo.GetComponent<NoteObject>();
+                if (oldTap != null) Destroy(oldTap);
             }
             else
             {
-                go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                go.transform.SetParent(transform);
-                go.transform.localScale = new Vector3(data.width * 1.5f, 0.2f, 0.5f);
+                visualGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                visualGo.transform.SetParent(rootGo.transform);
+                visualGo.transform.localPosition = Vector3.zero;
             }
 
+            // 3. Force the visual scale so standard Cubes look like rhythm game notes
+            // Thickness Y=0.2, Depth Z=0.5
+            float laneWidth = 1.5f; 
+            visualGo.transform.localScale = new Vector3(data.width * laneWidth, 0.2f, 0.5f);
+
+            // 4. Add the component to the ROOT object
             NoteObject noteObj = null;
             if (data.GetNoteType() == NoteType.Long)
             {
-                noteObj = go.GetComponent<LongNoteObject>();
-                if (noteObj == null) noteObj = go.AddComponent<LongNoteObject>();
+                noteObj = rootGo.AddComponent<LongNoteObject>();
             }
             else
             {
-                noteObj = go.GetComponent<NoteObject>();
-                if (noteObj == null) noteObj = go.AddComponent<NoteObject>();
+                noteObj = rootGo.AddComponent<NoteObject>();
             }
             
             noteObj.Init(data);
