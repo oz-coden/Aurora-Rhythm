@@ -6,6 +6,7 @@ namespace AuroraRhythm.Game
     public class LongNoteObject : NoteObject
     {
         private bool _isHolding = false;
+        private bool _isMissed = false;
         private double _endTimeMs;
 
         // Visual representation of the hold body
@@ -33,9 +34,22 @@ namespace AuroraRhythm.Game
         {
             if (Data == null) return;
             if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
-            if (IsJudged) return;
 
             double currentTime = PlayManager.Instance.CurrentTimeMs;
+
+            if (IsJudged)
+            {
+                if (_isMissed)
+                {
+                    UpdateVisuals();
+                    // Destroy when tail is well past the judgement line (e.g. 1 second after)
+                    if (_endTimeMs - currentTime < -1000)
+                    {
+                        Destroy(gameObject);
+                    }
+                }
+                return;
+            }
             
             if (_isHolding)
             {
@@ -64,7 +78,9 @@ namespace AuroraRhythm.Game
                 {
                     JudgementManager.Instance.JudgeMiss();
                     IsJudged = true;
-                    Destroy(gameObject);
+                    _isMissed = true;
+                    // Change color to gray to indicate miss
+                    SetColor(new Color(0.3f, 0.3f, 0.3f, 0.5f));
                     return;
                 }
 
@@ -104,7 +120,9 @@ namespace AuroraRhythm.Game
                 {
                     JudgementManager.Instance.JudgeMiss();
                     IsJudged = true;
-                    Destroy(gameObject);
+                    _isMissed = true;
+                    // Change color to gray to indicate miss
+                    SetColor(new Color(0.3f, 0.3f, 0.3f, 0.5f));
                     return;
                 }
             }
@@ -169,7 +187,8 @@ namespace AuroraRhythm.Game
             else
             {
                 IsJudged = true;
-                Destroy(gameObject);
+                _isMissed = true;
+                SetColor(new Color(0.3f, 0.3f, 0.3f, 0.5f));
             }
         }
 
@@ -197,7 +216,19 @@ namespace AuroraRhythm.Game
             }
             
             IsJudged = true;
-            Destroy(gameObject);
+            Destroy(gameObject); // Fully judged correctly, safe to destroy
+        }
+
+        private void SetColor(Color col)
+        {
+            MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>();
+            foreach (var mr in renderers)
+            {
+                if (mr.material != null)
+                {
+                    mr.material.color = col;
+                }
+            }
         }
     }
 }
