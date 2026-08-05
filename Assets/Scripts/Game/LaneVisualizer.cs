@@ -18,157 +18,132 @@ namespace AuroraRhythm.Game
         [Header("Length")]
         public float VisualLength = 50f; // How far up the lanes extend
 
-        private MeshRenderer _leftAuroraBg;
-        private MeshRenderer _rightAuroraBg;
+        private class ColorSegment
+        {
+            public double startTimeMs;
+            public double endTimeMs;
+            public GameObject leftQuad;
+            public GameObject rightQuad;
+        }
+
+        private System.Collections.Generic.List<ColorSegment> _colorSegments = new System.Collections.Generic.List<ColorSegment>();
+        private bool _isInitialized = false;
 
         private void Start()
         {
             DrawLanes();
             DrawJudgementLine();
-            DrawAuroraBackgrounds();
+            // Backgrounds will be created in Update when the chart is ready
         }
 
-        private void DrawLanes()
+        private void InitAuroraBackgrounds()
         {
-            // Center is between lane 3 and 4 (index 3.5)
-            float centerOffset = 3.5f;
-
-            // We need 9 lines to border 8 lanes (from index 0 to 8)
-            for (int i = 0; i <= NumberOfLanes; i++)
+            if (PlayManager.Instance == null || PlayManager.Instance.CurrentChart == null) return;
+            var events = PlayManager.Instance.CurrentChart.laneColorEvents;
+            if (events == null || events.Count == 0)
             {
-                // Calculate X position for the border
-                // Left edge of lane i is at (i - 0.5)
-                // Left edge of lane 0 is at -0.5. 
-                // X = ((i - 0.5) - centerOffset) * LaneWidth
-                float borderX = ((i - 0.5f) - centerOffset) * LaneWidth;
-
-                GameObject lineObj = new GameObject($"LaneLine_{i}");
-                lineObj.transform.SetParent(transform);
-                
-                LineRenderer lr = lineObj.AddComponent<LineRenderer>();
-                lr.material = new Material(Shader.Find("Sprites/Default"));
-                lr.startColor = LineColor;
-                lr.endColor = new Color(LineColor.r, LineColor.g, LineColor.b, 0f); // Fade out at the top
-                lr.startWidth = LineThickness;
-                lr.endWidth = LineThickness;
-                lr.positionCount = 2;
-                lr.useWorldSpace = false;
-                
-                lr.SetPosition(0, new Vector3(borderX, TargetHitY - 2f, 0f)); // Slight extension below judgement line
-                lr.SetPosition(1, new Vector3(borderX, TargetHitY + VisualLength, 0f));
+                _isInitialized = true;
+                return;
             }
-        }
 
-        private void DrawJudgementLine()
-        {
             float centerOffset = 3.5f;
-            float startX = (-0.5f - centerOffset) * LaneWidth; // Left edge of lane 0
-            float endX = ((NumberOfLanes - 0.5f) - centerOffset) * LaneWidth; // Right edge of lane 7
-
-            GameObject lineObj = new GameObject("JudgementLine");
-            lineObj.transform.SetParent(transform);
-            
-            LineRenderer lr = lineObj.AddComponent<LineRenderer>();
-            lr.material = new Material(Shader.Find("Sprites/Default"));
-            lr.startColor = JudgementLineColor;
-            lr.endColor = JudgementLineColor;
-            lr.startWidth = JudgementLineThickness;
-            lr.endWidth = JudgementLineThickness;
-            lr.positionCount = 2;
-            lr.useWorldSpace = false;
-            
-            lr.SetPosition(0, new Vector3(startX, TargetHitY, 0f));
-            lr.SetPosition(1, new Vector3(endX, TargetHitY, 0f));
-        }
-
-        private void DrawAuroraBackgrounds()
-        {
-            float centerOffset = 3.5f;
-            
-            // Left Aurora Lane (0)
             float leftAuroraX = (0 - centerOffset) * LaneWidth;
-            _leftAuroraBg = CreateLaneBackground("LeftAuroraBg", leftAuroraX);
-            
-            // Right Aurora Lane (7)
             float rightAuroraX = (7 - centerOffset) * LaneWidth;
-            _rightAuroraBg = CreateLaneBackground("RightAuroraBg", rightAuroraX);
+
+            for (int i = 0; i < events.Count; i++)
+            {
+                var ev = events[i];
+                double endTime = (i + 1 < events.Count) ? events[i + 1].time : double.PositiveInfinity;
+                
+                Color col;
+                ColorUtility.TryParseHtmlString(ev.color, out col);
+
+                ColorSegment seg = new ColorSegment
+                {
+                    startTimeMs = ev.time,
+                    endTimeMs = endTime,
+                    leftQuad = CreateLaneBackgroundQuad($"LeftAuroraBg_{i}", leftAuroraX, col),
+                    rightQuad = CreateLaneBackgroundQuad($"RightAuroraBg_{i}", rightAuroraX, col)
+                };
+                
+                _colorSegments.Add(seg);
+            }
+            _isInitialized = true;
         }
 
-        private MeshRenderer CreateLaneBackground(string name, float xPos)
+        private GameObject CreateLaneBackgroundQuad(string name, float xPos, Color color)
         {
             GameObject bgObj = GameObject.CreatePrimitive(PrimitiveType.Quad);
             bgObj.name = name;
             bgObj.transform.SetParent(transform);
             
-            // Remove collider
             Destroy(bgObj.GetComponent<Collider>());
             
-            // Position: Centered on the lane, starting from TargetHitY - 2 up to TargetHitY + VisualLength
-            float totalLength = VisualLength + 2f;
-            float centerY = TargetHitY - 2f + (totalLength / 2f);
-            
-            bgObj.transform.localPosition = new Vector3(xPos, centerY, 0.1f); // Push slightly back so it doesn't z-fight lines
-            bgObj.transform.localScale = new Vector3(LaneWidth, totalLength, 1f);
+            // Start scaled to 0
+            bgObj.transform.localScale = Vector3.zero;
             
             MeshRenderer mr = bgObj.GetComponent<MeshRenderer>();
             Material mat = new Material(Shader.Find("Sprites/Default"));
-            mat.color = new Color(0, 0, 0, 0); // Transparent by default
+            mat.color = color;
             mr.material = mat;
             
-            return mr;
+            return bgObj;
         }
 
         private void Update()
         {
-            if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying || PlayManager.Instance.CurrentChart == null) return;
+            if (PlayManager.Instance == null || PlayManager.Instance.CurrentChart == null) return;
             
-            var events = PlayManager.Instance.CurrentChart.laneColorEvents;
-            if (events == null || events.Count == 0) return;
-
-            double currentTime = PlayManager.Instance.CurrentTimeMs;
-            
-            // Find current and next event
-            Models.LaneColorEvent currentEvent = null;
-            Models.LaneColorEvent nextEvent = null;
-            
-            for (int i = 0; i < events.Count; i++)
+            if (!_isInitialized)
             {
-                if (events[i].time <= currentTime)
+                InitAuroraBackgrounds();
+            }
+
+            if (!_isInitialized) return;
+
+            foreach (var seg in _colorSegments)
+            {
+                // The visual position mapping function
+                float startVisualY = (float)(TargetHitY + PlayManager.Instance.GetVisualPositionFromTime(seg.startTimeMs));
+                
+                float endVisualY;
+                if (double.IsPositiveInfinity(seg.endTimeMs))
                 {
-                    currentEvent = events[i];
-                    if (i + 1 < events.Count)
-                    {
-                        nextEvent = events[i + 1];
-                    }
-                    else
-                    {
-                        nextEvent = null;
-                    }
+                    endVisualY = TargetHitY + VisualLength;
                 }
                 else
                 {
-                    break;
+                    endVisualY = (float)(TargetHitY + PlayManager.Instance.GetVisualPositionFromTime(seg.endTimeMs));
                 }
-            }
 
-            Color targetColor = new Color(0, 0, 0, 0);
-            if (currentEvent != null)
-            {
-                ColorUtility.TryParseHtmlString(currentEvent.color, out targetColor);
-                
-                if (nextEvent != null && currentTime < nextEvent.time)
+                // Clamp the bottom edge of the color segment to slightly below the judgement line
+                float bottomY = Mathf.Max(TargetHitY - 2f, startVisualY);
+                // Clamp the top edge to the top of the visible lane area
+                float topY = Mathf.Min(TargetHitY + VisualLength, endVisualY);
+
+                if (bottomY >= topY)
                 {
-                    Color nextColor = targetColor;
-                    if (ColorUtility.TryParseHtmlString(nextEvent.color, out nextColor))
-                    {
-                        float t = (float)((currentTime - currentEvent.time) / (nextEvent.time - currentEvent.time));
-                        targetColor = Color.Lerp(targetColor, nextColor, t);
-                    }
+                    // Segment is either fully passed (below screen) or not yet on screen
+                    if (seg.leftQuad.activeSelf) seg.leftQuad.SetActive(false);
+                    if (seg.rightQuad.activeSelf) seg.rightQuad.SetActive(false);
+                }
+                else
+                {
+                    if (!seg.leftQuad.activeSelf) seg.leftQuad.SetActive(true);
+                    if (!seg.rightQuad.activeSelf) seg.rightQuad.SetActive(true);
+
+                    float length = topY - bottomY;
+                    float centerY = bottomY + (length / 2f);
+
+                    Vector3 scale = new Vector3(LaneWidth, length, 1f);
+                    
+                    seg.leftQuad.transform.localScale = scale;
+                    seg.leftQuad.transform.localPosition = new Vector3(seg.leftQuad.transform.localPosition.x, centerY, 0.1f);
+                    
+                    seg.rightQuad.transform.localScale = scale;
+                    seg.rightQuad.transform.localPosition = new Vector3(seg.rightQuad.transform.localPosition.x, centerY, 0.1f);
                 }
             }
-
-            if (_leftAuroraBg != null) _leftAuroraBg.material.color = targetColor;
-            if (_rightAuroraBg != null) _rightAuroraBg.material.color = targetColor;
         }
     }
 }
