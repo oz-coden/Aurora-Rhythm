@@ -1,4 +1,5 @@
-using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace AuroraRhythm.Game
 {
@@ -9,17 +10,6 @@ namespace AuroraRhythm.Game
         // true if the lane is currently being held down (0=Aurora, 1-6=Main)
         private bool[] _laneHoldState = new bool[7];
         
-        // Fallback for testing without explicit action mapping setup
-        private KeyCode[] _defaultKeys = {
-            KeyCode.Space, // Lane 0 (Aurora)
-            KeyCode.S,     // Lane 1
-            KeyCode.D,     // Lane 2
-            KeyCode.F,     // Lane 3
-            KeyCode.J,     // Lane 4
-            KeyCode.K,     // Lane 5
-            KeyCode.L      // Lane 6
-        };
-
         private void Awake()
         {
             Instance = this;
@@ -27,18 +17,29 @@ namespace AuroraRhythm.Game
 
         private void Update()
         {
-            // Note: This is using legacy input for rapid testing.
-            // Real implementation will hook into the Unity New Input System events from UserSettings mappings.
+            if (Keyboard.current == null) return;
+
+            // Fallback for testing without explicit action mapping setup
+            KeyControl[] _defaultKeys = {
+                Keyboard.current.spaceKey, // Lane 0 (Aurora)
+                Keyboard.current.sKey,     // Lane 1
+                Keyboard.current.dKey,     // Lane 2
+                Keyboard.current.fKey,     // Lane 3
+                Keyboard.current.jKey,     // Lane 4
+                Keyboard.current.kKey,     // Lane 5
+                Keyboard.current.lKey      // Lane 6
+            };
+
             for (int i = 0; i < 7; i++)
             {
-                bool isKeyDown = Input.GetKeyDown(_defaultKeys[i]);
-                bool isKeyUp = Input.GetKeyUp(_defaultKeys[i]);
+                bool isKeyDown = _defaultKeys[i].wasPressedThisFrame;
+                bool isKeyUp = _defaultKeys[i].wasReleasedThisFrame;
 
                 // Also allow LeftShift and RightShift for Lane 0 (Aurora)
                 if (i == 0)
                 {
-                    isKeyDown = isKeyDown || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
-                    isKeyUp = isKeyUp || Input.GetKeyUp(KeyCode.LeftShift) || Input.GetKeyUp(KeyCode.RightShift);
+                    isKeyDown = isKeyDown || Keyboard.current.leftShiftKey.wasPressedThisFrame || Keyboard.current.rightShiftKey.wasPressedThisFrame;
+                    isKeyUp = isKeyUp || Keyboard.current.leftShiftKey.wasReleasedThisFrame || Keyboard.current.rightShiftKey.wasReleasedThisFrame;
                 }
 
                 if (isKeyDown)

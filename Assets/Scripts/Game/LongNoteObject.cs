@@ -31,6 +31,7 @@ namespace AuroraRhythm.Game
 
         protected override void Update()
         {
+            if (Data == null) return;
             if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
             if (IsJudged) return;
 
