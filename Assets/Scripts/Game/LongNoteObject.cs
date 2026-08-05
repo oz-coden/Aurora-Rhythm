@@ -118,7 +118,7 @@ namespace AuroraRhythm.Game
                 if (Data.lane == 0)
                 {
                     // Since it's lane 0, we need to keep its local X offset that NoteObject set
-                    newLocalPos.x = GetXForLane(0);
+                    newLocalPos.x = GetXForLane(0, Data.width);
                 }
 
                 _bodyTransform.localScale = newScale;
@@ -127,7 +127,7 @@ namespace AuroraRhythm.Game
                 if (_rightBodyTransform != null)
                 {
                     _rightBodyTransform.localScale = newScale;
-                    Vector3 rightLocalPos = new Vector3(GetXForLane(7), length / 2f, 0);
+                    Vector3 rightLocalPos = new Vector3(GetXForLane(7 - Data.width + 1, Data.width), length / 2f, 0);
                     _rightBodyTransform.localPosition = rightLocalPos;
                 }
             }
