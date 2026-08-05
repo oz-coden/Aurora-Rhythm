@@ -103,7 +103,7 @@ namespace AuroraRhythm.Game
                 headVisualPos = 0; 
             }
 
-            float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane);
+            float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane, Data.width);
             transform.localPosition = new Vector3(xPos, (float)(TargetHitY + headVisualPos), 0);
 
             // Stretch body to tail

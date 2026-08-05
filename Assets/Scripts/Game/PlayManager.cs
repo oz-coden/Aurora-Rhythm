@@ -61,6 +61,13 @@ namespace AuroraRhythm.Game
             {
                 double timeSinceStart = AudioSettings.dspTime - _dspStartTime;
                 CurrentTimeMs = (timeSinceStart * 1000.0) + _userOffsetMs;
+                
+                if (CurrentChart != null && CurrentChart.chartEndTime > 0 && CurrentTimeMs >= CurrentChart.chartEndTime)
+                {
+                    IsPlaying = false;
+                    Debug.Log("Game Clear! Chart ended.");
+                    // In the future, transition to result screen here
+                }
             }
         }
 

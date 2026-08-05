@@ -17,6 +17,7 @@ namespace AuroraRhythm.Models
         public int lane; // 0 for Aurora, 1-6 for main lanes
         public string type; // "Tap", "Long", "Slide" - kept as string for easy JSON parsing
         public int width = 1; 
+        public string color; // Optional HEX color, e.g. "#FF0000" 
         
         // Only used for Long
         public int duration; 

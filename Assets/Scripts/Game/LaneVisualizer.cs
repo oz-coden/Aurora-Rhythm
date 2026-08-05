@@ -18,10 +18,14 @@ namespace AuroraRhythm.Game
         [Header("Length")]
         public float VisualLength = 50f; // How far up the lanes extend
 
+        private MeshRenderer _leftAuroraBg;
+        private MeshRenderer _rightAuroraBg;
+
         private void Start()
         {
             DrawLanes();
             DrawJudgementLine();
+            DrawAuroraBackgrounds();
         }
 
         private void DrawLanes()
@@ -75,6 +79,96 @@ namespace AuroraRhythm.Game
             
             lr.SetPosition(0, new Vector3(startX, TargetHitY, 0f));
             lr.SetPosition(1, new Vector3(endX, TargetHitY, 0f));
+        }
+
+        private void DrawAuroraBackgrounds()
+        {
+            float centerOffset = 3.5f;
+            
+            // Left Aurora Lane (0)
+            float leftAuroraX = (0 - centerOffset) * LaneWidth;
+            _leftAuroraBg = CreateLaneBackground("LeftAuroraBg", leftAuroraX);
+            
+            // Right Aurora Lane (7)
+            float rightAuroraX = (7 - centerOffset) * LaneWidth;
+            _rightAuroraBg = CreateLaneBackground("RightAuroraBg", rightAuroraX);
+        }
+
+        private MeshRenderer CreateLaneBackground(string name, float xPos)
+        {
+            GameObject bgObj = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            bgObj.name = name;
+            bgObj.transform.SetParent(transform);
+            
+            // Remove collider
+            Destroy(bgObj.GetComponent<Collider>());
+            
+            // Position: Centered on the lane, starting from TargetHitY - 2 up to TargetHitY + VisualLength
+            float totalLength = VisualLength + 2f;
+            float centerY = TargetHitY - 2f + (totalLength / 2f);
+            
+            bgObj.transform.localPosition = new Vector3(xPos, centerY, 0.1f); // Push slightly back so it doesn't z-fight lines
+            bgObj.transform.localScale = new Vector3(LaneWidth, totalLength, 1f);
+            
+            MeshRenderer mr = bgObj.GetComponent<MeshRenderer>();
+            Material mat = new Material(Shader.Find("Sprites/Default"));
+            mat.color = new Color(0, 0, 0, 0); // Transparent by default
+            mr.material = mat;
+            
+            return mr;
+        }
+
+        private void Update()
+        {
+            if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying || PlayManager.Instance.CurrentChart == null) return;
+            
+            var events = PlayManager.Instance.CurrentChart.laneColorEvents;
+            if (events == null || events.Count == 0) return;
+
+            double currentTime = PlayManager.Instance.CurrentTimeMs;
+            
+            // Find current and next event
+            Models.LaneColorEvent currentEvent = null;
+            Models.LaneColorEvent nextEvent = null;
+            
+            for (int i = 0; i < events.Count; i++)
+            {
+                if (events[i].time <= currentTime)
+                {
+                    currentEvent = events[i];
+                    if (i + 1 < events.Count)
+                    {
+                        nextEvent = events[i + 1];
+                    }
+                    else
+                    {
+                        nextEvent = null;
+                    }
+                }
+                else
+                {
+                    break;
+                }
+            }
+
+            Color targetColor = new Color(0, 0, 0, 0);
+            if (currentEvent != null)
+            {
+                ColorUtility.TryParseHtmlString(currentEvent.color, out targetColor);
+                
+                if (nextEvent != null && currentTime < nextEvent.time)
+                {
+                    Color nextColor = targetColor;
+                    if (ColorUtility.TryParseHtmlString(nextEvent.color, out nextColor))
+                    {
+                        float t = (float)((currentTime - currentEvent.time) / (nextEvent.time - currentEvent.time));
+                        targetColor = Color.Lerp(targetColor, nextColor, t);
+                    }
+                }
+            }
+
+            if (_leftAuroraBg != null) _leftAuroraBg.material.color = targetColor;
+            if (_rightAuroraBg != null) _rightAuroraBg.material.color = targetColor;
         }
     }
 }

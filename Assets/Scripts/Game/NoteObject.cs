@@ -26,15 +26,34 @@ namespace AuroraRhythm.Game
                 _rightAuroraVisual = Instantiate(visualChild.gameObject, transform);
                 
                 // Position the left one
-                visualChild.localPosition = new Vector3(GetXForLane(0), 0, 0);
-                // Position the right one
-                _rightAuroraVisual.transform.localPosition = new Vector3(GetXForLane(7), 0, 0);
+                visualChild.localPosition = new Vector3(GetXForLane(0, Data.width), 0, 0);
+                // Position the right one (mirror the width direction towards the left)
+                // If width is 2, it should cover 7 and 6. So left edge is 6, right edge is 7.
+                // Center is (6 + 7)/2 = 6.5. Wait, GetXForLane(7 - Data.width + 1, Data.width)
+                _rightAuroraVisual.transform.localPosition = new Vector3(GetXForLane(7 - Data.width + 1, Data.width), 0, 0);
             }
             else if (transform.childCount > 0)
             {
                 // For normal lanes, make sure the visual child is centered relative to the note object
                 Transform visualChild = transform.GetChild(0);
                 visualChild.localPosition = Vector3.zero;
+            }
+            
+            // Apply custom color if specified
+            if (!string.IsNullOrEmpty(Data.color))
+            {
+                if (ColorUtility.TryParseHtmlString(Data.color, out Color targetColor))
+                {
+                    MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>();
+                    foreach (var mr in renderers)
+                    {
+                        // Ensure it has a material we can change
+                        if (mr.material != null)
+                        {
+                            mr.material.color = targetColor;
+                        }
+                    }
+                }
             }
         }
 
@@ -61,15 +80,17 @@ namespace AuroraRhythm.Game
             
             // For Aurora notes (lane 0), the actual object rests at X=0, but the children are offset to left/right.
             // For regular notes, the object itself moves to the correct lane X.
-            float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane);
+            float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane, Data.width);
             transform.localPosition = new Vector3(xPos, (float)(TargetHitY + visualPos), 0);
         }
 
-        protected float GetXForLane(int lane)
+        protected float GetXForLane(int lane, int width)
         {
             // Lanes: 0 (Far Left), 1, 2, 3, 4, 5, 6, 7 (Far Right)
-            // Center is between 3 and 4 (index 3.5)
-            return (lane - 3.5f) * LaneWidth;
+            // Center of a single lane i is (i - 3.5) * LaneWidth
+            // If width > 1, the center of the block spanning [lane, lane + width - 1] is:
+            float centerLaneIndex = lane + (width - 1) / 2f;
+            return (centerLaneIndex - 3.5f) * LaneWidth;
         }
 
         public virtual void OnTap(double hitTimeMs)

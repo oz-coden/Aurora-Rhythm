@@ -99,7 +99,25 @@ namespace AuroraRhythm.Game
 
             foreach (var note in _activeNotes)
             {
-                if (note.Data.lane == lane)
+                bool isHit = false;
+                if (note.Data.lane == 0)
+                {
+                    // Aurora notes are mirrored. So they cover [0, width-1] AND [7-width+1, 7]
+                    if ((lane >= 0 && lane < note.Data.width) || (lane <= 7 && lane >= 7 - note.Data.width + 1))
+                    {
+                        isHit = true;
+                    }
+                }
+                else
+                {
+                    // Normal notes cover [lane, lane+width-1]
+                    if (lane >= note.Data.lane && lane < note.Data.lane + note.Data.width)
+                    {
+                        isHit = true;
+                    }
+                }
+
+                if (isHit)
                 {
                     double diff = System.Math.Abs(hitTimeMs - (note.Data.time + JudgementManager.Instance.JudgementOffsetMs));
                     if (diff <= JudgementManager.Instance.MissWindow && note.Data.time < earliestTime)
@@ -124,10 +142,28 @@ namespace AuroraRhythm.Game
         {
             foreach (var note in _activeNotes)
             {
-                if (note.Data.lane == lane && !note.IsJudged)
+                if (!note.IsJudged)
                 {
-                    note.OnRelease(releaseTimeMs);
-                    // Long notes might be judged on release
+                    bool isHit = false;
+                    if (note.Data.lane == 0)
+                    {
+                        if ((lane >= 0 && lane < note.Data.width) || (lane <= 7 && lane >= 7 - note.Data.width + 1))
+                        {
+                            isHit = true;
+                        }
+                    }
+                    else
+                    {
+                        if (lane >= note.Data.lane && lane < note.Data.lane + note.Data.width)
+                        {
+                            isHit = true;
+                        }
+                    }
+                    
+                    if (isHit)
+                    {
+                        note.OnRelease(releaseTimeMs);
+                    }
                 }
             }
             
