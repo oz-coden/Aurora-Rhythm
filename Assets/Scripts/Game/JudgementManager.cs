@@ -20,6 +20,7 @@ namespace AuroraRhythm.Game
         public float AuroraWindow = 40f;
         public float GreatWindow = 80f;
         public float GoodWindow = 120f;
+        public float MissWindow = 200f; // Window to catch early/late taps as misses
         
         private int _judgementOffsetMs = 0;
         
@@ -57,7 +58,7 @@ namespace AuroraRhythm.Game
             }
         }
 
-        public void JudgeTap(double hitTimeMs, double targetTimeMs)
+        public JudgementType JudgeTap(double hitTimeMs, double targetTimeMs)
         {
             double diff = hitTimeMs - (targetTimeMs + _judgementOffsetMs);
             double absDiff = System.Math.Abs(diff);
@@ -91,6 +92,8 @@ namespace AuroraRhythm.Game
 
             Score = (int)System.Math.Round(_currentExactScore);
             ProcessJudgement(result, isFast, absDiff);
+            
+            return result;
         }
 
         public void JudgeMiss()

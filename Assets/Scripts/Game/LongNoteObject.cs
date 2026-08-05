@@ -77,7 +77,7 @@ namespace AuroraRhythm.Game
                 double timeRemaining = Data.time - currentTime;
                 
                 // Missed the head
-                if (timeRemaining < -JudgementManager.Instance.GoodWindow)
+                if (timeRemaining < -JudgementManager.Instance.MissWindow)
                 {
                     JudgementManager.Instance.JudgeMiss();
                     IsJudged = true;
@@ -135,10 +135,10 @@ namespace AuroraRhythm.Game
             if (_isHolding) return;
             
             // Judge the head
-            JudgementManager.Instance.JudgeTap(hitTimeMs, Data.time);
+            JudgementType headJudgement = JudgementManager.Instance.JudgeTap(hitTimeMs, Data.time);
             
             // Only transition to holding if it wasn't a miss
-            if (JudgementManager.Instance.Combo > 0)
+            if (headJudgement != JudgementType.Miss)
             {
                 _isHolding = true;
                 // DO NOT set IsJudged = true yet, because the tail still needs judging

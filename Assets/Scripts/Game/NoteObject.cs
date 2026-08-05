@@ -46,7 +46,7 @@ namespace AuroraRhythm.Game
             double timeRemaining = Data.time - PlayManager.Instance.CurrentTimeMs;
             
             // If the note has passed the miss window without being hit, destroy it
-            if (timeRemaining < -JudgementManager.Instance.GoodWindow)
+            if (timeRemaining < -JudgementManager.Instance.MissWindow)
             {
                 JudgementManager.Instance.JudgeMiss();
                 IsJudged = true;
