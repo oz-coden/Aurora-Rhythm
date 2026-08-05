@@ -38,7 +38,12 @@ namespace AuroraRhythm.Game
             // 2. Initialize Managers
             if (JudgementManager.Instance != null)
             {
-                JudgementManager.Instance.Init(chartData.notes.Count);
+                int totalJudgements = 0;
+                foreach (var note in chartData.notes)
+                {
+                    totalJudgements += (note.GetNoteType() == NoteType.Long) ? 2 : 1;
+                }
+                JudgementManager.Instance.Init(totalJudgements);
             }
 
             if (NoteController.Instance != null)

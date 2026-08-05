@@ -28,9 +28,9 @@ namespace AuroraRhythm.Game
         
         public int Combo { get; private set; }
         public int Score { get; private set; }
-        public int MaxTheoreticalScore { get; private set; } = 10000000;
+        public int MaxTheoreticalScore { get; private set; } = 1000000;
         
-        private int _totalNotes = 0;
+        private int _totalJudgements = 0;
         private int _judgedNotes = 0;
         
         private double _scorePerNote;
@@ -41,9 +41,9 @@ namespace AuroraRhythm.Game
             Instance = this;
         }
 
-        public void Init(int totalNotes)
+        public void Init(int totalJudgements)
         {
-            _totalNotes = totalNotes;
+            _totalJudgements = totalJudgements;
             _judgedNotes = 0;
             Combo = 0;
             Score = 0;
@@ -54,9 +54,9 @@ namespace AuroraRhythm.Game
                 _judgementOffsetMs = Core.UserSettingsManager.Instance.Settings.judgementOffsetMs;
             }
             
-            if (_totalNotes > 0)
+            if (_totalJudgements > 0)
             {
-                _scorePerNote = 10000000.0 / _totalNotes;
+                _scorePerNote = (double)MaxTheoreticalScore / _totalJudgements;
             }
         }
 
