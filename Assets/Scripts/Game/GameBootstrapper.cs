@@ -26,8 +26,14 @@ namespace AuroraRhythm.Game
             // 1. Parse JSON
             string json = File.Exists(selected.chartPath) ? File.ReadAllText(selected.chartPath) : null;
             if (json == null) return;
-
+            
+            Debug.Log($"Loaded chart JSON from {selected.chartPath}, length: {json.Length}");
+            
             ChartData chartData = JsonUtility.FromJson<ChartData>(json);
+            if (chartData.laneColorEvents != null)
+            {
+                Debug.Log($"After FromJson, laneColorEvents count: {chartData.laneColorEvents.Count}");
+            }
 
             // 1.5 Setup Visuals
             if (gameObject.GetComponent<LaneVisualizer>() == null)
