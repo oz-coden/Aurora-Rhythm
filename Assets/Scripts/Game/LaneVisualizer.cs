@@ -22,8 +22,8 @@ namespace AuroraRhythm.Game
         {
             public double startTimeMs;
             public double endTimeMs;
-            public LineRenderer leftLine;
-            public LineRenderer rightLine;
+            public MeshRenderer leftQuad;
+            public MeshRenderer rightQuad;
             public float leftX;
             public float rightX;
         }
@@ -126,8 +126,8 @@ namespace AuroraRhythm.Game
                 {
                     startTimeMs = ev.time,
                     endTimeMs = endTime,
-                    leftLine = CreateLaneBackgroundLine($"LeftAuroraBg_{i}", col),
-                    rightLine = CreateLaneBackgroundLine($"RightAuroraBg_{i}", col),
+                    leftQuad = CreateLaneBackgroundQuad($"LeftAuroraBg_{i}", col),
+                    rightQuad = CreateLaneBackgroundQuad($"RightAuroraBg_{i}", col),
                     leftX = leftAuroraX,
                     rightX = rightAuroraX
                 };
@@ -137,25 +137,25 @@ namespace AuroraRhythm.Game
             _isInitialized = true;
         }
 
-        private LineRenderer CreateLaneBackgroundLine(string name, Color color)
+        private MeshRenderer CreateLaneBackgroundQuad(string name, Color color)
         {
-            GameObject bgObj = new GameObject(name);
+            GameObject bgObj = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            bgObj.name = name;
             bgObj.transform.SetParent(transform);
             
-            LineRenderer lr = bgObj.AddComponent<LineRenderer>();
-            lr.material = new Material(Shader.Find("Sprites/Default"));
-            lr.startColor = color;
-            lr.endColor = color;
-            lr.startWidth = LaneWidth;
-            lr.endWidth = LaneWidth;
-            lr.positionCount = 2;
-            lr.useWorldSpace = false;
-            lr.sortingOrder = -1; // Background behind lanes
+            // Remove collider
+            Destroy(bgObj.GetComponent<Collider>());
+            
+            MeshRenderer mr = bgObj.GetComponent<MeshRenderer>();
+            Material mat = new Material(Shader.Find("Sprites/Default"));
+            mat.color = color;
+            mr.material = mat;
+            mr.sortingOrder = -1; // Background behind lanes
             
             // Start inactive
             bgObj.SetActive(false);
             
-            return lr;
+            return mr;
         }
 
         private void Update()
@@ -191,20 +191,24 @@ namespace AuroraRhythm.Game
 
                 if (bottomY >= topY)
                 {
-                    // Segment is either fully passed (below screen) or not yet on screen
-                    if (seg.leftLine.gameObject.activeSelf) seg.leftLine.gameObject.SetActive(false);
-                    if (seg.rightLine.gameObject.activeSelf) seg.rightLine.gameObject.SetActive(false);
+                    if (seg.leftQuad.gameObject.activeSelf) seg.leftQuad.gameObject.SetActive(false);
+                    if (seg.rightQuad.gameObject.activeSelf) seg.rightQuad.gameObject.SetActive(false);
                 }
                 else
                 {
-                    if (!seg.leftLine.gameObject.activeSelf) seg.leftLine.gameObject.SetActive(true);
-                    if (!seg.rightLine.gameObject.activeSelf) seg.rightLine.gameObject.SetActive(true);
+                    if (!seg.leftQuad.gameObject.activeSelf) seg.leftQuad.gameObject.SetActive(true);
+                    if (!seg.rightQuad.gameObject.activeSelf) seg.rightQuad.gameObject.SetActive(true);
 
-                    seg.leftLine.SetPosition(0, new Vector3(seg.leftX, bottomY, 0f));
-                    seg.leftLine.SetPosition(1, new Vector3(seg.leftX, topY, 0f));
+                    float length = topY - bottomY;
+                    float centerY = bottomY + (length / 2f);
+
+                    Vector3 scale = new Vector3(LaneWidth, length, 1f);
                     
-                    seg.rightLine.SetPosition(0, new Vector3(seg.rightX, bottomY, 0f));
-                    seg.rightLine.SetPosition(1, new Vector3(seg.rightX, topY, 0f));
+                    seg.leftQuad.transform.localScale = scale;
+                    seg.leftQuad.transform.localPosition = new Vector3(seg.leftX, centerY, 0f);
+                    
+                    seg.rightQuad.transform.localScale = scale;
+                    seg.rightQuad.transform.localPosition = new Vector3(seg.rightX, centerY, 0f);
                 }
             }
         }
