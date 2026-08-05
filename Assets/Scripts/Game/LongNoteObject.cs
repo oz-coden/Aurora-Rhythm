@@ -40,7 +40,27 @@ namespace AuroraRhythm.Game
             if (_isHolding)
             {
                 // Check if player released early (Miss)
-                if (!InputController.Instance.IsLaneHeld(Data.lane))
+                bool isHeld = false;
+                if (Data.lane == 0)
+                {
+                    for (int l = 0; l < Data.width; l++)
+                    {
+                        if (InputController.Instance.IsLaneHeld(l)) isHeld = true;
+                    }
+                    for (int l = 7 - Data.width + 1; l <= 7; l++)
+                    {
+                        if (InputController.Instance.IsLaneHeld(l)) isHeld = true;
+                    }
+                }
+                else
+                {
+                    for (int l = Data.lane; l < Data.lane + Data.width; l++)
+                    {
+                        if (InputController.Instance.IsLaneHeld(l)) isHeld = true;
+                    }
+                }
+
+                if (!isHeld)
                 {
                     JudgementManager.Instance.JudgeMiss();
                     IsJudged = true;

@@ -16,8 +16,8 @@
   ],
   "laneColorEvents": [
     { "time": 0, "color": "#00000000" },
-    { "time": 2000, "color": "#FF444455" },
-    { "time": 4000, "color": "#4444FF55" }
+    { "time": 2000, "color": "#FF4444FF" },
+    { "time": 4000, "color": "#4444FFFF" }
   ],
   "notes": [
     { "time": 1000, "lane": 0, "type": "Tap", "width": 1, "duration": 0, "color": "#FF00FF" },
