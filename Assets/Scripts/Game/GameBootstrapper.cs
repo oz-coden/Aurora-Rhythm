@@ -29,6 +29,12 @@ namespace AuroraRhythm.Game
 
             ChartData chartData = JsonUtility.FromJson<ChartData>(json);
 
+            // 1.5 Setup Visuals
+            if (gameObject.GetComponent<LaneVisualizer>() == null)
+            {
+                gameObject.AddComponent<LaneVisualizer>();
+            }
+
             // 2. Initialize Managers
             if (JudgementManager.Instance != null)
             {

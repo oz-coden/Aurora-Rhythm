@@ -11,15 +11,21 @@ namespace AuroraRhythm.Game
         // Visual representation of the hold body
         private Transform _bodyTransform; 
 
+        private Transform _rightBodyTransform; 
+
         public override void Init(NoteData data)
         {
             base.Init(data);
             _endTimeMs = data.time + data.duration;
             
-            // Assuming the first child is the "body" that needs stretching
             if (transform.childCount > 0)
             {
                 _bodyTransform = transform.GetChild(0);
+            }
+            if (data.lane == 0 && transform.childCount > 1)
+            {
+                // The right visual was created by NoteObject.Init
+                _rightBodyTransform = transform.GetChild(1);
             }
         }
 
@@ -94,7 +100,8 @@ namespace AuroraRhythm.Game
                 headVisualPos = 0; 
             }
 
-            transform.position = new Vector3(GetXForLane(Data.lane), (float)(TargetHitY + headVisualPos), 0);
+            float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane);
+            transform.position = new Vector3(xPos, (float)(TargetHitY + headVisualPos), 0);
 
             // Stretch body to tail
             if (_bodyTransform != null)
@@ -102,9 +109,24 @@ namespace AuroraRhythm.Game
                 double tailVisualPos = PlayManager.Instance.GetVisualPositionFromTime(_endTimeMs);
                 float length = (float)(tailVisualPos - headVisualPos);
                 
-                // Assuming local Y scaling stretches the body upwards
-                _bodyTransform.localScale = new Vector3(Data.width * 1.5f, length, 0.5f);
-                _bodyTransform.localPosition = new Vector3(0, length / 2f, 0); 
+                Vector3 newScale = new Vector3(Data.width * 1.5f, length, 0.5f);
+                Vector3 newLocalPos = new Vector3(0, length / 2f, 0);
+                
+                if (Data.lane == 0)
+                {
+                    // Since it's lane 0, we need to keep its local X offset that NoteObject set
+                    newLocalPos.x = GetXForLane(0);
+                }
+
+                _bodyTransform.localScale = newScale;
+                _bodyTransform.localPosition = newLocalPos;
+                
+                if (_rightBodyTransform != null)
+                {
+                    _rightBodyTransform.localScale = newScale;
+                    Vector3 rightLocalPos = new Vector3(GetXForLane(7), length / 2f, 0);
+                    _rightBodyTransform.localPosition = rightLocalPos;
+                }
             }
         }
 

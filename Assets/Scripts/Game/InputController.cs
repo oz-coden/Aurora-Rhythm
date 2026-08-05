@@ -31,13 +31,23 @@ namespace AuroraRhythm.Game
             // Real implementation will hook into the Unity New Input System events from UserSettings mappings.
             for (int i = 0; i < 7; i++)
             {
-                if (Input.GetKeyDown(_defaultKeys[i]))
+                bool isKeyDown = Input.GetKeyDown(_defaultKeys[i]);
+                bool isKeyUp = Input.GetKeyUp(_defaultKeys[i]);
+
+                // Also allow LeftShift and RightShift for Lane 0 (Aurora)
+                if (i == 0)
+                {
+                    isKeyDown = isKeyDown || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
+                    isKeyUp = isKeyUp || Input.GetKeyUp(KeyCode.LeftShift) || Input.GetKeyUp(KeyCode.RightShift);
+                }
+
+                if (isKeyDown)
                 {
                     _laneHoldState[i] = true;
                     HandleLaneTap(i);
                 }
                 
-                if (Input.GetKeyUp(_defaultKeys[i]))
+                if (isKeyUp)
                 {
                     _laneHoldState[i] = false;
                     HandleLaneRelease(i);
