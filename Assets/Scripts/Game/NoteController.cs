@@ -85,7 +85,7 @@ namespace AuroraRhythm.Game
             {
                 if (note.Data.lane == lane)
                 {
-                    double diff = System.Math.Abs(note.Data.time - hitTimeMs);
+                    double diff = System.Math.Abs(hitTimeMs - (note.Data.time + JudgementManager.Instance.JudgementOffsetMs));
                     if (diff <= JudgementManager.Instance.MissWindow && note.Data.time < earliestTime)
                     {
                         earliestTime = note.Data.time;

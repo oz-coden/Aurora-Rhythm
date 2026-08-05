@@ -48,12 +48,13 @@ namespace AuroraRhythm.Game
                 }
 
                 // If we've held past the end time
-                if (currentTime >= _endTimeMs)
+                double targetEndTimeMs = _endTimeMs + JudgementManager.Instance.JudgementOffsetMs;
+                if (currentTime >= targetEndTimeMs)
                 {
                     if (!Data.requireRelease)
                     {
                         // Auto-judge as Aurora if we just needed to hold it through
-                        JudgementManager.Instance.JudgeTap(currentTime, _endTimeMs); // Will be perfect
+                        JudgementManager.Instance.JudgeTap(targetEndTimeMs, _endTimeMs); // Exact hit
                         IsJudged = true;
                         Destroy(gameObject);
                         return;
@@ -61,7 +62,7 @@ namespace AuroraRhythm.Game
                     else
                     {
                         // If it requires release, and they missed the release window
-                        if (currentTime - _endTimeMs > JudgementManager.Instance.GoodWindow)
+                        if (currentTime - targetEndTimeMs > JudgementManager.Instance.MissWindow)
                         {
                             JudgementManager.Instance.JudgeMiss();
                             IsJudged = true;
@@ -74,7 +75,8 @@ namespace AuroraRhythm.Game
             else
             {
                 // Not holding yet
-                double timeRemaining = Data.time - currentTime;
+                double targetTimeMs = Data.time + JudgementManager.Instance.JudgementOffsetMs;
+                double timeRemaining = targetTimeMs - currentTime;
                 
                 // Missed the head
                 if (timeRemaining < -JudgementManager.Instance.MissWindow)
@@ -101,7 +103,7 @@ namespace AuroraRhythm.Game
             }
 
             float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane);
-            transform.position = new Vector3(xPos, (float)(TargetHitY + headVisualPos), 0);
+            transform.localPosition = new Vector3(xPos, (float)(TargetHitY + headVisualPos), 0);
 
             // Stretch body to tail
             if (_bodyTransform != null)

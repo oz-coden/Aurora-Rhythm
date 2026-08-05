@@ -24,6 +24,8 @@ namespace AuroraRhythm.Game
         
         private int _judgementOffsetMs = 0;
         
+        public int JudgementOffsetMs => _judgementOffsetMs;
+        
         public int Combo { get; private set; }
         public int Score { get; private set; }
         public int MaxTheoreticalScore { get; private set; } = 10000000;

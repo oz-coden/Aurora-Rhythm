@@ -43,7 +43,8 @@ namespace AuroraRhythm.Game
             if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
             if (IsJudged) return;
 
-            double timeRemaining = Data.time - PlayManager.Instance.CurrentTimeMs;
+            double targetTimeMs = Data.time + JudgementManager.Instance.JudgementOffsetMs;
+            double timeRemaining = targetTimeMs - PlayManager.Instance.CurrentTimeMs;
             
             // If the note has passed the miss window without being hit, destroy it
             if (timeRemaining < -JudgementManager.Instance.MissWindow)
@@ -60,7 +61,7 @@ namespace AuroraRhythm.Game
             // For Aurora notes (lane 0), the actual object rests at X=0, but the children are offset to left/right.
             // For regular notes, the object itself moves to the correct lane X.
             float xPos = Data.lane == 0 ? 0 : GetXForLane(Data.lane);
-            transform.position = new Vector3(xPos, (float)(TargetHitY + visualPos), 0);
+            transform.localPosition = new Vector3(xPos, (float)(TargetHitY + visualPos), 0);
         }
 
         protected float GetXForLane(int lane)
