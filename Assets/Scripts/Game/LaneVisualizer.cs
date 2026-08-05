@@ -66,6 +66,7 @@ namespace AuroraRhythm.Game
                 
                 lr.SetPosition(0, new Vector3(borderX, TargetHitY - 2f, 0f)); // Slight extension below judgement line
                 lr.SetPosition(1, new Vector3(borderX, TargetHitY + VisualLength, 0f));
+                lr.sortingOrder = 0; // Lane lines on top of background
             }
         }
 
@@ -89,6 +90,7 @@ namespace AuroraRhythm.Game
             
             lr.SetPosition(0, new Vector3(startX, TargetHitY, 0f));
             lr.SetPosition(1, new Vector3(endX, TargetHitY, 0f));
+            lr.sortingOrder = 1; // Judgement line on top of everything
         }
 
         private void InitAuroraBackgrounds()
@@ -97,9 +99,12 @@ namespace AuroraRhythm.Game
             var events = PlayManager.Instance.CurrentChart.laneColorEvents;
             if (events == null || events.Count == 0)
             {
+                Debug.LogWarning("InitAuroraBackgrounds: No laneColorEvents found in chart.");
                 _isInitialized = true;
                 return;
             }
+
+            Debug.Log($"InitAuroraBackgrounds: Found {events.Count} color events!");
 
             float centerOffset = 3.5f;
             float leftAuroraX = (0 - centerOffset) * LaneWidth;
@@ -110,8 +115,12 @@ namespace AuroraRhythm.Game
                 var ev = events[i];
                 double endTime = (i + 1 < events.Count) ? events[i + 1].time : double.PositiveInfinity;
                 
-                Color col;
-                ColorUtility.TryParseHtmlString(ev.color, out col);
+                Color col = new Color(1, 1, 1, 0.5f); // fallback
+                if (ColorUtility.TryParseHtmlString(ev.color, out Color parsedCol))
+                {
+                    col = parsedCol;
+                    if (ev.color.Length <= 7) col.a = 0.5f; // Force some alpha if no alpha provided
+                }
 
                 ColorSegment seg = new ColorSegment
                 {
@@ -141,6 +150,7 @@ namespace AuroraRhythm.Game
             lr.endWidth = LaneWidth;
             lr.positionCount = 2;
             lr.useWorldSpace = false;
+            lr.sortingOrder = -1; // Background behind lanes
             
             // Start inactive
             bgObj.SetActive(false);
@@ -190,11 +200,11 @@ namespace AuroraRhythm.Game
                     if (!seg.leftLine.gameObject.activeSelf) seg.leftLine.gameObject.SetActive(true);
                     if (!seg.rightLine.gameObject.activeSelf) seg.rightLine.gameObject.SetActive(true);
 
-                    seg.leftLine.SetPosition(0, new Vector3(seg.leftX, bottomY, 0.1f));
-                    seg.leftLine.SetPosition(1, new Vector3(seg.leftX, topY, 0.1f));
+                    seg.leftLine.SetPosition(0, new Vector3(seg.leftX, bottomY, 0f));
+                    seg.leftLine.SetPosition(1, new Vector3(seg.leftX, topY, 0f));
                     
-                    seg.rightLine.SetPosition(0, new Vector3(seg.rightX, bottomY, 0.1f));
-                    seg.rightLine.SetPosition(1, new Vector3(seg.rightX, topY, 0.1f));
+                    seg.rightLine.SetPosition(0, new Vector3(seg.rightX, bottomY, 0f));
+                    seg.rightLine.SetPosition(1, new Vector3(seg.rightX, topY, 0f));
                 }
             }
         }

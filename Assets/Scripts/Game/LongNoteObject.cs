@@ -9,15 +9,24 @@ namespace AuroraRhythm.Game
         private bool _isMissed = false;
         private double _endTimeMs;
 
-        // Visual representation of the hold body
         private Transform _bodyTransform; 
-
         private Transform _rightBodyTransform; 
+
+        private System.Collections.Generic.List<double> _ticks = new System.Collections.Generic.List<double>();
+        private int _currentTickIndex = 0;
 
         public override void Init(NoteData data)
         {
             base.Init(data);
             _endTimeMs = data.time + data.duration;
+            
+            // Initialize ticks every 100ms
+            double tickTime = data.time + 100;
+            while (tickTime < _endTimeMs)
+            {
+                _ticks.Add(tickTime);
+                tickTime += 100;
+            }
             
             if (transform.childCount > 0)
             {
@@ -77,11 +86,19 @@ namespace AuroraRhythm.Game
                 if (!isHeld)
                 {
                     JudgementManager.Instance.JudgeMiss();
-                    IsJudged = true;
                     _isMissed = true;
-                    // Change color to gray to indicate miss
+                    // Change color to gray to indicate miss, but do not set IsJudged yet so we can recover it
                     SetColor(new Color(0.3f, 0.3f, 0.3f, 0.5f));
-                    return;
+                    _isHolding = false; // Stop holding
+                }
+                else
+                {
+                    // Check and judge ticks
+                    while (_currentTickIndex < _ticks.Count && currentTime >= _ticks[_currentTickIndex])
+                    {
+                        JudgementManager.Instance.JudgeTick(true);
+                        _currentTickIndex++;
+                    }
                 }
 
                 // If we've held past the end time
@@ -119,11 +136,57 @@ namespace AuroraRhythm.Game
                 if (timeRemaining < -JudgementManager.Instance.MissWindow)
                 {
                     JudgementManager.Instance.JudgeMiss();
-                    IsJudged = true;
                     _isMissed = true;
-                    // Change color to gray to indicate miss
+                    // Change color to gray to indicate miss, do not set IsJudged
                     SetColor(new Color(0.3f, 0.3f, 0.3f, 0.5f));
-                    return;
+                    _isHolding = false;
+                }
+            }
+
+            if (_isMissed && !_isHolding && currentTime >= Data.time)
+            {
+                // Can we recover?
+                bool isHeldNow = false;
+                if (Data.lane == 0)
+                {
+                    for (int l = 0; l < Data.width; l++) if (InputController.Instance.IsLaneHeld(l)) isHeldNow = true;
+                    for (int l = 7 - Data.width + 1; l <= 7; l++) if (InputController.Instance.IsLaneHeld(l)) isHeldNow = true;
+                }
+                else
+                {
+                    for (int l = Data.lane; l < Data.lane + Data.width; l++) if (InputController.Instance.IsLaneHeld(l)) isHeldNow = true;
+                }
+
+                if (isHeldNow)
+                {
+                    // Recovered!
+                    _isHolding = true;
+                    _isMissed = false;
+                    
+                    // Restore original color
+                    Color restoredCol = Color.white;
+                    if (!string.IsNullOrEmpty(Data.color) && ColorUtility.TryParseHtmlString(Data.color, out Color c))
+                    {
+                        restoredCol = c;
+                    }
+                    SetColor(restoredCol);
+                }
+                else
+                {
+                    // If not recovered, still process missed ticks
+                    while (_currentTickIndex < _ticks.Count && currentTime >= _ticks[_currentTickIndex])
+                    {
+                        JudgementManager.Instance.JudgeTick(false);
+                        _currentTickIndex++;
+                    }
+                    
+                    // If it's missed and we passed the end time, destroy it
+                    if (currentTime >= _endTimeMs + JudgementManager.Instance.JudgementOffsetMs)
+                    {
+                        // Check if missed the tail release requirement? No need, we are missing
+                        IsJudged = true;
+                        // It will be destroyed by the IsJudged check at the top
+                    }
                 }
             }
 

@@ -104,6 +104,23 @@ namespace AuroraRhythm.Game
             ProcessJudgement(JudgementType.Miss, false, 0);
         }
 
+        public void JudgeTick(bool isHit)
+        {
+            if (isHit)
+            {
+                Combo++;
+                _currentExactScore += _scorePerNote; // Ticks give full score
+                Score = (int)System.Math.Round(_currentExactScore);
+                _judgedNotes++;
+                OnJudged?.Invoke(JudgementType.Aurora, Combo, Score);
+            }
+            else
+            {
+                Combo = 0;
+                ProcessJudgement(JudgementType.Miss, false, 0);
+            }
+        }
+
         private void ProcessJudgement(JudgementType type, bool isFast, double diffMs)
         {
             _judgedNotes++;

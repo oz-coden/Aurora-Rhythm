@@ -41,7 +41,20 @@ namespace AuroraRhythm.Game
                 int totalJudgements = 0;
                 foreach (var note in chartData.notes)
                 {
-                    totalJudgements += (note.GetNoteType() == NoteType.Long) ? 2 : 1;
+                    if (note.GetNoteType() == NoteType.Long)
+                    {
+                        totalJudgements += 2; // Head and Tail
+                        double tickTime = note.time + 100;
+                        while (tickTime < note.time + note.duration)
+                        {
+                            totalJudgements++;
+                            tickTime += 100;
+                        }
+                    }
+                    else
+                    {
+                        totalJudgements += 1; // Tap
+                    }
                 }
                 JudgementManager.Instance.Init(totalJudgements);
             }
