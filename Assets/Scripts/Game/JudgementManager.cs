@@ -27,8 +27,14 @@ namespace AuroraRhythm.Game
         public int JudgementOffsetMs => _judgementOffsetMs;
         
         public int Combo { get; private set; }
+        public int MaxCombo { get; private set; }
         public int Score { get; private set; }
         public int MaxTheoreticalScore { get; private set; } = 1000000;
+        
+        public int AuroraCount { get; private set; }
+        public int GreatCount { get; private set; }
+        public int GoodCount { get; private set; }
+        public int MissCount { get; private set; }
         
         private int _totalJudgements = 0;
         private int _judgedNotes = 0;
@@ -46,7 +52,12 @@ namespace AuroraRhythm.Game
             _totalJudgements = totalJudgements;
             _judgedNotes = 0;
             Combo = 0;
+            MaxCombo = 0;
             Score = 0;
+            AuroraCount = 0;
+            GreatCount = 0;
+            GoodCount = 0;
+            MissCount = 0;
             _currentExactScore = 0;
             
             if (Core.UserSettingsManager.Instance != null && Core.UserSettingsManager.Instance.Settings != null)
@@ -125,16 +136,26 @@ namespace AuroraRhythm.Game
         {
             _judgedNotes++;
             
+            switch (type)
+            {
+                case JudgementType.Aurora: AuroraCount++; break;
+                case JudgementType.Great: GreatCount++; break;
+                case JudgementType.Good: GoodCount++; break;
+                case JudgementType.Miss: MissCount++; break;
+            }
+            
+            if (Combo > MaxCombo) MaxCombo = Combo;
+            
             OnJudged?.Invoke(type, Combo, Score);
             
             if (type != JudgementType.Miss)
             {
                 string timing = isFast ? "FAST" : "LATE";
-                Debug.Log($"Judgement: {type} ({timing} {diffMs:F1}ms) - Combo: {Combo} - Score: {Score}");
+                // Debug.Log($"Judgement: {type} ({timing} {diffMs:F1}ms) - Combo: {Combo} - Score: {Score}");
             }
             else
             {
-                Debug.Log("Judgement: MISS - Combo Broken!");
+                // Debug.Log("Judgement: MISS - Combo Broken!");
             }
         }
     }
