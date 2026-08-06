@@ -63,6 +63,14 @@ namespace AuroraRhythm.Core
             }
         }
 
+        public void StopBGM()
+        {
+            if (BGMSource != null && BGMSource.isPlaying)
+            {
+                BGMSource.Stop();
+            }
+        }
+
         private IEnumerator LoadAudioRoutine(string path, Action<AudioClip> onLoaded)
         {
             if (!File.Exists(path))
