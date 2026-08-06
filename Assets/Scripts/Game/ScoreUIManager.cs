@@ -7,6 +7,8 @@ namespace AuroraRhythm.Game
     {
         public static ScoreUIManager Instance { get; private set; }
 
+        public Font CustomFont; // Assign in Inspector
+
         private Canvas _canvas;
         private Text _scoreText;
         private Text _comboText;
@@ -78,7 +80,7 @@ namespace AuroraRhythm.Game
 
         private void SetupText(Text text, TextAnchor alignment, Vector2 anchor, Vector2 anchoredPosition)
         {
-            text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            text.font = CustomFont != null ? CustomFont : Resources.GetBuiltinResource<Font>("Arial.ttf");
             text.alignment = alignment;
             
             RectTransform rt = text.rectTransform;

@@ -35,16 +35,6 @@ namespace AuroraRhythm.Game
                 gameObject.AddComponent<LaneVisualizer>();
             }
 
-            if (gameObject.GetComponent<ScoreUIManager>() == null)
-            {
-                gameObject.AddComponent<ScoreUIManager>();
-            }
-
-            if (gameObject.GetComponent<ResultUIManager>() == null)
-            {
-                gameObject.AddComponent<ResultUIManager>();
-            }
-
             // 2. Initialize Managers
             if (JudgementManager.Instance != null)
             {

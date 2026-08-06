@@ -5,6 +5,8 @@ namespace AuroraRhythm.Game
 {
     public class ResultUIManager : MonoBehaviour
     {
+        public Font CustomFont; // Assign in Inspector
+        
         private Canvas _canvas;
         private GameObject _resultPanel;
 
@@ -73,7 +75,7 @@ namespace AuroraRhythm.Game
             var btn = btnGO.AddComponent<Button>();
             btn.onClick.AddListener(() => 
             {
-                UnityEngine.SceneManagement.SceneManager.LoadScene(System.IO.Path.GetFileNameWithoutExtension(Core.SceneName.Scenes.MainMenu));
+                UnityEngine.SceneManagement.SceneManager.LoadScene(System.IO.Path.GetFileNameWithoutExtension(SceneName.Scenes.MainMenu));
             });
             
             var btnRt = btnGO.GetComponent<RectTransform>();
@@ -90,7 +92,7 @@ namespace AuroraRhythm.Game
             GameObject go = new GameObject("Text");
             go.transform.SetParent(parent, false);
             var txt = go.AddComponent<Text>();
-            txt.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            txt.font = CustomFont != null ? CustomFont : Resources.GetBuiltinResource<Font>("Arial.ttf");
             txt.text = content;
             txt.fontSize = size;
             txt.color = color;
