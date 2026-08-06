@@ -12,48 +12,51 @@ namespace AuroraRhythm.Game
         private GameObject _rightAuroraVisual;
         public float LaneWidth = 1.5f; // Hardcoded for now, can be extracted to a config later
 
+        private Color _originalColor = Color.white;
+
         public virtual void Init(NoteData data)
         {
             Data = data;
+            IsJudged = false;
             
+            // Ensure main visual is at zero
+            Transform visualChild = transform.GetChild(0);
+            visualChild.localPosition = Vector3.zero;
+
             // If this is an Aurora note (lane 0), we want it to visually appear on both left and right sides
-            if (Data.lane == 0 && transform.childCount > 0)
+            if (Data.lane == 0)
             {
-                // We assume the first child is the main visual representation (like the Cube mesh)
-                Transform visualChild = transform.GetChild(0);
+                if (_rightAuroraVisual == null)
+                {
+                    _rightAuroraVisual = Instantiate(visualChild.gameObject, transform);
+                }
+                _rightAuroraVisual.SetActive(true);
                 
-                // Duplicate it for the right side
-                _rightAuroraVisual = Instantiate(visualChild.gameObject, transform);
-                
-                // Position the left one
                 visualChild.localPosition = new Vector3(GetXForLane(0, Data.width), 0, 0);
-                // Position the right one (mirror the width direction towards the left)
-                // If width is 2, it should cover 7 and 6. So left edge is 6, right edge is 7.
-                // Center is (6 + 7)/2 = 6.5. Wait, GetXForLane(7 - Data.width + 1, Data.width)
                 _rightAuroraVisual.transform.localPosition = new Vector3(GetXForLane(7 - Data.width + 1, Data.width), 0, 0);
             }
-            else if (transform.childCount > 0)
+            else
             {
-                // For normal lanes, make sure the visual child is centered relative to the note object
-                Transform visualChild = transform.GetChild(0);
-                visualChild.localPosition = Vector3.zero;
+                if (_rightAuroraVisual != null)
+                {
+                    _rightAuroraVisual.SetActive(false);
+                }
             }
             
-            // Apply custom color if specified
-            if (!string.IsNullOrEmpty(Data.color))
+            // Apply custom color if specified, else restore default
+            if (!string.IsNullOrEmpty(Data.color) && ColorUtility.TryParseHtmlString(Data.color, out Color targetColor))
             {
-                if (ColorUtility.TryParseHtmlString(Data.color, out Color targetColor))
-                {
-                    MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>();
-                    foreach (var mr in renderers)
-                    {
-                        // Ensure it has a material we can change
-                        if (mr.material != null)
-                        {
-                            mr.material.color = targetColor;
-                        }
-                    }
-                }
+                _originalColor = targetColor;
+            }
+            else
+            {
+                _originalColor = Color.white; // Default fallback
+            }
+
+            MeshRenderer[] renderers = GetComponentsInChildren<MeshRenderer>(true);
+            foreach (var mr in renderers)
+            {
+                if (mr.material != null) mr.material.color = _originalColor;
             }
         }
 
@@ -71,7 +74,7 @@ namespace AuroraRhythm.Game
             {
                 JudgementManager.Instance.JudgeMiss();
                 IsJudged = true;
-                Destroy(gameObject);
+                gameObject.SetActive(false);
                 return;
             }
 
@@ -104,7 +107,7 @@ namespace AuroraRhythm.Game
             }
 
             IsJudged = true;
-            Destroy(gameObject);
+            gameObject.SetActive(false);
         }
 
         public virtual void OnRelease(double releaseTimeMs)

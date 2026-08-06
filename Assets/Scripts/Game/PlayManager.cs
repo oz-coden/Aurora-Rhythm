@@ -16,6 +16,7 @@ namespace AuroraRhythm.Game
         public double CurrentTimeMs { get; private set; }
         
         private double _dspStartTime;
+        private double _dspCountdownStartTime;
         private int _userOffsetMs = 0; 
         private double _startDelayMs = 3000.0; // 3 seconds countdown
         private string _audioPathToPlay;
@@ -39,21 +40,36 @@ namespace AuroraRhythm.Game
             
             IsWaitingToStart = true;
             IsPlaying = false;
+            _dspCountdownStartTime = AudioSettings.dspTime;
             CurrentTimeMs = -_startDelayMs; // Start at -3000ms
+        }
+
+        public void AbortPlay()
+        {
+            IsPlaying = false;
+            IsWaitingToStart = false;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.StopBGM();
+            }
+            UnityEngine.SceneManagement.SceneManager.LoadScene(System.IO.Path.GetFileNameWithoutExtension(SceneName.Scenes.MainMenu));
         }
 
         private void Update()
         {
             if (IsWaitingToStart)
             {
-                CurrentTimeMs += Time.deltaTime * 1000.0;
+                double elapsedCountdown = AudioSettings.dspTime - _dspCountdownStartTime;
+                CurrentTimeMs = -_startDelayMs + (elapsedCountdown * 1000.0);
+                
                 if (CurrentTimeMs >= 0)
                 {
                     IsWaitingToStart = false;
                     IsPlaying = true;
-                    _dspStartTime = AudioSettings.dspTime;
+                    // Compensate for any frame overshoot
+                    _dspStartTime = AudioSettings.dspTime - (CurrentTimeMs / 1000.0);
                     
-                    // Start audio exactly now
+                    // Start audio exactly now (or technically slightly in the past if we overshot, but Unity Play doesn't support seeking by DSP time directly for initial play, so we just play it)
                     AudioManager.Instance.PlayBGM(_audioTargetVolume);
                 }
             }

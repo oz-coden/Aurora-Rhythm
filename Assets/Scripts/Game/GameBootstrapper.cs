@@ -5,12 +5,6 @@ using System.IO;
 
 namespace AuroraRhythm.Game
 {
-    [System.Serializable]
-    public class LaneColorEventWrapper
-    {
-        public System.Collections.Generic.List<LaneColorEvent> events;
-    }
-
     public class GameBootstrapper : MonoBehaviour
     {
         private void Start()
@@ -34,28 +28,6 @@ namespace AuroraRhythm.Game
             if (json == null) return;
             
             ChartData chartData = JsonUtility.FromJson<ChartData>(json);
-
-            // Fallback for Unity JsonUtility caching bug with newly added fields
-            if (chartData.laneColorEvents == null || chartData.laneColorEvents.Count == 0)
-            {
-                int startIndex = json.IndexOf("\"laneColorEvents\"");
-                if (startIndex != -1)
-                {
-                    int openBracket = json.IndexOf('[', startIndex);
-                    int closeBracket = json.IndexOf(']', openBracket);
-                    if (openBracket != -1 && closeBracket != -1)
-                    {
-                        string arrayJson = json.Substring(openBracket, closeBracket - openBracket + 1);
-                        string wrappedJson = "{\"events\":" + arrayJson + "}";
-                        var wrapper = JsonUtility.FromJson<LaneColorEventWrapper>(wrappedJson);
-                        if (wrapper != null && wrapper.events != null)
-                        {
-                            chartData.laneColorEvents = wrapper.events;
-                            Debug.Log($"Recovered {chartData.laneColorEvents.Count} laneColorEvents via wrapper!");
-                        }
-                    }
-                }
-            }
 
             // 1.5 Setup Visuals
             if (gameObject.GetComponent<LaneVisualizer>() == null)

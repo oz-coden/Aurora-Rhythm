@@ -13,14 +13,6 @@ namespace AuroraRhythm.Models
         public double chartEndTime; // In milliseconds
         public List<TimingPoint> timingPoints = new List<TimingPoint>();
         public List<NoteData> notes = new List<NoteData>();
-        public List<LaneColorEvent> laneColorEvents = new List<LaneColorEvent>();
-    }
-
-    [Serializable]
-    public class LaneColorEvent
-    {
-        public int time;
-        public string color; // HEX code, e.g. "#FF0000"
     }
 
     [Serializable]

@@ -14,6 +14,9 @@ namespace AuroraRhythm.Game
         private Queue<NoteData> _unspawnedNotes = new Queue<NoteData>();
         private List<NoteObject> _activeNotes = new List<NoteObject>();
 
+        private List<NoteObject> _tapPool = new List<NoteObject>();
+        private List<LongNoteObject> _longPool = new List<LongNoteObject>();
+
         // How many milliseconds in advance to spawn a note
         public double SpawnAdvanceMs = 2000.0;
 
@@ -43,23 +46,36 @@ namespace AuroraRhythm.Game
             }
         }
 
-        private void SpawnNote(NoteData data)
+        private NoteObject GetPooledTapNote()
         {
-            GameObject prefab = data.GetNoteType() == NoteType.Tap ? TapNotePrefab : LongNotePrefab;
-            
-            // 1. Create a root GameObject for the logic
-            GameObject rootGo = new GameObject($"Note_{data.lane}_{data.time}");
+            foreach (var note in _tapPool)
+            {
+                if (!note.gameObject.activeSelf) return note;
+            }
+            return CreateNewNote<NoteObject>(TapNotePrefab, _tapPool);
+        }
+
+        private LongNoteObject GetPooledLongNote()
+        {
+            foreach (var note in _longPool)
+            {
+                if (!note.gameObject.activeSelf) return note;
+            }
+            return CreateNewNote<LongNoteObject>(LongNotePrefab, _longPool);
+        }
+
+        private T CreateNewNote<T>(GameObject prefab, System.Collections.IList pool) where T : NoteObject
+        {
+            GameObject rootGo = new GameObject($"Note_{typeof(T).Name}");
             rootGo.transform.SetParent(transform);
             rootGo.transform.localPosition = Vector3.zero;
 
-            // 2. Create the visual child
             GameObject visualGo;
             if (prefab != null)
             {
                 visualGo = Instantiate(prefab, rootGo.transform);
                 visualGo.transform.localPosition = Vector3.zero;
                 
-                // Strip logic scripts from the visual if the user accidentally attached them to the prefab
                 var oldLong = visualGo.GetComponent<LongNoteObject>();
                 if (oldLong != null) Destroy(oldLong);
                 var oldTap = visualGo.GetComponent<NoteObject>();
@@ -72,21 +88,21 @@ namespace AuroraRhythm.Game
                 visualGo.transform.localPosition = Vector3.zero;
             }
 
-            // 3. Force the visual scale so standard Cubes look like rhythm game notes
-            // Thickness Y=0.2, Depth Z=0.5
-            float laneWidth = 1.5f; 
-            visualGo.transform.localScale = new Vector3(data.width * laneWidth, 0.2f, 0.5f);
+            T noteObj = rootGo.AddComponent<T>();
+            pool.Add(noteObj);
+            return noteObj;
+        }
 
-            // 4. Add the component to the ROOT object
-            NoteObject noteObj = null;
-            if (data.GetNoteType() == NoteType.Long)
-            {
-                noteObj = rootGo.AddComponent<LongNoteObject>();
-            }
-            else
-            {
-                noteObj = rootGo.AddComponent<NoteObject>();
-            }
+        private void SpawnNote(NoteData data)
+        {
+            NoteObject noteObj = data.GetNoteType() == NoteType.Long ? (NoteObject)GetPooledLongNote() : (NoteObject)GetPooledTapNote();
+            
+            noteObj.gameObject.name = $"Note_{data.lane}_{data.time}";
+            noteObj.gameObject.SetActive(true);
+
+            float laneWidth = 1.5f; 
+            Transform visualGo = noteObj.transform.GetChild(0);
+            visualGo.localScale = new Vector3(data.width * laneWidth, 0.2f, 0.5f);
             
             noteObj.Init(data);
             _activeNotes.Add(noteObj);

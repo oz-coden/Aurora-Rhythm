@@ -19,6 +19,10 @@ namespace AuroraRhythm.Game
         {
             base.Init(data);
             _endTimeMs = data.time + data.duration;
+            _isHolding = false;
+            _isMissed = false;
+            _currentTickIndex = 0;
+            _ticks.Clear();
             
             // Initialize ticks every 100ms
             double tickTime = data.time + 100;
@@ -54,7 +58,7 @@ namespace AuroraRhythm.Game
                     // Destroy when tail is well past the judgement line (e.g. 1 second after)
                     if (_endTimeMs - currentTime < -1000)
                     {
-                        Destroy(gameObject);
+                        gameObject.SetActive(false);
                     }
                 }
                 return;
@@ -110,7 +114,7 @@ namespace AuroraRhythm.Game
                         // Auto-judge as Aurora if we just needed to hold it through
                         JudgementManager.Instance.JudgeTap(targetEndTimeMs, _endTimeMs); // Exact hit
                         IsJudged = true;
-                        Destroy(gameObject);
+                        gameObject.SetActive(false);
                         return;
                     }
                     else
@@ -120,7 +124,7 @@ namespace AuroraRhythm.Game
                         {
                             JudgementManager.Instance.JudgeMiss();
                             IsJudged = true;
-                            Destroy(gameObject);
+                            gameObject.SetActive(false);
                             return;
                         }
                     }
@@ -285,7 +289,7 @@ namespace AuroraRhythm.Game
             }
             
             IsJudged = true;
-            Destroy(gameObject); // Fully judged correctly, safe to destroy
+            gameObject.SetActive(false); // Fully judged correctly, safe to disable
         }
 
         private void SetColor(Color col)

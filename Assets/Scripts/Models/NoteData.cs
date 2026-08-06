@@ -6,8 +6,7 @@ namespace AuroraRhythm.Models
     public enum NoteType
     {
         Tap,
-        Long,
-        Slide
+        Long
     }
 
     [Serializable]
@@ -23,9 +22,6 @@ namespace AuroraRhythm.Models
         // Only used for Long
         public int duration; 
         public bool requireRelease = false;
-
-        // Only used for Slide
-        public List<Waypoint> waypoints = new List<Waypoint>();
         
         public NoteType GetNoteType()
         {
@@ -35,12 +31,5 @@ namespace AuroraRhythm.Models
             }
             return NoteType.Tap;
         }
-    }
-
-    [Serializable]
-    public class Waypoint
-    {
-        public int time; // in milliseconds
-        public int lane;
     }
 }
