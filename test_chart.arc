@@ -14,16 +14,12 @@
   "timingPoints": [
     { "time": 0, "bpm": 120.0, "speedMultiplier": 1.0 }
   ],
-  "laneColorEvents": [
-    { "time": 0, "color": "#00000000" },
-    { "time": 2000, "color": "#FF4444FF" },
-    { "time": 4000, "color": "#4444FFFF" }
-  ],
+  "laneColorEvents": [],
   "notes": [
-    { "time": 1000, "lane": 0, "type": "Tap", "width": 1, "duration": 0, "color": "#FF00FF" },
+    { "time": 1000, "lane": 0, "type": "Tap", "width": 1, "duration": 0, "color": "#FF00FF", "nextBgColor": "#FF4444FF" },
     { "time": 1500, "lane": 1, "type": "Tap", "width": 1, "duration": 0, "color": "#00FF00" },
     { "time": 2000, "lane": 2, "type": "Long", "width": 2, "duration": 1000, "requireRelease": false, "color": "#FFFF00" },
     { "time": 3000, "lane": 3, "type": "Tap", "width": 2, "duration": 0, "color": "#00FFFF" },
-    { "time": 4000, "lane": 0, "type": "Tap", "width": 1, "duration": 0 }
+    { "time": 4000, "lane": 0, "type": "Tap", "width": 1, "duration": 0, "color": "#FFFFFF", "nextBgColor": "#4444FFFF" }
   ]
 }

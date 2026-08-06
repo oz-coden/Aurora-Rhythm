@@ -96,6 +96,13 @@ namespace AuroraRhythm.Game
         public virtual void OnTap(double hitTimeMs)
         {
             JudgementManager.Instance.JudgeTap(hitTimeMs, Data.time);
+
+            // Trigger background color change if this is an Aurora note with nextBgColor
+            if (Data.lane == 0 && !string.IsNullOrEmpty(Data.nextBgColor) && LaneVisualizer.Instance != null)
+            {
+                LaneVisualizer.Instance.TriggerBackgroundColor(Data.nextBgColor);
+            }
+
             IsJudged = true;
             Destroy(gameObject);
         }

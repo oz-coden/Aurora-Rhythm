@@ -18,6 +18,7 @@ namespace AuroraRhythm.Models
         public string type; // "Tap", "Long", "Slide" - kept as string for easy JSON parsing
         public int width = 1; 
         public string color; // Optional HEX color, e.g. "#FF0000" 
+        public string nextBgColor; // Optional HEX color for next Aurora background
         
         // Only used for Long
         public int duration; 

@@ -4,6 +4,8 @@ namespace AuroraRhythm.Game
 {
     public class LaneVisualizer : MonoBehaviour
     {
+        public static LaneVisualizer Instance { get; private set; }
+
         [Header("Settings")]
         public float TargetHitY = 0f;
         public float LaneWidth = 1.5f;
@@ -20,6 +22,14 @@ namespace AuroraRhythm.Game
 
         private MeshRenderer _leftAuroraBg;
         private MeshRenderer _rightAuroraBg;
+
+        private Color _currentBgColor = new Color(0, 0, 0, 0);
+        private Color _targetBgColor = new Color(0, 0, 0, 0);
+
+        private void Awake()
+        {
+            Instance = this;
+        }
 
         private void Start()
         {
@@ -118,57 +128,24 @@ namespace AuroraRhythm.Game
             return mr;
         }
 
+        public void TriggerBackgroundColor(string hexColor)
+        {
+            if (ColorUtility.TryParseHtmlString(hexColor, out Color parsedCol))
+            {
+                if (hexColor.Length <= 7) parsedCol.a = 0.5f;
+                _targetBgColor = parsedCol;
+            }
+        }
+
         private void Update()
         {
-            if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying || PlayManager.Instance.CurrentChart == null) return;
-            
-            var events = PlayManager.Instance.CurrentChart.laneColorEvents;
-            if (events == null || events.Count == 0) return;
+            if (PlayManager.Instance == null || !PlayManager.Instance.IsPlaying) return;
 
-            double currentTime = PlayManager.Instance.CurrentTimeMs;
+            // Lerp towards target color
+            _currentBgColor = Color.Lerp(_currentBgColor, _targetBgColor, Time.deltaTime * 5f);
             
-            // Find current and next event
-            Models.LaneColorEvent currentEvent = null;
-            Models.LaneColorEvent nextEvent = null;
-            
-            for (int i = 0; i < events.Count; i++)
-            {
-                if (events[i].time <= currentTime)
-                {
-                    currentEvent = events[i];
-                    if (i + 1 < events.Count)
-                    {
-                        nextEvent = events[i + 1];
-                    }
-                    else
-                    {
-                        nextEvent = null;
-                    }
-                }
-                else
-                {
-                    break;
-                }
-            }
-
-            Color targetColor = new Color(0, 0, 0, 0);
-            if (currentEvent != null)
-            {
-                ColorUtility.TryParseHtmlString(currentEvent.color, out targetColor);
-                
-                if (nextEvent != null && currentTime < nextEvent.time)
-                {
-                    Color nextColor = targetColor;
-                    if (ColorUtility.TryParseHtmlString(nextEvent.color, out nextColor))
-                    {
-                        float t = (float)((currentTime - currentEvent.time) / (nextEvent.time - currentEvent.time));
-                        targetColor = Color.Lerp(targetColor, nextColor, t);
-                    }
-                }
-            }
-
-            if (_leftAuroraBg != null) _leftAuroraBg.material.color = targetColor;
-            if (_rightAuroraBg != null) _rightAuroraBg.material.color = targetColor;
+            if (_leftAuroraBg != null) _leftAuroraBg.material.color = _currentBgColor;
+            if (_rightAuroraBg != null) _rightAuroraBg.material.color = _currentBgColor;
         }
     }
 }

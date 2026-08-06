@@ -246,6 +246,12 @@ namespace AuroraRhythm.Game
             {
                 _isHolding = true;
                 // DO NOT set IsJudged = true yet, because the tail still needs judging
+
+                // Trigger background color change if this is an Aurora note with nextBgColor
+                if (Data.lane == 0 && !string.IsNullOrEmpty(Data.nextBgColor) && LaneVisualizer.Instance != null)
+                {
+                    LaneVisualizer.Instance.TriggerBackgroundColor(Data.nextBgColor);
+                }
             }
             else
             {
