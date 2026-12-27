@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           repository: oz-coden/Simpludify
-          ref: fa0d618e5a29eed5200d3900ba949ce6c34e4057
+          ref: 583a7a7cb30e9f2ce22d6fba8cad1e71eca3af67
           path: .preview-sdk
           persist-credentials: false
       - run: npm ci && npm run pack:packages

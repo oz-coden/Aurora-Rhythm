@@ -4,7 +4,7 @@ import { timelineMap } from "./timing.ts";
 import {
   Game,
   Action,
-  ActionController,
+  type ActionController,
   type ActionSource,
   defineActions,
   KeyCode,
@@ -322,7 +322,6 @@ function change(patch: Partial<Cue>, save = true) {
 function idle(message = "") {
   transport.stop();
   playing = false;
-  resetPlayer();
   ends = false;
   busy = false;
   training = false;
@@ -825,22 +824,18 @@ calm.onchange = () => {
   if (!playing) paint(ends ? end : viewTime, !ends);
 };
 let previousTick = 0;
-game.scene("play", ({ scene, onUpdate, onDispose, signal }) => {
-  player = new ActionController(pad, {
-    scene,
-    input: game.engine.input,
-    keyboard: false,
-    bindings: {
-      Space: { keys: [KeyCode.Space, KeyCode.ShiftLeft, KeyCode.ShiftRight] },
-      KeyS: { keys: [KeyCode.S] },
-      KeyD: { keys: [KeyCode.D] },
-      KeyF: { keys: [KeyCode.F] },
-      KeyJ: { keys: [KeyCode.J] },
-      KeyK: { keys: [KeyCode.K] },
-      KeyL: { keys: [KeyCode.L] },
-      Escape: { keys: [KeyCode.Escape] },
-    },
+game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
+  player = actions(pad, {
+    Space: { keys: [KeyCode.Space, KeyCode.ShiftLeft, KeyCode.ShiftRight] },
+    KeyS: { keys: [KeyCode.S] },
+    KeyD: { keys: [KeyCode.D] },
+    KeyF: { keys: [KeyCode.F] },
+    KeyJ: { keys: [KeyCode.J] },
+    KeyK: { keys: [KeyCode.K] },
+    KeyL: { keys: [KeyCode.L] },
+    Escape: { keys: [KeyCode.Escape] },
   });
+  player.keyboardEnabled = false;
   for (const b of caps) {
     const key = pad[b.dataset.key as keyof typeof pad];
     b.addEventListener(

@@ -28,7 +28,7 @@ Node.js 24 と npm を使います。ルートの `index.html` はビルド用�
 
 ```sh
 git clone --no-checkout https://github.com/oz-coden/Simpludify.git ../Simpludify-clock-test
-git -C ../Simpludify-clock-test checkout --detach fa0d618e5a29eed5200d3900ba949ce6c34e4057
+git -C ../Simpludify-clock-test checkout --detach 583a7a7cb30e9f2ce22d6fba8cad1e71eca3af67
 npm --prefix ../Simpludify-clock-test ci
 npm --prefix ../Simpludify-clock-test run pack:packages
 ```

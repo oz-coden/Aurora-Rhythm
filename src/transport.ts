@@ -4,8 +4,8 @@ import type {
   AudioPlayback,
   TimeMapping,
 } from "@simpludify/web";
-export type Track = AssetHandle<"audio">;
 import { maxDuration } from "./chart.ts";
+export type Track = AssetHandle<"audio">;
 export function waveform(buffer: AudioBuffer, lengthMs: number) {
   const channel = buffer.getChannelData(0);
   const len = Math.min(
@@ -81,12 +81,19 @@ export class Transport {
     await audio.ready;
     if (id !== this.generation) return false;
     if (audio.status !== "ready" || !audio.value) throw Error("audio");
+    const duration = Math.min(
+      (until - from) / 1000,
+      audio.value.duration - from / 1000,
+    );
+    if (duration <= 0) throw Error("empty playback interval");
     const voice = (this.voice = this.game.audio.play(audio, {
       group: "music",
       owner: this.game.engine.scene,
       delay: leadMs / 1000,
       offset: from / 1000,
-      duration: (until - from) / 1000,
+      duration,
+      fadeIn: Math.min(duration / 3, 0.015),
+      fadeOut: Math.min(duration / 3, 0.08),
       volume: this.level,
     }));
     const start = await voice.scheduled;

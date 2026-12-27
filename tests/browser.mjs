@@ -43,9 +43,20 @@ import fs from "node:fs";
           ),
       );
     await p.addInitScript(() => {
+      const ramps = [];
+      const ramp = AudioParam.prototype.linearRampToValueAtTime;
+      AudioParam.prototype.linearRampToValueAtTime = function (value, at) {
+        ramps.push([value, at]);
+        return ramp.call(this, value, at);
+      };
       const original = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
-        window.schedule = { clock: this.context, anchor: args[0] };
+        window.schedule = {
+          clock: this.context,
+          anchor: args[0],
+          duration: args[2],
+          ramps: ramps.splice(0),
+        };
         return original.apply(this, args);
       };
     });
@@ -53,6 +64,21 @@ import fs from "node:fs";
     await ready();
     await q("#demo").click();
     await playing();
+    // Check that the gain ramps use source time, independently of UI frame cadence.
+    const assertFades = async () => {
+      const events = await p.evaluate(() => {
+        const { anchor, duration, ramps } = window.schedule;
+        return ramps.map(([level, at]) => [
+          level,
+          Math.round((at - anchor - (level === 0 ? duration : 0)) * 1000),
+        ]);
+      });
+      assert.deepEqual(events, [
+        [1, 15],
+        [0, 0],
+      ]);
+    };
+    await assertFades();
     await p.waitForTimeout(10010);
     console.log("auto mid", await vals());
     await ready();
@@ -94,6 +120,7 @@ import fs from "node:fs";
     console.log("Edit / export / undo / reject / reimport PASS");
     await q("#demo").click();
     await playing();
+    await assertFades();
     await ready();
     console.log("segment", await vals());
     await q("#live").click();
