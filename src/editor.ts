@@ -1,3 +1,4 @@
+import { estimateLevel, levelText } from "./rating.ts";
 import { editNote, lanes } from "./chart.ts";
 import { timelineMap } from "./timing.ts";
 import type { Chart, Note } from "./rules.ts";
@@ -13,6 +14,8 @@ const help =
   "空いた場所をクリックで追加。ノーツを選ぶと、移動・変更・削除できます。";
 type Host = {
   get: () => Chart;
+  advanced: () => boolean;
+  duplicate: () => void;
   wave: () => number[];
   apply: (c: Chart) => void;
   play: (ms: number) => void;
@@ -97,6 +100,19 @@ export function chartEditor(host: Host) {
     seek.max = String(Math.ceil(end));
     seek.value = String(left);
     when.max = String(Math.floor(end));
+    el("editMode").textContent = host.advanced()
+      ? "CHART EDITOR　/　VERY HARD"
+      : "CHART EDITOR　/　HARD";
+    const rating = estimateLevel(c.notes);
+    btn("editRating").disabled = !rating;
+    btn("editRating").textContent =
+      "推定 " +
+      levelText(rating) +
+      (rating ? "　難所 " + label(rating.peak.start) + " s へ" : "");
+    btn("editRating").onclick = () => {
+      if (rating) move(rating.peak.start - 1000);
+    };
+    btn("newVeryHard").hidden = !!c.veryHard || !c.notes.length;
     el("editorHeading").textContent =
       c.metadata.title + "  ·  " + c.notes.length + " notes";
     el("rangeLabel").textContent = label(left) + " – " + label(right()) + " s";
@@ -197,7 +213,7 @@ export function chartEditor(host: Host) {
           " ms に" +
           (old ? "更新" : "配置") +
           "しました。" +
-          (!n.lane ? "「演出を編集」で色と光を変更できます。" : ""),
+          (!n.lane ? "「光を編集」で色と光を変更できます。" : ""),
       );
     } catch (e) {
       hint((e as Error).message);
@@ -290,6 +306,18 @@ export function chartEditor(host: Host) {
     dialog.close();
   }
   btn("editorClose").onclick = close;
+  btn("newVeryHard").onclick = () => {
+    stop();
+    try {
+      host.duplicate();
+    } catch (e) {
+      hint((e as Error).message);
+      return;
+    }
+    fields();
+    draw();
+    hint("VERY HARD を編集中です。HARD の配置と成功時の光は変わりません。");
+  };
   dialog.oncancel = () => stop();
   btn("try").onclick = () => {
     close();

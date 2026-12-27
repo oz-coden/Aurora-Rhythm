@@ -148,60 +148,13 @@ export function backgroundPoints(raw: unknown, end: number): BackgroundPoint[] {
   );
   return points;
 }
-export function normalize(data: unknown, audioMs: number): Chart {
-  check(record(data) && record(data.metadata), "譜面の情報がありません。");
-  check(
-    data.formatVersion === undefined ||
-      data.formatVersion === 1 ||
-      data.formatVersion === 2,
-    "未対応の譜面バージョンです。",
-  );
-  const { title, baseBpm } = data.metadata;
-  check(
-    typeof title === "string" && title.trim().length && title.length <= 160,
-    "曲名は1～160文字で指定してください。",
-  );
-  check(num(baseBpm, 20, 600), "BPM は20～600で指定してください。");
-  check(int(audioMs, 1, maxDuration), "音源は10分以内にしてください。");
-  const chartEndTime =
-    data.chartEndTime === 0 ? audioMs : (data.chartEndTime ?? audioMs);
-  // Allow a small discrepancy between decoded sample counts and file metadata.
-  check(
-    num(chartEndTime, 1, Math.min(maxDuration, audioMs + 100)),
-    "譜面の終了時刻が音源と合いません。音源の組み合わせを確認してください。",
-  );
+function normalizeLayout(data: Record<string, unknown>, chartEndTime: number) {
   check(
     Array.isArray(data.notes) && data.notes.length <= maxNotes,
     "notes 配列は12,000件以内で指定してください。",
   );
   const notes = data.notes.map((v, i) => note(v, i, chartEndTime)).sort(byTime);
   validateNotes(notes, chartEndTime);
-  const timing = data.timingPoints ?? [];
-  check(
-    Array.isArray(timing) && timing.length <= 2048,
-    "タイミング情報が不正です。",
-  );
-  const timingPoints: TimingPoint[] = timing
-    .map((v: unknown) => {
-      check(
-        record(v) && int(v.time, 0, chartEndTime) && num(v.bpm, 20, 600),
-        "BPM 変更が不正です。",
-      );
-      const speedMultiplier = v.speedMultiplier ?? 1;
-      check(
-        num(speedMultiplier, 0.25, 4),
-        "スクロール倍率は0.25～4で指定してください。",
-      );
-      return { ...v, time: v.time, bpm: v.bpm, speedMultiplier };
-    })
-    .sort(byTime);
-  if (timingPoints[0]?.time !== 0)
-    timingPoints.unshift({ time: 0, bpm: baseBpm, speedMultiplier: 1 });
-  check(
-    timingPoints.length <= 2048 &&
-      timingPoints.every((x, i) => !i || x.time > timingPoints[i - 1].time),
-    "タイミング指定の個数・重複を確認してください。",
-  );
   const raw = data.auroraCues ?? [];
   check(Array.isArray(raw) && raw.length <= 512, "演出データが不正です。");
   const cues: Cue[] = raw
@@ -234,10 +187,71 @@ export function normalize(data: unknown, audioMs: number): Chart {
         cues.every((c, i) => c.time === auroraCues[i].time),
       "Aurora と演出の時刻が一致しません。",
     );
+  return { notes, auroraCues };
+}
+export function normalize(data: unknown, audioMs: number): Chart {
+  check(record(data) && record(data.metadata), "譜面の情報がありません。");
+  check(
+    data.formatVersion === undefined ||
+      data.formatVersion === 1 ||
+      data.formatVersion === 2,
+    "未対応の譜面バージョンです。",
+  );
+  const { title, baseBpm } = data.metadata;
+  check(
+    typeof title === "string" && title.trim().length && title.length <= 160,
+    "曲名は1～160文字で指定してください。",
+  );
+  check(num(baseBpm, 20, 600), "BPM は20～600で指定してください。");
+  check(int(audioMs, 1, maxDuration), "音源は10分以内にしてください。");
+  const chartEndTime =
+    data.chartEndTime === 0 ? audioMs : (data.chartEndTime ?? audioMs);
+  // Allow a small discrepancy between decoded sample counts and file metadata.
+  check(
+    num(chartEndTime, 1, Math.min(maxDuration, audioMs + 100)),
+    "譜面の終了時刻が音源と合いません。音源の組み合わせを確認してください。",
+  );
+  const { notes, auroraCues } = normalizeLayout(data, chartEndTime);
+  const other = data.veryHard;
+  check(
+    other === undefined || record(other),
+    "VERY HARD の譜面データが不正です。",
+  );
+  const veryHard =
+    other === undefined
+      ? undefined
+      : { ...other, ...normalizeLayout(other, chartEndTime) };
+  const timing = data.timingPoints ?? [];
+  check(
+    Array.isArray(timing) && timing.length <= 2048,
+    "タイミング情報が不正です。",
+  );
+  const timingPoints: TimingPoint[] = timing
+    .map((v: unknown) => {
+      check(
+        record(v) && int(v.time, 0, chartEndTime) && num(v.bpm, 20, 600),
+        "BPM 変更が不正です。",
+      );
+      const speedMultiplier = v.speedMultiplier ?? 1;
+      check(
+        num(speedMultiplier, 0.25, 4),
+        "スクロール倍率は0.25～4で指定してください。",
+      );
+      return { ...v, time: v.time, bpm: v.bpm, speedMultiplier };
+    })
+    .sort(byTime);
+  if (timingPoints[0]?.time !== 0)
+    timingPoints.unshift({ time: 0, bpm: baseBpm, speedMultiplier: 1 });
+  check(
+    timingPoints.length <= 2048 &&
+      timingPoints.every((x, i) => !i || x.time > timingPoints[i - 1].time),
+    "タイミング指定の個数・重複を確認してください。",
+  );
   // A new chart must never claim the Unity serializer's original hash.
   const { hash, ...rest } = data;
   return {
     ...rest,
+    ...(veryHard ? { veryHard } : {}),
     ...(data.background === undefined
       ? {}
       : { background: backgroundPoints(data.background, chartEndTime) }),

@@ -1,15 +1,23 @@
-import { keys, score, type Chart, type Input, type Note } from "./rules.ts";
+import {
+  keys,
+  score,
+  type Chart,
+  type Input,
+  type Layout,
+  type Note,
+} from "./rules.ts";
 
-export type Difficulty = "solo" | "normal" | "full";
+export type Difficulty = "solo" | "normal" | "full" | "veryHard";
 export const levels: Record<Difficulty, string> = {
   solo: "EASY",
   normal: "NORMAL",
   full: "HARD",
+  veryHard: "VERY HARD",
 };
 
 // Keep every Aurora strike. Normal selects one non-overlapping gesture at a
 // time, with room to release a hold before the next Space.
-export function arrange(notes: Note[], level: Difficulty) {
+export function arrange(notes: Note[], level: Exclude<Difficulty, "veryHard">) {
   if (level === "full") return notes;
   const gates = notes.filter((n) => n.lane === 0);
   if (level === "solo") return gates;
@@ -28,6 +36,30 @@ export function arrange(notes: Note[], level: Difficulty) {
   });
 }
 
+// Each authored layout owns its Space cues. Audio, timing and the optional
+// independent background belong to the document shared by both layouts.
+export function layoutOf(chart: Chart, level: Difficulty): Layout {
+  if (level === "veryHard") {
+    if (!chart.veryHard) throw Error("VERY HARD の譜面がありません。");
+    return chart.veryHard;
+  }
+  return { notes: chart.notes, auroraCues: chart.auroraCues };
+}
+export function playNotes(chart: Chart, level: Difficulty) {
+  return level === "veryHard"
+    ? layoutOf(chart, level).notes
+    : arrange(chart.notes, level);
+}
+export function updateLayout(
+  chart: Chart,
+  level: Difficulty,
+  layout: Layout,
+): Chart {
+  const { notes, auroraCues } = layout;
+  return level === "veryHard"
+    ? { ...chart, veryHard: { ...chart.veryHard, notes, auroraCues } }
+    : { ...chart, notes, auroraCues };
+}
 export async function digest(bytes: ArrayBuffer) {
   const hash = await crypto.subtle.digest("SHA-256", bytes);
   return Array.from(new Uint8Array(hash), (x) =>
@@ -42,7 +74,7 @@ export function performanceKey(song: string, c: Chart, level: Difficulty) {
     level,
     c.chartEndTime,
     c.timingPoints.map((p) => [p.time, p.bpm, p.speedMultiplier]),
-    arrange(c.notes, level).map((n) => [
+    playNotes(c, level).map((n) => [
       n.time,
       n.lane,
       n.width,

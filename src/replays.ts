@@ -1,5 +1,5 @@
 import {
-  arrange,
+  playNotes,
   collect,
   judgmentTail,
   inputLimit,
@@ -39,12 +39,12 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     records = undefined;
     hint("");
     el("bestCaption").textContent = "BEST";
-    const ns = arrange(chart.notes, level);
+    const ns = playNotes(chart, level);
     check = (t) => validTake(t, ns, chart.chartEndTime + judgmentTail);
     update();
     key = performanceKey(song, chart, level).catch(() => "");
     void key.then(async (k) => {
-      if (version !== id || !chart.notes.length) return;
+      if (version !== id || !ns.length) return;
       if (!k) {
         hint("記録を保存できません。");
         return;

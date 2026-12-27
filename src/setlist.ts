@@ -1,5 +1,6 @@
 import { emptyChart, maxBytes, parseChart, serializeChart } from "./chart.ts";
-import { arrange, digest, type Difficulty } from "./performance.ts";
+import { estimateLevel, levelText } from "./rating.ts";
+import { playNotes, digest, type Difficulty } from "./performance.ts";
 import type { Chart } from "./rules.ts";
 import { Sky } from "./sky.ts";
 import {
@@ -78,19 +79,17 @@ export function setlist(host: {
         ? "Space のみ。両端の光を同時に演奏。"
         : desired === "normal"
           ? "6鍵 ＋ Space。音数を減らし、同時押しを省いた譜面。"
-          : "6鍵 ＋ Space。すべてのノーツを演奏。",
+          : desired === "veryHard"
+            ? "6鍵 ＋ Space。16分の連打・同時押し・長押しを組み合わせた上級譜面。"
+            : "6鍵 ＋ Space。基本譜面の全ノーツを演奏。",
     );
-    for (const [chart, id] of [
-      [SAMPLE, "sampleInfo"],
-      [SECOND, "nightInfo"],
+    for (const [chart, id, lv] of [
+      [SAMPLE, "sampleInfo", "sampleLevel"],
+      [SECOND, "nightInfo", "nightLevel"],
     ] as const) {
-      set(
-        id,
-        clock(chart.chartEndTime) +
-          "　·　" +
-          arrange(chart.notes, desired).length +
-          " NOTES",
-      );
+      const notes = playNotes(chart, desired);
+      set(lv, "推定 " + levelText(estimateLevel(notes)));
+      set(id, clock(chart.chartEndTime) + "　·　" + notes.length + " NOTES");
     }
   }
   for (const b of all("#levelChoices button"))
@@ -288,10 +287,14 @@ export function setlist(host: {
           "自動保存から復元しました。編集すると別の下書きとして残ります。",
         );
       }
+      if (desired === "veryHard" && !chart.veryHard)
+        host.notice(
+          "VERY HARD 未作成のため HARD で開きました。譜面編集で複製できます。",
+        );
       if (desired === "solo" && chart.notes.length && !chart.auroraCues.length)
         host.notice("Space がない譜面のため HARD で開きました。");
       trackDialog.close();
-      if (!chart.notes.length) host.edit();
+      if (!playNotes(chart, host.get().level).length) host.edit();
     } catch (e) {
       set("openHint", "読み込めません。" + (e as Error).message);
     } finally {

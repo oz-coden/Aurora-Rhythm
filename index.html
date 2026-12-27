@@ -25,7 +25,8 @@
 <h2 id="title">Afterglow</h2>
 <div class="metadata"><span id="tempo">120 BPM</span> <span>·</span> <span id="duration">00:26</span> <span>·</span> <span id="length">56 NOTES</span></div>
 <div class="forplay">
-<div class="choices difficulty" aria-label="難易度"><button id="solo" aria-pressed="false">EASY</button><button id="normal" aria-pressed="false">NORMAL</button><button id="full" aria-pressed="true">HARD</button></div>
+<div class="choices difficulty" aria-label="難易度"><button id="solo" aria-pressed="false">EASY</button><button id="normal" aria-pressed="false">NORMAL</button><button id="full" aria-pressed="true">HARD</button><button id="veryHard" aria-pressed="false">VERY HARD</button></div>
+<button id="openRating" hidden aria-haspopup="dialog"><strong id="levelNumber"></strong><span>難所を見る <b>›</b></span></button>
 <p id="guide">中央は S D F と J K L。両端が同時に来たら Space を1回。金色の帯は長押し。</p>
 </div>
 <div class="foredit">
@@ -78,6 +79,24 @@
 </footer>
 </main>
 <div id="cinemaBar" hidden><span class="kicker">REPLAY</span><span id="cinemaTime"></span><button id="exitCinema" class="outline">鑑賞を終了</button></div>
+<dialog id="analysis" class="sheet" aria-labelledby="levelTitle">
+<div class="topline"><div><div class="kicker">CHART ANALYSIS</div><h3 id="levelTitle"></h3></div><button id="closeRating" aria-label="閉じる">×</button></div>
+<div class="rank"><span>推定 Lv.</span><strong id="reportLevel"></strong><span> / 20</span></div>
+<div class="densityTitle"><span>ノーツの密度</span><span>難所</span></div>
+<div id="density" aria-hidden="true"></div>
+<div class="densityScale"><span>00:00</span><span id="reportEnd"></span></div>
+<div class="peakBox"><b id="peakRange"></b><span id="peakCount"></span></div>
+<dl class="stats">
+<div><dt>同時押し</dt><dd id="reportChord"></dd></div>
+<div><dt>最大同時押し</dt><dd id="reportMax"></dd></div>
+<div><dt>最短の打鍵間隔</dt><dd id="reportGap"></dd></div>
+<div><dt>長押し</dt><dd id="reportHold"></dd></div>
+<div><dt>長押し中の打鍵</dt><dd id="reportOverlap"></dd></div>
+<div><dt>同じ鍵の連打</dt><dd id="reportRepeat"></dd></div>
+</dl>
+<p>打鍵の密度や指の負担から計算した目安です。最も負担が集中する約2秒を、前後を含めて練習できます。練習は記録に残りません。</p>
+<div class="actions"><button id="practicePeak" class="primary">難所を練習する</button></div>
+</dialog>
 <dialog id="takes" class="sheet" aria-labelledby="takeHeading">
 <div class="topline"><div><div class="kicker">PERFORMANCE</div><h3 id="takeHeading">リプレイ</h3></div><button id="takeClose" aria-label="閉じる">×</button></div>
 <p id="takeTitle"></p>
@@ -102,18 +121,18 @@
 <details><summary>演奏と編集のヒント</summary>
 <p>中央は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。</p>
 <p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Great までコンボが続きます。Esc で中断します。</p>
-<p>「選曲」で曲と難易度を決めます。「譜面を編集」でノーツを、「光を編集」で成功時の光を、「背景を編集」で時刻に沿った演出を作れます。大切な譜面は .arc でも保存してください。</p></details>
+<p>「選曲」で曲と難易度を決めます。「推定 Lv.」から難所を練習できます。「譜面を編集」でノーツを、「光を編集」で成功時の光を、「背景を編集」で時刻に沿った演出を作れます。大切な譜面は .arc でも保存してください。</p></details>
 <small>Afterglow・Night Current　原曲は Sound で生成<br>Simpludify Web 0.7.0　／　PC キーボード推奨</small>
 <details><summary>使用ライブラリ</summary><pre>NOTICES</pre></details>
 </dialog>
 <dialog id="tracks" aria-labelledby="trackHeading" class="sheet">
 <div class="topline"><div><div class="kicker">TRACK SELECT</div><h3 id="trackHeading">選曲</h3></div><button id="trackClose" aria-label="閉じる">×</button></div>
 <div class="choices difficulty" id="levelChoices" aria-label="難易度">
-<button data-level="solo">EASY</button><button data-level="normal">NORMAL</button><button data-level="full">HARD</button></div>
+<button data-level="solo">EASY</button><button data-level="normal">NORMAL</button><button data-level="full">HARD</button><button data-level="veryHard">VERY HARD</button></div>
 <p id="levelHint"></p>
 <div id="setlist">
-<button class="song" id="resetSample"><canvas aria-hidden="true"></canvas><span>01　/　120 BPM</span><strong>Afterglow</strong><small id="sampleInfo"></small></button>
-<button class="song" id="night"><canvas aria-hidden="true"></canvas><span>02　/　144 BPM</span><strong>Night Current</strong><small id="nightInfo"></small></button>
+<button class="song" id="resetSample"><canvas aria-hidden="true"></canvas><span>01　/　120 BPM</span><strong>Afterglow</strong><small id="sampleInfo"></small><b class="cardLevel" id="sampleLevel"></b></button>
+<button class="song" id="night"><canvas aria-hidden="true"></canvas><span>02　/　144 BPM</span><strong>Night Current</strong><small id="nightInfo"></small><b class="cardLevel" id="nightLevel"></b></button>
 </div>
 <div class="divider"><h3>編集中の譜面</h3><small>このブラウザの自動保存</small></div>
 <div id="drafts"></div>
@@ -128,7 +147,8 @@
 </form>
 </dialog>
 <dialog id="editor" class="sheet" aria-labelledby="editorHeading">
-<div class="topline"><div><div class="kicker">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
+<div class="topline"><div><div class="kicker" id="editMode">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
+<div class="row gradeTools"><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
 <div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
 <label>グリッド <select id="snap"><option value="1">4分</option><option value="2">8分</option><option value="4" selected>16分</option><option value="3">3連</option><option value="0">自由</option></select></label>
 <button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>

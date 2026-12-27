@@ -1732,3 +1732,211 @@ body.cinema {
     gap: 9px;
   }
 }
+
+/* Chart level and practice */
+.left .forplay {
+  min-width: 0;
+  container-type: inline-size;
+}
+.difficulty button,
+#levelChoices button {
+  font-size: 11px;
+  padding: 8px 2px;
+  letter-spacing: 0.025em;
+}
+#levelChoices {
+  max-width: 410px;
+}
+.difficulty :is(#veryHard, [data-level="veryHard"]) {
+  flex: 1.58;
+}
+.difficulty :is(#veryHard, [data-level="veryHard"])[aria-pressed="true"] {
+  color: #ffd0f0;
+  background: #f28ccb22;
+  box-shadow: inset 0 0 0 1px #ffacdb3f;
+}
+.left .difficulty {
+  margin-bottom: 5px;
+}
+#openRating {
+  width: 100%;
+  padding: 4px 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 6px;
+  color: #d3e6fc;
+}
+#openRating strong {
+  color: var(--mint);
+  font: 600 13px/1.4 var(--mono);
+}
+#openRating b {
+  font: 18px/1 var(--mono);
+  vertical-align: -1px;
+}
+#openRating:hover {
+  background: #a2ffe612;
+}
+@container (max-width:255px) {
+  .left .difficulty {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .left .difficulty button {
+    padding: 5px 0;
+  }
+}
+.cardLevel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font: 600 12px/1.4 var(--mono);
+  border-radius: 8px;
+  color: #a1ffdf;
+  background: #082235d9;
+  border: 1px solid #93ffdf57;
+  padding: 3px 8px;
+}
+#analysis {
+  width: min(490px, 95vw);
+}
+#analysis .topline > div {
+  min-width: 0;
+}
+#closeRating {
+  font-size: 22px;
+  line-height: 1;
+}
+.rank,
+.peakBox,
+.densityTitle,
+.densityScale {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rank {
+  justify-content: flex-start;
+  color: #abd0dc;
+  font: 600 15px var(--mono);
+  margin: 17px 0;
+}
+.rank strong {
+  font: 600 44px/1 var(--mono);
+  letter-spacing: -0.05em;
+  color: var(--mint);
+}
+.densityTitle,
+.densityScale {
+  font: 12px/1.6 var(--mono);
+  color: #c0d6e6;
+}
+.densityTitle span:last-child,
+.peakBox b {
+  color: #ffd9a1;
+}
+.densityTitle span:last-child:before {
+  content: "";
+  display: inline-block;
+  background: #ffcc8d;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+#density {
+  display: flex;
+  gap: 2px;
+  height: 64px;
+  align-items: flex-end;
+  margin: 7px 0 3px;
+  background: linear-gradient(transparent, #92caff0a);
+  border-bottom: 1px solid var(--edge);
+}
+#density i {
+  flex: 1;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(#89f4dd, #8199ec94);
+}
+#density .peak {
+  background: linear-gradient(#ffdc91, #ff8b80);
+}
+.peakBox {
+  font: 600 14px/1.6 var(--mono);
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 8px;
+  border-block: 1px solid var(--edge);
+  padding: 16px 0;
+  margin: 17px 0 10px;
+}
+.stats dt {
+  color: #bdd0df;
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.stats dd {
+  font: 600 17px/1.3 var(--mono);
+  margin: 0;
+}
+.gradeTools {
+  margin: 12px 0;
+}
+#editRating {
+  color: var(--mint);
+  white-space: normal;
+}
+#newVeryHard {
+  white-space: normal;
+  background: #eb92cf17;
+  color: #ffdaed;
+}
+@media (max-width: 860px) {
+  #openRating {
+    margin: 0;
+    font-size: 11px;
+  }
+  #openRating strong {
+    font-size: 11px;
+  }
+  .left .difficulty {
+    margin-bottom: 1px;
+  }
+}
+@media (max-width: 560px) {
+  #levelChoices button {
+    font-size: 10px;
+    padding: 9px 0;
+    letter-spacing: 0;
+  }
+  .cardLevel {
+    position: static;
+    order: 2;
+    margin-top: 6px;
+    font-size: 11px;
+    padding: 2px 6px;
+  }
+  #analysis .stats {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+  }
+  .peakBox {
+    font-size: 12px;
+  }
+}
+@media (max-width: 360px) {
+  #openRating {
+    font-size: 10px;
+    padding-inline: 0;
+  }
+  #openRating b {
+    display: none;
+  }
+}
