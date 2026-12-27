@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aurora Rhythm — Afterglow</title>
+<style>/* ENGINE */</style>
+<style>/* LOCAL */</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<main>
+<header>
+<h1><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Aurora&nbsp;<em>Rhythm</em></h1>
+<nav aria-label="表示切り替え"><button id="openTrack" disabled>曲を開く</button><button id="live" aria-pressed="true">演奏</button><button id="edit" aria-pressed="false">演出を編集</button><button id="chartEdit" disabled>譜面を編集</button></nav>
+<div class="prefs">
+<label class="audio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg><input type="range" min="0" max="100" value="56" id="volume" aria-label="音量"></label>
+<button id="settings" aria-label="設定と操作方法" title="設定と操作方法">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h10m5 0h3"/><circle cx="14.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="15.5" cy="18" r="2.2"/></svg>
+</button></div>
+</header>
+<div id="stage">
+<section class="left">
+<div class="kicker" id="modeText">ORIGINAL TRACK &nbsp; / &nbsp; 01</div>
+<h2 id="title">Afterglow</h2>
+<div class="metadata"><span id="tempo">120 BPM</span> <span>·</span> <span id="duration">00:26</span> <span>·</span> <span id="length">56 NOTES</span></div>
+<div class="forplay">
+<div class="choices"><button id="solo" aria-pressed="false">Space のみ</button><button id="full" aria-pressed="true">6鍵 ＋ Space</button></div>
+<p id="guide">中央は S D F と J K L。両端が同時に来たら Space を1回。金色の帯は長押し。</p>
+</div>
+<div class="foredit">
+<div class="cueName"><button id="prev" aria-label="前の場面">‹</button><strong id="cueTime"></strong><button id="next" aria-label="次の場面">›</button></div>
+<p>下の波形から場面を選んで、空の色と打鍵に応える光をデザインしよう。</p>
+</div>
+<div class="actions"><button id="go" class="primary" disabled>準備中…</button><button id="demo" class="outline" disabled>お手本</button></div>
+<button id="retry" class="textlink" hidden>区間練習</button>
+<div id="hint" role="status"></div>
+</section>
+<section class="highway" aria-label="演奏レーン">
+<div id="board">
+<div id="flash" aria-hidden="true"><strong id="judge"></strong><span id="dt"></span></div>
+<div id="count"><strong></strong><span></span></div>
+</div>
+<div id="keycaps" aria-label="演奏キー">
+<button data-key="Space" class="aura">SPACE</button><button data-key="KeyS">S</button><button data-key="KeyD">D</button><button data-key="KeyF">F</button><button data-key="KeyJ">J</button><button data-key="KeyK">K</button><button data-key="KeyL">L</button><button data-key="Space" class="aura">SPACE</button>
+</div>
+</section>
+<section class="right">
+<div class="forplay">
+<div class="kicker" id="scoreHeading">SCORE</div>
+<div id="score">0000000</div>
+<div class="combo"><strong id="combo">0</strong> <span id="comboLabel">COMBO</span></div>
+<div id="grades">
+<div><i></i>AURORA<b>0</b></div><div><i></i>GREAT<b>0</b></div><div><i></i>GOOD<b>0</b></div><div><i></i>MISS<b>0</b></div>
+</div>
+<div id="record">Aurora <span id="got">0 / 8</span></div>
+<div id="stones"></div>
+</div>
+<div class="foredit">
+<div class="kicker">LIGHT DESIGN</div>
+<h3>空の色</h3>
+<div id="swatches" aria-label="空の色"></div>
+<h3>成功したときの光</h3>
+<div id="shapes" class="choices"></div>
+<div class="amp"><label for="strength">光の強さ</label><output id="amount">80%</output></div>
+<input id="strength" type="range" min="0" max="100" step="1" value="80">
+<div class="tools"><button id="undo">元に戻す</button><button id="save">保存</button><button id="load">開く</button></div>
+<input hidden type="file" id="file" accept=".arc,.json">
+</div>
+<label class="toggle"><input type="checkbox" id="effects" checked><span></span>成功の光を重ねる</label>
+</section>
+</div>
+<footer>
+<div class="track-head"><span class="kicker" id="seeklabel">AURORA</span><span id="trackText">光の印を選んで演出を編集</span><span class="time"><b id="position">00:00</b> / <span id="trackEnd">00:26</span></span></div>
+<div id="timeline"><canvas id="wave" aria-hidden="true"></canvas><div id="markers"></div><div id="needle"></div></div>
+</footer>
+</main>
+<dialog id="dialog">
+<div class="topline"><h3>設定と操作方法</h3><button id="close" aria-label="閉じる">×</button></div>
+<p>中央は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。</p>
+<p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Great までコンボが続きます。Esc で中断します。</p>
+<label class="option">判定補正（ms）<input id="offset" type="number" min="-200" max="200" step="1" value="0"></label>
+<p>入力が遅めに判定されるときは、正の値を指定します。</p>
+<label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
+<p>「曲を開く」で音源と譜面を選びます。「譜面を編集」で配置し、「演出を編集」で Space の光を調整します。タブを閉じる前に .arc を保存してください。音源は別ファイルです。</p>
+<small>Afterglow · オリジナル音源（Sound で生成）<br>Simpludify Web 0.5.2　／　PC キーボード推奨</small>
+<details><summary>使用ライブラリ</summary><pre>NOTICES</pre></details>
+</dialog>
+<dialog id="tracks" aria-labelledby="trackHeading" class="sheet">
+<div class="topline"><h3 id="trackHeading">曲と譜面を開く</h3><button id="trackClose" aria-label="閉じる">×</button></div>
+<p>音源だけで新しい譜面を作れます。譜面だけを選ぶと、今の音源を使います。ファイルはこの端末内で処理されます。</p>
+<form id="importForm">
+<label>音源　<span>MP3・WAV など / 10分・64 MB まで</span><input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"></label>
+<label>譜面　<span>.arc / .json</span><input type="file" id="chartFile" accept=".arc,.json"></label>
+<label class="option">新規譜面の BPM<input id="bpm" type="number" min="20" max="600" step="any" value="120" required></label>
+<p id="openHint" role="status"></p>
+<div class="actions"><button type="button" id="resetSample" class="outline">Afterglow に戻す</button><button class="primary" id="importTrack" type="submit">開く</button></div>
+</form>
+</dialog>
+<dialog id="editor" class="sheet" aria-labelledby="editorHeading">
+<div class="topline"><div><div class="kicker">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
+<div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
+<label>グリッド <select id="snap"><option value="1">4分</option><option value="2">8分</option><option value="4" selected>16分</option><option value="3">3連</option><option value="0">自由</option></select></label>
+<button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>
+<label class="scrub"><canvas id="overview" aria-hidden="true"></canvas><input type="range" id="seek" min="0" step="1" value="0" aria-label="表示区間の開始時刻"></label>
+<div class="roll"><div id="laneLabels" aria-hidden="true"></div><div id="grid" aria-label="配置グリッド"><i id="playhead" hidden></i><div id="glyphs"></div></div></div>
+<div class="row noteFields">
+<label>時刻 (ms)<input type="number" id="when" min="0" step="1" value="0"></label>
+<label>キー<select id="lane"><option>Space</option><option>S</option><option>D</option><option>F</option><option>J</option><option>K</option><option>L</option></select></label>
+<label>種類<select id="kind"><option value="Tap">タップ</option><option value="Long">長押し</option></select></label>
+<label>幅<input id="width" type="number" min="1" max="4" step="1" value="1"></label>
+<label>長さ (ms)<input id="hold" type="number" min="201" value="500" step="1"></label>
+<label class="release"><input id="release" type="checkbox"> 離鍵判定</label>
+</div>
+<p id="editHint" role="status"></p>
+<div class="row editingActions"><button id="noteUndo">元に戻す</button><button id="noteRedo">やり直す</button>
+<button id="remove">削除</button><button id="newNote">選択解除</button>
+<button id="exportChart" class="outline">.arc 保存</button><button id="put" class="primary">追加</button></div>
+</dialog>
+<script>/* APP */</script>
+</body>
+</html>

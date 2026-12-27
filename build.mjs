@@ -1,0 +1,68 @@
+import { build } from "esbuild";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+const read = (path) => readFileSync(path, "utf8");
+const chart = read("assets/Afterglow.arc");
+const result = await build({
+  entryPoints: ["src/main.ts"],
+  bundle: true,
+  write: false,
+  minify: true,
+  target: "es2022",
+  outfile: "app.js",
+  format: "iife",
+  metafile: true,
+  legalComments: "eof",
+  define: {
+    SAMPLE: chart,
+    MUSIC: JSON.stringify(
+      readFileSync("assets/Afterglow.mp3").toString("base64"),
+    ),
+    PEAKS: read("assets/peaks.json"),
+  },
+});
+const get = (ext) => result.outputFiles.find((x) => x.path.endsWith(ext)).text;
+const pkgs = [
+  "@simpludify/web",
+  "pixi.js",
+  "@pixi/colord",
+  "@xmldom/xmldom",
+  "earcut",
+  "eventemitter3",
+  "gifuct-js",
+  "ismobilejs",
+  "js-binary-schema-parser",
+  "parse-svg-path",
+  "tiny-lru",
+  "@webgpu/types",
+  "@types/earcut",
+];
+const notices = pkgs
+  .map((name) => {
+    const f =
+      name === "@pixi/colord"
+        ? "colord-LICENSE.md"
+        : "node_modules/" + name + "/LICENSE";
+    const pkg = JSON.parse(read("node_modules/" + name + "/package.json"));
+    const title =
+      name === "@simpludify/web"
+        ? "Simpludify (@simpludify/*)"
+        : name + " " + pkg.version;
+    return title + "\n" + read(f).trim();
+  })
+  .join("\n\n");
+const html = read("index.html")
+  .replace("/* ENGINE */", () => get(".css"))
+  .replace("/* LOCAL */", () => read("src/style.css"))
+  .replace("/* APP */", () => get(".js").replace(/<\/script/gi, "<\\/script"))
+  .replace("NOTICES", () =>
+    notices.replaceAll("&", "&amp;").replaceAll("<", "&lt;"),
+  );
+mkdirSync("dist", { recursive: true });
+writeFileSync("dist/index.html", html);
+console.log(
+  "Bundled",
+  Object.keys(result.metafile.inputs).length,
+  "files,",
+  html.length,
+  "characters",
+);
