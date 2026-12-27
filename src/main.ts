@@ -208,8 +208,7 @@ function sync() {
   });
   set("title", base.metadata.title);
   $("title").title = base.metadata.title;
-  document.title =
-    "Aurora Rhythm — " + base.metadata.title + "（時刻API検証版）";
+  document.title = "Aurora Rhythm — " + base.metadata.title;
   set("tempo", base.metadata.baseBpm + " BPM");
   set("duration", clock(duration));
   set("trackEnd", clock(duration));

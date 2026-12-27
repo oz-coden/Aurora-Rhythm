@@ -19,15 +19,6 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - uses: actions/checkout@v7.0.1
-        with:
-          repository: oz-coden/Simpludify
-          ref: 583a7a7cb30e9f2ce22d6fba8cad1e71eca3af67
-          path: .preview-sdk
-          persist-credentials: false
-      - run: npm ci && npm run pack:packages
-        working-directory: .preview-sdk
-      - run: npm run sdk:preview -- .preview-sdk/test-results/packages
       - run: npm run check
       - run: npm test
       - run: npm run build

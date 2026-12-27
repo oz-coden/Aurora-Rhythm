@@ -1,6 +1,6 @@
-# Simpludify の時刻 API を使う演奏処理
+# Simpludify との分担
 
-このブランチは [Simpludify #20](https://github.com/oz-coden/Simpludify/pull/20) の検証用。[対象コミット](https://github.com/oz-coden/Simpludify/commit/583a7a7cb30e9f2ce22d6fba8cad1e71eca3af67) のパッケージをローカルでビルドする。バージョンは Web 0.7.0、Time と Input は 0.2.0。[準備手順](../README.md#開発)を参照。
+演奏面の描画、音声の予約、入力の集約には [Simpludify 0.7.0](https://github.com/oz-coden/Simpludify/releases/tag/v0.7.0) を使う。演奏面は [board.ts](../src/board.ts) の Scene・Actor・Transform・Renderable で描く。空の描画は別の Canvas に分け、ローカルファイルの選択と編集フォームには DOM を使う。
 
 ## 入力から判定まで
 
