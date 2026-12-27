@@ -12,7 +12,7 @@ import {
   type Draft,
 } from "./storage.ts";
 import type { Transport, Track } from "./transport.ts";
-import { $, all, clock, field, selected, set } from "./ui.ts";
+import { $, all, clock, field, selected, set, button } from "./ui.ts";
 
 declare const SAMPLE: Chart, SECOND: Chart, SECOND_AUDIO: string;
 type Selection = {
@@ -29,6 +29,9 @@ export function setlist(host: {
   notice: (s: string) => void;
   edit: () => void;
   canImport: () => boolean;
+  six: () => boolean;
+  toggleSix: () => void;
+  auroraKey: () => string;
 }) {
   const { transport } = host;
   let dirty = false;
@@ -71,27 +74,37 @@ export function setlist(host: {
     artReady = false,
     listing = 0;
   function refreshSetlist() {
+    const six = host.six();
+    if (six && desired === "solo") desired = "normal";
+    const style = six ? "中央6鍵" : "6鍵 ＋ " + host.auroraKey();
+    $("levelChoices").querySelector<HTMLButtonElement>(
+      "[data-level=solo]",
+    )!.disabled = six;
     for (const item of all("#levelChoices button"))
       selected(item, item.dataset.level === desired);
     set(
       "levelHint",
       desired === "solo"
-        ? "Space のみ。両端の光を同時に演奏。"
+        ? host.auroraKey() + " のみ。両端の光を同時に演奏。"
         : desired === "normal"
-          ? "6鍵 ＋ Space。音数を減らし、同時押しを省いた譜面。"
+          ? style + "。音数を減らし、同時押しを省いた譜面。"
           : desired === "veryHard"
-            ? "6鍵 ＋ Space。16分の連打・同時押し・長押しを組み合わせた上級譜面。"
-            : "6鍵 ＋ Space。基本譜面の全ノーツを演奏。",
+            ? style + "。16分の連打・同時押し・長押しを組み合わせた上級譜面。"
+            : style + "。基本譜面の全ノーツを演奏。",
     );
     for (const [chart, id, lv] of [
       [SAMPLE, "sampleInfo", "sampleLevel"],
       [SECOND, "nightInfo", "nightLevel"],
     ] as const) {
-      const notes = playNotes(chart, desired);
+      const notes = playNotes(chart, desired, six);
       set(lv, "推定 " + levelText(estimateLevel(notes)));
       set(id, clock(chart.chartEndTime) + "　·　" + notes.length + " NOTES");
     }
   }
+  button("sixTracks").onclick = () => {
+    host.toggleSix();
+    refreshSetlist();
+  };
   for (const b of all("#levelChoices button"))
     b.onclick = () => {
       desired = b.dataset.level as Difficulty;
@@ -295,11 +308,16 @@ export function setlist(host: {
         host.notice("Space がない譜面のため HARD で開きました。");
       trackDialog.close();
       if (!playNotes(chart, host.get().level).length) host.edit();
+      else if (host.six() && !playNotes(chart, host.get().level, true).length)
+        host.notice(
+          "中央のノーツがありません。「6鍵のみ」を解除してください。",
+        );
     } catch (e) {
       set("openHint", "読み込めません。" + (e as Error).message);
     } finally {
       if (buffer && buffer !== host.get().audio) buffer.release();
       for (const item of controls) item.disabled = false;
+      if (trackDialog.open) refreshSetlist();
       field("bpm").disabled = !!chartFile.files?.length;
       loading = false;
     }

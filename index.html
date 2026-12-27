@@ -27,6 +27,7 @@
 <div class="forplay">
 <div class="choices difficulty" aria-label="難易度"><button id="solo" aria-pressed="false">EASY</button><button id="normal" aria-pressed="false">NORMAL</button><button id="full" aria-pressed="true">HARD</button><button id="veryHard" aria-pressed="false">VERY HARD</button></div>
 <button id="openRating" hidden aria-haspopup="dialog"><strong id="levelNumber"></strong><span>難所を見る <b>›</b></span></button>
+<div class="playTools"><button id="six" aria-pressed="false" title="Aurora レーンを外す">6鍵のみ</button><button id="practice" aria-haspopup="dialog">区間練習</button></div>
 <p id="guide">中央は S D F と J K L。両端が同時に来たら Space を1回。金色の帯は長押し。</p>
 </div>
 <div class="foredit">
@@ -56,7 +57,9 @@
 </div>
 <div id="record">Aurora <span id="got">0 / 8</span></div>
 <div id="stones"></div>
-<div class="bestline"><div><small id="bestCaption">BEST</small> <strong id="best">—</strong></div><button id="replays" class="outline" disabled>リプレイ</button></div>
+<div class="bestline"><div><small id="bestCaption">BEST</small> <small id="bestRank"></small> <strong id="best">—</strong></div><button id="replays" class="outline" disabled>リプレイ</button></div>
+<button id="showResults" hidden class="outline" aria-haspopup="dialog"></button>
+<button id="progressOpen" aria-haspopup="dialog"><span>クリア状況・実績</span><span aria-hidden="true">›</span></button>
 <div id="recordHint" role="status"></div>
 </div>
 <div class="foredit">
@@ -70,7 +73,7 @@
 <div class="tools"><button id="undo">元に戻す</button><button id="save">保存</button><button id="load">開く</button></div>
 <input hidden type="file" id="file" accept=".arc,.json">
 </div>
-<label class="toggle"><input type="checkbox" id="effects" checked><span></span>成功の光を重ねる</label>
+<label class="toggle"><input type="checkbox" id="effects" checked><span></span><b id="fxLabel">成功の光を重ねる</b></label>
 </section>
 </div>
 <footer>
@@ -79,6 +82,41 @@
 </footer>
 </main>
 <div id="cinemaBar" hidden><span class="kicker">REPLAY</span><span id="cinemaTime"></span><button id="exitCinema" class="outline">鑑賞を終了</button></div>
+<dialog id="drill" class="sheet" aria-labelledby="drillTitle">
+<div class="topline"><div><div class="kicker">PRACTICE</div><h3 id="drillTitle">区間練習</h3></div><button id="drillClose" aria-label="閉じる">×</button></div>
+<div class="rangeChart"><div id="drillBars" aria-hidden="true"></div><div id="chosenRange"></div></div>
+<div class="densityScale"><span>00:00</span><span id="drillDuration"></span></div>
+<div class="rangeInputs"><label>開始（秒）<input id="drillFrom" type="number" min="0" step="0.001"></label><label>終了（秒）<input id="drillTo" type="number" min="0" step="0.001"></label></div>
+<div class="rangeInputs"><input type="range" id="fromSlider" step="1" min="0" aria-label="開始位置"><input type="range" id="toSlider" step="1" min="0" aria-label="終了位置"></div>
+<div class="row rangeQuick"><button id="drillWhole" class="outline">全曲</button><button id="drillPeak" class="outline">難所の前後</button><button id="drillWeak" class="outline" hidden>直前の失点</button></div>
+<label class="rateField">再生速度 <output id="rateValue">1.00×</output><input id="practiceRate" type="range" min="50" max="100" step="5" value="100"></label>
+<label class="option">区間を繰り返す<input type="checkbox" id="loop"></label>
+<p id="drillInfo" role="status"></p>
+<p>低速にすると音程も下がります。長押しは始点と終点を含めます。練習は記録に残りません。Esc で中断できます。</p>
+<div class="actions"><button id="drillStart" class="primary">練習を始める</button></div>
+</dialog>
+<dialog id="results" class="sheet" aria-labelledby="resultTitle">
+<div class="topline"><div><div class="kicker" id="resultKind">RESULT</div><h3 id="resultTitle"></h3></div><button id="resultClose" aria-label="閉じる">×</button></div>
+<div class="heroScore"><strong id="resultRank"></strong><div><strong id="resultPoints"></strong><small id="resultCombo"></small></div></div>
+<div id="resultMarks" class="labels"></div>
+<div id="gradeCounts"></div>
+<div class="densityTitle timingHead"><span id="fastTotal"></span><span id="centerTotal"></span><span id="slowTotal"></span></div>
+<div id="timingBins"></div>
+<p id="resultMean"></p>
+<div class="laneTable" id="laneTable"></div>
+<p id="resultWeak"></p>
+<div class="actions"><button class="outline" id="resultDrill">区間を選んで練習</button><button id="resultAgain" class="primary">もう一度演奏</button></div>
+</dialog>
+<dialog id="progressPanel" class="sheet" aria-labelledby="progressHeading">
+<div class="topline"><div><div class="kicker">PLAY RECORDS</div><h3 id="progressHeading">クリア状況・実績</h3></div><button id="progressClose" aria-label="閉じる">×</button></div>
+<div class="choices" id="progressTabs"><button id="tabSong" aria-pressed="true">この曲</button><button id="tabMedals" aria-pressed="false">共通実績</button><button id="tabHistory" aria-pressed="false">演奏履歴</button></div>
+<section id="songSection"><h4 id="progressSong"></h4><div id="chartRows"></div><p>推定 Lv. と最高得点、達成済みの印を譜面別に表示します。通常と6鍵は別集計です。</p>
+<details><summary>ランクとクリア条件</summary><p>D は50万点未満。C は50万点、B は70万点、A は85万点、S は93万点、SS は97万点、SSS は99万点から。B 以上で CLEAR です。</p><p>FC はすべて GREAT 以上、ALL AURORA はすべて AURORA。「光完成」は両端の全ノーツを長押しも含めて GOOD 以上で取ると達成できます。</p></details></section>
+<section id="medalsSection" hidden><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
+<p>持ち込み曲も対象です。手動の通し演奏だけを集計し、練習・お手本・リプレイは除きます。成功打鍵は GOOD 以上の始点です。</p></section>
+<section id="historySection" hidden><p>演奏した譜面を最終プレイ順に表示します。曲を開き直すには「選曲」で同じ音源と譜面を選びます。</p><div id="historyRows"></div></section>
+<p id="progressStatus" role="status"></p>
+</dialog>
 <dialog id="analysis" class="sheet" aria-labelledby="levelTitle">
 <div class="topline"><div><div class="kicker">CHART ANALYSIS</div><h3 id="levelTitle"></h3></div><button id="closeRating" aria-label="閉じる">×</button></div>
 <div class="rank"><span>推定 Lv.</span><strong id="reportLevel"></strong><span> / 20</span></div>
@@ -95,7 +133,7 @@
 <div><dt>同じ鍵の連打</dt><dd id="reportRepeat"></dd></div>
 </dl>
 <p>打鍵の密度や指の負担から計算した目安です。最も負担が集中する約2秒を、前後を含めて練習できます。練習は記録に残りません。</p>
-<div class="actions"><button id="practicePeak" class="primary">難所を練習する</button></div>
+<div class="actions"><button class="outline" id="setupPeak">速度・ループ</button><button id="practicePeak" class="primary">難所を練習する</button></div>
 </dialog>
 <dialog id="takes" class="sheet" aria-labelledby="takeHeading">
 <div class="topline"><div><div class="kicker">PERFORMANCE</div><h3 id="takeHeading">リプレイ</h3></div><button id="takeClose" aria-label="閉じる">×</button></div>
@@ -107,6 +145,14 @@
 </dialog>
 <dialog id="dialog" class="sheet" aria-label="設定と操作方法">
 <div class="topline"><h3>設定と操作方法</h3><button id="close" aria-label="閉じる">×</button></div>
+<div class="controlsPane">
+<label class="option" for="sixPref">6鍵のみで演奏 <input id="sixPref" type="checkbox"></label>
+<p>両端の Aurora を外し、中央の6鍵だけを判定します。スコアとクリア状況は通常と別に記録します。</p>
+<div class="sliderPair"><label>ノーツ速度 <output id="speedValue"></output><input type="range" id="speed" min="50" max="300" step="5" value="100"></label><label>レーンの透明度 <output id="alphaValue"></output><input type="range" id="alpha" min="0" max="100" step="5" value="0"></label></div>
+<div class="row bindHead"><h4>キー配置</h4><button id="resetKeys" class="outline">初期配置に戻す</button></div>
+<div id="bindings"></div><p id="bindHint" role="status"></p>
+</div>
+<h4>タイミング調整</h4>
 <p>12拍の音に合わせて Space または「タップ」を押してください。最初の2拍は練習です。補正には押し方の癖も含まれます。</p>
 <div class="calibration">
 <div class="row"><button id="calibrate" class="outline">測定を始める</button><button id="tap" class="primary" disabled>タップ</button></div>
@@ -119,7 +165,7 @@
 <label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
 <p id="prefStatus" role="status">音量・補正・背景の動き・成功の光をこのブラウザに保存します。</p>
 <details><summary>演奏と編集のヒント</summary>
-<p>中央は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。</p>
+<p>初期配置は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。</p>
 <p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Great までコンボが続きます。Esc で中断します。</p>
 <p>「選曲」で曲と難易度を決めます。「推定 Lv.」から難所を練習できます。「譜面を編集」でノーツを、「光を編集」で成功時の光を、「背景を編集」で時刻に沿った演出を作れます。大切な譜面は .arc でも保存してください。</p></details>
 <small>Afterglow・Night Current　原曲は Sound で生成<br>Simpludify Web 0.7.0　／　PC キーボード推奨</small>
@@ -129,7 +175,7 @@
 <div class="topline"><div><div class="kicker">TRACK SELECT</div><h3 id="trackHeading">選曲</h3></div><button id="trackClose" aria-label="閉じる">×</button></div>
 <div class="choices difficulty" id="levelChoices" aria-label="難易度">
 <button data-level="solo">EASY</button><button data-level="normal">NORMAL</button><button data-level="full">HARD</button><button data-level="veryHard">VERY HARD</button></div>
-<p id="levelHint"></p>
+<p id="levelHint"></p><button id="sixTracks" aria-pressed="false" class="outline">6鍵のみ</button>
 <div id="setlist">
 <button class="song" id="resetSample"><canvas aria-hidden="true"></canvas><span>01　/　120 BPM</span><strong>Afterglow</strong><small id="sampleInfo"></small><b class="cardLevel" id="sampleLevel"></b></button>
 <button class="song" id="night"><canvas aria-hidden="true"></canvas><span>02　/　144 BPM</span><strong>Night Current</strong><small id="nightInfo"></small><b class="cardLevel" id="nightLevel"></b></button>

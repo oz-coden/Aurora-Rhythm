@@ -1,3 +1,4 @@
+import { advanceProgress, type Progress, type Attempt } from "./results.ts";
 import { collect, type Take, type Records } from "./performance.ts";
 export type Settings = {
   volume: number;
@@ -138,27 +139,79 @@ export const removeDraft = (id: string) =>
     s.delete(id);
   });
 export function getRecords(id: string) {
-  return transaction<Records | undefined>("takes", "readonly", (s, answer) => {
-    const r = s.get(id);
-    r.onsuccess = () => answer(r.result);
+  return transaction<{ records?: Records; progress?: Progress }>(
+    "takes",
+    "readonly",
+    (s, answer) => {
+      const r = s.get(id),
+        summary = s.get(progressPrefix + id);
+      summary.onsuccess = () =>
+        answer({ records: r.result, progress: summary.result });
+    },
+  );
+}
+// Compact entries share the existing transaction with take data. The prefix
+// has no overlap with hexadecimal replay keys and needs no DB version bump.
+const progressPrefix = "progress:";
+export function saveLegacyProgress(p: Progress) {
+  return transaction<void>("takes", "readwrite", (s) => {
+    const k = progressPrefix + p.id;
+    const get = s.getKey(k);
+    get.onsuccess = () => {
+      if (get.result === undefined) s.add(p, k);
+    };
+  });
+}
+export function progressRows() {
+  return transaction<Progress[]>("takes", "readonly", (s, answer) => {
+    const r = s.getAll(
+      IDBKeyRange.bound(progressPrefix, progressPrefix + "\uffff"),
+    );
+    r.onsuccess = () =>
+      answer(
+        r.result.filter(
+          (p) =>
+            p &&
+            typeof p.id === "string" &&
+            typeof p.title === "string" &&
+            Number.isFinite(p.plays),
+        ),
+      );
   });
 }
 export function saveTake(
   id: string,
   take: Take,
   check: (entry: Take) => boolean,
+  attempt: Attempt,
   retained?: Records,
+  retainedProgress?: Progress,
 ) {
   // Read and compare inside the write transaction so that a slower tab
   // cannot overwrite a better score with stale results.
-  return transaction<Records>("takes", "readwrite", (s, answer) => {
-    const r = s.get(id);
-    r.onsuccess = () => {
-      const dbBest = check(r.result?.best) ? r.result : undefined;
-      const prior = retained ? collect(dbBest, retained.best) : dbBest;
-      const records = collect(prior, take);
-      s.put(records, id);
-      answer(records);
-    };
-  });
+  return transaction<{ records: Records; progress: Progress }>(
+    "takes",
+    "readwrite",
+    (s, answer) => {
+      const r = s.get(id);
+      r.onsuccess = () => {
+        const dbBest = check(r.result?.best) ? r.result : undefined;
+        const prior = retained ? collect(dbBest, retained.best) : dbBest;
+        const records = collect(prior, take);
+        s.put(records, id);
+        const progressKey = progressPrefix + id;
+        const latest = s.get(progressKey);
+        latest.onsuccess = () => {
+          const old = latest.result;
+          const previous =
+            retainedProgress && (!old || retainedProgress.plays > old.plays)
+              ? retainedProgress
+              : old;
+          const progress = advanceProgress(id, previous, attempt);
+          s.put(progress, progressKey);
+          answer({ records, progress });
+        };
+      };
+    },
+  );
 }

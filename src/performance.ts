@@ -45,10 +45,12 @@ export function layoutOf(chart: Chart, level: Difficulty): Layout {
   }
   return { notes: chart.notes, auroraCues: chart.auroraCues };
 }
-export function playNotes(chart: Chart, level: Difficulty) {
-  return level === "veryHard"
-    ? layoutOf(chart, level).notes
-    : arrange(chart.notes, level);
+export function playNotes(chart: Chart, level: Difficulty, six = false) {
+  const notes =
+    level === "veryHard"
+      ? layoutOf(chart, level).notes
+      : arrange(chart.notes, level);
+  return six ? notes.filter((n) => n.lane !== 0) : notes;
 }
 export function updateLayout(
   chart: Chart,
@@ -66,15 +68,20 @@ export async function digest(bytes: ArrayBuffer) {
     x.toString(16).padStart(2, "0"),
   ).join("");
 }
-export function performanceKey(song: string, c: Chart, level: Difficulty) {
+export function performanceKey(
+  song: string,
+  c: Chart,
+  level: Difficulty,
+  six = false,
+) {
   // A skin, title or sky edit can be auditioned with an existing performance.
   const id = JSON.stringify([
-    1,
+    six ? "six-key-v1" : 1,
     song,
     level,
     c.chartEndTime,
     c.timingPoints.map((p) => [p.time, p.bpm, p.speedMultiplier]),
-    playNotes(c, level).map((n) => [
+    playNotes(c, level, six).map((n) => [
       n.time,
       n.lane,
       n.width,

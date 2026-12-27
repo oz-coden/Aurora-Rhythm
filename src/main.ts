@@ -1,3 +1,7 @@
+import { assigned, controls, setupControls, keyLabel } from "./controls.ts";
+import { resultPanel, progressPanel } from "./records-ui.ts";
+import { setupPractice, segment, type Drill } from "./practice.ts";
+import { outcome, chartLabel } from "./results.ts";
 import { analysis } from "./analysis.ts";
 import { backdrop } from "./backdrop.ts";
 import { calibrate } from "./calibrate.ts";
@@ -44,6 +48,10 @@ import { highway } from "./board.ts";
 declare const MUSIC: string, SAMPLE: Chart, PEAKS: number[];
 let songKey = "afterglow",
   songName = "Afterglow.mp3";
+const options = controls();
+const names = () => options.codes.map(keyLabel);
+const mode = () => chartLabel(level, options.six);
+let drill: Drill | undefined;
 let level: Difficulty = "full",
   replay = false,
   tape: Input[] = [];
@@ -165,6 +173,64 @@ const notice = (v: string) => set("hint", v);
 const cue = () => cues[index];
 const pressColor = ["#88ffda", "#ffe19d", "#cac0ff", "#ff9bb3"];
 const showLevel = analysis((center) => void run(false, center));
+const practiceWindow = setupPractice(
+  () => ({
+    notes: playable,
+    duration,
+    weak: $("retry").hidden ? undefined : weak,
+  }),
+  (plan) => void run(false, undefined, undefined, false, plan),
+);
+const showResults = resultPanel(
+  () => practiceWindow($("retry").hidden ? "peak" : "weak"),
+  () => void run(false),
+);
+progressPanel({
+  get: () => ({ chart: base, key: songKey, six: options.six, level }),
+  summaries: records.summaries,
+  select: (next) => {
+    difficulty(next);
+    idle();
+  },
+});
+function applyControls() {
+  const labels = names();
+  caps.forEach((cap, i) => {
+    const lane = i === 7 ? 0 : i;
+    cap.textContent = labels[lane];
+    cap.title = options.codes[lane];
+    cap.hidden = options.six && lane === 0;
+    cap.classList.toggle("compact", labels[lane].length > 2);
+  });
+  for (const [i, k] of (
+    ["Space", "KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"] as const
+  ).entries())
+    player.rebind(pad[k], { keys: assigned(options, i) });
+  document.body.classList.toggle("six", options.six);
+  document.body.classList.toggle("seeThrough", options.alpha > 0);
+  $("board").style.setProperty("--lane-fill", String(1 - options.alpha / 100));
+  game.element.setAttribute(
+    "aria-label",
+    "演奏面。" +
+      (options.six ? "中央6鍵" : labels[0] + " で両端を演奏") +
+      "。Esc で中断。",
+  );
+}
+const bindings = setupControls(options, (changed) => {
+  if (!ready) return;
+  applyControls();
+  if (changed) {
+    difficulty(level);
+    idle(
+      !playable.length && base.notes.length
+        ? "中央のノーツがありません。「6鍵のみ」を解除してください。"
+        : "",
+    );
+  } else {
+    sync();
+    paint(ends ? end : viewTime, !ends);
+  }
+});
 let playable = base.notes,
   notes = base.notes,
   gateTotal = 0,
@@ -173,9 +239,11 @@ let renderedLog: Result["hits"] | undefined;
 function rebuild() {
   cueByTime = new Map(cues.map((c) => [c.time, c]));
   tintAt = skyTrack(current());
-  notes = excerpt(playable, start, end, false).map((n) =>
-    n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color },
-  );
+  notes = (
+    drill
+      ? segment(playable, duration, drill.from, drill.to)!.chosen
+      : excerpt(playable, start, end, false)
+  ).map((n) => (n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color }));
   gateTotal = notes.filter((n) => n.lane === 0).length;
   resetPlayer();
   judge = createJudge(notes);
@@ -271,7 +339,9 @@ function sync() {
   set("lightLabel", base.background ? "成功時の光の色" : "空と光の色");
   $("title").classList.toggle("longTitle", base.metadata.title.length > 10);
   caps.forEach((b, i) => {
-    (b as HTMLButtonElement).disabled = solo && i !== 0 && i !== 7;
+    (b as HTMLButtonElement).disabled = solo
+      ? i !== 0 && i !== 7
+      : options.six && (i === 0 || i === 7);
   });
   set("title", base.metadata.title);
   $("title").title = base.metadata.title;
@@ -285,16 +355,29 @@ function sync() {
     field("strength").value = String(cue().strength);
   }
   set("length", playable.length + " NOTES");
+  const [aurora, ...central] = names();
+  const layout =
+    central.slice(0, 3).join(" ") + " / " + central.slice(3).join(" ");
   set(
     "guide",
     solo
-      ? "両端が白い線に重なる瞬間に Space を1回。左右の Shift でも遊べます。"
-      : level === "normal"
-        ? "S D F と J K L に Space を加えた、音数の少ない譜面。金色は長押しです。"
-        : level === "veryHard"
-          ? "S D F と J K L、両端は Space。金色の長押し中も、ほかの鍵のリズムに注目。"
-          : "中央は S D F と J K L。両端は Space を1回。金色は長押し、幅広はどちらか1鍵。",
+      ? "両端が白い線に重なる瞬間に " +
+          aurora +
+          " を1回。" +
+          (assigned(options, 0).length === 3 ? "左右の Shift も使えます。" : "")
+      : options.six
+        ? layout + " の6鍵で演奏。両端の光は自動で流れます。"
+        : layout +
+          " と両端の " +
+          aurora +
+          "。" +
+          (level === "veryHard"
+            ? "長押し中も別の鍵のリズムに注目。"
+            : "金色は長押し、幅広はどちらか1鍵。"),
   );
+  $("showResults").hidden = !ends || edit || demo;
+  $("record").hidden = $("stones").hidden = options.six;
+  set("fxLabel", options.six ? "両端の光を自動で流す" : "成功の光を重ねる");
   swatches.forEach((b, i) => selected(b, colors[i] === cue()?.color));
   shapes.forEach((b, i) => selected(b, Object.keys(forms)[i] === cue()?.shape));
   for (const id of [
@@ -308,6 +391,9 @@ function sync() {
     "full",
     "veryHard",
     "openRating",
+    "six",
+    "practice",
+    "progressOpen",
     "prev",
     "next",
     "save",
@@ -321,6 +407,8 @@ function sync() {
       busy ||
       playing ||
       (id === "veryHard" && !base.veryHard) ||
+      (id === "solo" && options.six) ||
+      (id === "practice" && !playable.length) ||
       (id === "undo" && !history.length) ||
       (!cues.length && ["edit", "solo", "prev", "next"].includes(id));
   }
@@ -360,12 +448,17 @@ function sync() {
         ? replay
           ? "REPLAY"
           : training
-            ? "PRACTICE"
+            ? drill
+              ? "PRACTICE　" +
+                drill.rate.toFixed(2) +
+                "×" +
+                (drill.loop ? "　↻ " + drill.pass : "")
+              : "PRACTICE"
             : demo
               ? "AUTOPLAY"
               : solo
                 ? "AURORA ONLY"
-                : levels[level] + " PLAY"
+                : mode() + " PLAY"
         : songKey === "night"
           ? "ORIGINAL TRACK  /  02"
           : audio
@@ -415,6 +508,7 @@ function change(patch: Partial<Cue>, save = true) {
 }
 function idle(message = "") {
   transport.stop();
+  drill = undefined;
   immersive(false);
   replay = false;
   playing = false;
@@ -492,6 +586,13 @@ function paint(time: number, still = false) {
   const tint = tintAt(still && edit ? cue().time + 800 : chartMs);
   document.documentElement.style.setProperty("--hot", tint);
   const pulses: Pulse[] = still ? [] : scheduled(base.background, chartMs);
+  if (!still && options.six && fx.checked) {
+    for (const c of cues) {
+      const age = chartMs - c.time;
+      if (age < 0) break;
+      if (age <= 1600) pulses.push({ cue: c, age, grade: 0 });
+    }
+  }
   if (!still && fx.checked)
     for (let i = r.hits.length - 1; i >= 0; i--) {
       const hit = r.hits[i];
@@ -519,7 +620,7 @@ function paint(time: number, still = false) {
     calm.checked,
     still || ends,
   );
-  draw(r, chartMs, tint, solo, calm.checked, map);
+  draw(r, chartMs, tint, solo, calm.checked, map, options);
   renderScore(r);
   const at = still
     ? edit
@@ -533,18 +634,26 @@ function paint(time: number, still = false) {
   let msg = "",
     sub = "";
   if (ends) {
+    const summary = outcome(r);
     msg = replay
       ? "REPLAY"
       : demo
         ? "AUTOPLAY"
-        : r.max === r.total
-          ? "FULL COMBO"
-          : training
-            ? "PRACTICE"
-            : "FINISH";
-    sub = r.points.toLocaleString("en-US") + " PTS";
+        : training
+          ? "PRACTICE"
+          : summary.perfect
+            ? "ALL AURORA"
+            : summary.fc
+              ? "FULL COMBO"
+              : summary.clear
+                ? "CLEAR"
+                : "NOT CLEARED";
+    sub =
+      (replay || demo || training ? "" : summary.rank + "　·　") +
+      r.points.toLocaleString("en-US") +
+      " PTS";
   } else if (!still && time < start) {
-    msg = String(Math.ceil((start - time) / 1000));
+    msg = String(Math.ceil((start - time) / (1000 * (drill?.rate ?? 1))));
     sub = training || edit ? "PREVIEW" : "READY";
   } else if (!still && last && time - correction - last.at < 340) {
     msg = label[last.g];
@@ -553,7 +662,9 @@ function paint(time: number, still = false) {
         ? last.part === "hold"
           ? "HOLD"
           : ""
-        : (last.dt > 0 ? "+" : "") + Math.round(last.dt) + " ms";
+        : (last.dt > 0 ? "+" : "") +
+          Math.round(last.dt / (drill?.rate ?? 1)) +
+          " ms";
   }
   set("judge", msg);
   set("dt", sub);
@@ -577,6 +688,26 @@ function finish() {
     return;
   }
   const r = previousScore;
+  if (drill?.loop) {
+    void run(false, undefined, undefined, false, {
+      ...drill,
+      pass: drill.pass + 1,
+      previous: r.points,
+    });
+    return;
+  }
+  if (!demo)
+    showResults(
+      r,
+      base.metadata.title + "　·　" + mode(),
+      replay
+        ? "REPLAY"
+        : training
+          ? "PRACTICE　" + (drill?.rate ?? 1).toFixed(2) + "×"
+          : "RESULT",
+      names(),
+      drill?.rate ?? 1,
+    );
   if (replay) {
     notice("リプレイが終了しました。");
     return;
@@ -595,7 +726,10 @@ function finish() {
     $("retry").hidden = false;
   }
   const timed = r.hits.filter((e) => e.dt != null && e.g < 3);
-  const mean = timed.reduce((v, h) => v + h.dt!, 0) / Math.max(1, timed.length);
+  const mean =
+    timed.reduce((v, h) => v + h.dt!, 0) /
+    Math.max(1, timed.length) /
+    (drill?.rate ?? 1);
   notice(
     timed.length
       ? "打鍵の平均は " +
@@ -616,6 +750,7 @@ async function run(
   practice?: number,
   take?: Take,
   cinema = false,
+  plan?: Drill,
 ) {
   if (busy || !ready) return;
   if (playing) {
@@ -628,7 +763,8 @@ async function run(
   records.clearBadge();
   demo = automatic;
   busy = true;
-  training = practice !== undefined || edit;
+  drill = plan;
+  training = !!plan || practice !== undefined || edit;
   const center = practice ?? cue()?.time ?? 0;
   start = fromEditor ? center : training ? Math.max(0, center - 1800) : 0;
   // Keep the head of any hold that contributes to the practice window.
@@ -648,11 +784,20 @@ async function run(
   for (const n of playable)
     if (n.time >= start && n.time <= cut && n.type === "Long")
       end = Math.max(end, n.time + n.duration + tail);
+  if (plan) {
+    const section = segment(playable, duration, plan.from, plan.to);
+    if (!section) {
+      idle("この区間にノーツがありません。");
+      return;
+    }
+    start = section.start;
+    end = section.stop + tail;
+  }
   const offset = Math.max(
     -200,
     Math.min(200, Math.round(+field("offset").value || 0)),
   );
-  correction = demo || replay ? 0 : offset;
+  correction = demo || replay ? 0 : offset * (plan?.rate ?? 1);
   field("offset").value = String(offset);
   rebuild();
   if (take) judge = createJudge(notes, take.events);
@@ -662,13 +807,21 @@ async function run(
   sync();
   notice("音源を準備中…");
   try {
-    const lead = training ? 1250 : 1650;
-    if (!(await transport.play(start, Math.min(duration, end), lead))) return;
+    const lead = plan && plan.pass > 1 ? 800 : training ? 1250 : 1650;
+    if (
+      !(await transport.play(
+        start,
+        Math.min(duration, plan ? end - tail : end),
+        lead,
+        plan?.rate,
+      ))
+    )
+      return;
     if (document.hidden) {
       idle("タブが非表示になったため中断しました。");
       return;
     }
-    t = start - lead;
+    t = start - lead * (plan?.rate ?? 1);
     playing = true;
     player.keyboardEnabled = true;
     busy = false;
@@ -676,13 +829,21 @@ async function run(
     immersive(replay && cinema);
     sync();
     notice(
-      (training ? "区間練習。" : "") +
-        (replay
-          ? "リプレイ再生中。"
-          : demo
-            ? "自動演奏中。"
-            : "白い線でキーを押します。") +
-        "Esc で中断。",
+      plan
+        ? plan.rate.toFixed(2) +
+            "×　" +
+            (plan.loop ? "↻ " + plan.pass + " 周目　" : "") +
+            (plan.previous !== undefined
+              ? "前回 " + plan.previous.toLocaleString("ja-JP") + " 点。"
+              : "") +
+            "Esc で中断。"
+        : (training ? "区間練習。" : "") +
+            (replay
+              ? "リプレイ再生中。"
+              : demo
+                ? "自動演奏中。"
+                : "白い線でキーを押します。") +
+            "Esc で中断。",
     );
     game.element.focus({ preventScroll: true });
     if (matchMedia("(max-width:860px)").matches)
@@ -706,7 +867,13 @@ function readControls() {
       }
       continue;
     }
-    if (demo || replay || (solo && keys[key] !== 0)) continue;
+    if (
+      demo ||
+      replay ||
+      (solo && keys[key] !== 0) ||
+      (options.six && keys[key] === 0)
+    )
+      continue;
     const at = transport.time(edge.time) - correction;
     if (at >= start - 200 && at < end) {
       const input = { key, at, down: edge.down };
@@ -733,6 +900,7 @@ $("live").onclick = () => {
 $("edit").onclick = () => choose(index);
 function difficulty(next: Difficulty, fresh = false, keepMode = false) {
   const previous = level;
+  if (options.six && next === "solo") next = "normal";
   level =
     (next === "solo" && !base.auroraCues.length) ||
     (next === "veryHard" && !base.veryHard)
@@ -752,9 +920,13 @@ function difficulty(next: Difficulty, fresh = false, keepMode = false) {
     markersForChart();
   }
   solo = level === "solo";
-  playable = playNotes(base, level);
-  showLevel(playable, base.metadata.title + "　·　" + levels[level], duration);
-  records.select(songKey, base, level);
+  playable = playNotes(base, level, options.six);
+  const rating = showLevel(
+    playable,
+    base.metadata.title + "　·　" + mode(),
+    duration,
+  );
+  records.select(songKey, base, level, options.six, rating ?? 0);
 }
 for (const l of Object.keys(levels) as Difficulty[])
   $(l).onclick = () => {
@@ -810,6 +982,8 @@ function saveChart() {
 const editor = chartEditor({
   get: current,
   advanced: () => level === "veryHard",
+  six: () => options.six,
+  names,
   duplicate() {
     if (base.veryHard || !base.notes.length) return;
     const next = { ...base, veryHard: structuredClone(layoutOf(base, "full")) };
@@ -879,6 +1053,9 @@ const songs = setlist({
   notice,
   edit: () => editor.open(),
   canImport: () => !playing && !busy && edit,
+  six: () => options.six,
+  toggleSix: bindings.toggle,
+  auroraKey: () => names()[0],
   apply({ chart: c, audio: buffer, key, name, level: next }, keepMode) {
     const nextWave = buffer
       ? waveform(buffer.value!, c.chartEndTime)
@@ -930,6 +1107,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
     Escape: { keys: [KeyCode.Escape] },
   });
   player.keyboardEnabled = false;
+  applyControls();
   for (const b of caps) {
     const key = pad[b.dataset.key as keyof typeof pad];
     b.addEventListener(
@@ -960,6 +1138,10 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
   window.addEventListener(
     "keydown",
     (e) => {
+      if (e.code === "Escape" && drill && busy) {
+        idle("区間練習を中断しました。");
+        return;
+      }
       if (e.code === "Escape" && playing && replay && !$("cinemaBar").hidden)
         idle("鑑賞を終了しました。");
     },

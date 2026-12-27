@@ -1,0 +1,310 @@
+import { $, button, selected, set } from "./ui.ts";
+import { levelText, estimateLevel } from "./rating.ts";
+import {
+  chartLabel,
+  distribution,
+  marks,
+  totals,
+  milestones,
+  rankFor,
+  clearScore,
+  outcome,
+  type Progress,
+} from "./results.ts";
+import { playNotes, performanceKey, type Difficulty } from "./performance.ts";
+import { type Chart, type Result } from "./rules.ts";
+const fmt = (v: number) => v.toLocaleString("en-US");
+function tag(name: string, text = "", style = "") {
+  const e = document.createElement(name);
+  e.textContent = text;
+  e.className = style;
+  return e;
+}
+function stat(name: string, value: string) {
+  const el = tag("div");
+  el.append(tag("small", name), tag("b", value));
+  return el;
+}
+export function resultPanel(drill: () => void, again: () => void) {
+  const dialog = $<HTMLDialogElement>("results");
+  button("showResults").onclick = () => dialog.showModal();
+  button("resultClose").onclick = () => dialog.close();
+  button("resultDrill").onclick = () => {
+    dialog.close();
+    drill();
+  };
+  button("resultAgain").onclick = () => {
+    dialog.close();
+    again();
+  };
+  return (
+    r: Result,
+    title: string,
+    kind: string,
+    labels: string[],
+    rate: number,
+  ) => {
+    const o = outcome(r),
+      d = distribution(r, rate);
+    set("resultKind", kind);
+    set("resultTitle", title);
+    set("resultRank", o.rank);
+    set("resultPoints", fmt(r.points) + " pts");
+    set("resultCombo", "MAX COMBO　" + r.max + " / " + r.total);
+    const ms = marks({ ...o, points: r.points });
+    if (!o.clear)
+      ms.unshift("あと " + fmt(clearScore - r.points) + " 点で CLEAR");
+    $("resultMarks").replaceChildren(...ms.map((m) => tag("span", m)));
+    $("gradeCounts").replaceChildren(
+      ...["AURORA", "GREAT", "GOOD", "MISS"].map((k, i) =>
+        stat(k, fmt(r.counts[i])),
+      ),
+    );
+    set("fastTotal", "FAST　" + d.fast);
+    set("slowTotal", "SLOW　" + d.slow);
+    set("centerTotal", "±5 ms　" + d.steady);
+    const ymax = Math.max(1, ...d.bins);
+    $("timingBins").replaceChildren(
+      ...d.bins.map((n, i) => {
+        const e = tag("div"),
+          bar = tag("i");
+        bar.style.height = Math.max(2, (n / ymax) * 55) + "px";
+        e.title = [
+          "80 ms 超の FAST",
+          "40～80 ms の FAST",
+          "5～40 ms の FAST",
+          "±5 ms 以内",
+          "5～40 ms の SLOW",
+          "40～80 ms の SLOW",
+          "80 ms 超の SLOW",
+        ][i];
+        e.append(
+          tag("b", String(n)),
+          bar,
+          tag("small", ["< −80", "−80", "−40", "±5", "+40", "+80", "> +80"][i]),
+        );
+        return e;
+      }),
+    );
+    set(
+      "resultMean",
+      (d.mean === null
+        ? "打鍵データなし"
+        : "平均 " + (d.mean > 0 ? "+" : "") + d.mean.toFixed(1) + " ms") +
+        "　·　GOOD 以上の打鍵を集計。長押しの保持判定は除外。",
+    );
+    const rows = $("laneTable");
+    rows.replaceChildren(
+      ...["キー", "対象数", "FAST", "SLOW", "GOOD", "MISS"].map((h) =>
+        tag("small", h),
+      ),
+    );
+    for (const l of d.lanes) {
+      for (const v of [labels[l.lane], l.total, l.fast, l.slow, l.good, l.miss])
+        rows.append(tag("span", String(v), l === d.weak ? "weak" : ""));
+    }
+    const w = d.weak;
+    set(
+      "resultWeak",
+      (w
+        ? "練習のおすすめ　" +
+          labels[w.lane] +
+          "　" +
+          w.total +
+          " 回中 GOOD " +
+          w.good +
+          "・MISS " +
+          w.miss
+        : d.mean === null
+          ? "成功した打鍵がないため、キー別の傾向は未判定です。"
+          : "全レーンの打鍵が GREAT 以上です。") +
+        (d.holdErrors
+          ? "　長押しの保持・離鍵で GOOD 以下 " + d.holdErrors + " 回。"
+          : ""),
+    );
+    set(
+      "showResults",
+      o.rank +
+        "　·　" +
+        (o.perfect
+          ? "ALL AURORA"
+          : o.fc
+            ? "FULL COMBO"
+            : o.clear
+              ? "CLEAR"
+              : "リザルト") +
+        "　分析 ›",
+    );
+    button("showResults").hidden = false;
+  };
+}
+
+export function progressPanel(host: {
+  get: () => { chart: Chart; key: string; six: boolean; level: Difficulty };
+  summaries: () => Promise<Progress[]>;
+  select: (level: Difficulty) => void;
+}) {
+  const dialog = $<HTMLDialogElement>("progressPanel");
+  const tabs = ["tabSong", "tabMedals", "tabHistory"];
+  function tab(i: number) {
+    tabs.forEach((id, j) => selected($(id), j === i));
+    ["songSection", "medalsSection", "historySection"].forEach(
+      (id, j) => ($(id).hidden = i !== j),
+    );
+  }
+  tabs.forEach((id, i) => (button(id).onclick = () => tab(i)));
+  function describe(p: Progress) {
+    return (
+      rankFor(p.points) +
+      "　" +
+      fmt(p.points) +
+      " pts　·　" +
+      (marks(p).join(" / ") || "未クリア")
+    );
+  }
+  button("progressClose").onclick = () => dialog.close();
+  let sequence = 0;
+  button("progressOpen").onclick = async () => {
+    const seq = ++sequence,
+      { chart, key, six, level: current } = host.get();
+    set(
+      "progressSong",
+      chart.metadata.title + (six ? "　/　6鍵" : "　/　通常"),
+    );
+    tab(0);
+    set("progressStatus", "記録を確認中…");
+    for (const id of [
+      "chartRows",
+      "totalStats",
+      "medalGrid",
+      "historyRows",
+      "medalHeading",
+    ])
+      $(id).replaceChildren();
+    dialog.showModal();
+    try {
+      const rows = await host.summaries();
+      if (seq !== sequence || !dialog.open) return;
+      const s = totals(rows),
+        goals = milestones(s);
+      $("totalStats").replaceChildren(
+        stat("通し演奏", fmt(s.plays)),
+        stat("クリア", fmt(s.clears)),
+        stat("成功打鍵", fmt(s.hits)),
+        stat("最大コンボ", fmt(s.combo)),
+      );
+      set(
+        "medalHeading",
+        "共通実績　" +
+          goals.filter(([, , v, t]) => v >= t).length +
+          " / " +
+          goals.length,
+      );
+      for (const [name, desc, v, t] of goals) {
+        const c = tag("div", "", v >= t ? "won" : "");
+        const bar = tag("progress") as HTMLProgressElement;
+        bar.max = t;
+        bar.value = v;
+        c.append(
+          tag("b", (v >= t ? "✓  " : "") + name),
+          tag("small", desc + "　" + fmt(v) + " / " + fmt(t)),
+          bar,
+        );
+        $("medalGrid").append(c);
+      }
+      const history = $("historyRows");
+      if (!rows.length)
+        history.append(tag("p", "通し演奏を終えるとここに記録されます。"));
+      for (const p of rows) {
+        const line = tag("div", "", "recordRow");
+        const mode = p.six ? "6鍵" : "通常";
+        line.append(
+          tag("b", p.title),
+          tag(
+            "small",
+            new Date(p.at).toLocaleDateString("ja-JP") +
+              "　·　" +
+              mode +
+              "　" +
+              chartLabel(p.level, false) +
+              "　Lv. " +
+              p.rating +
+              "　·　" +
+              fmt(p.clears) +
+              " / " +
+              fmt(p.plays) +
+              " 回クリア",
+          ),
+          tag("span", describe(p)),
+        );
+        history.append(line);
+      }
+      const chartRows = $("chartRows");
+      let cleared = 0;
+      for (const level of ["solo", "normal", "full", "veryHard"] as const) {
+        if (
+          (level === "veryHard" && !chart.veryHard) ||
+          (level === "solo" && six)
+        )
+          continue;
+        const notes = playNotes(chart, level, six);
+        if (!notes.length) continue;
+        const id = await performanceKey(key, chart, level, six);
+        if (seq !== sequence || !dialog.open) return;
+        const p = rows.find((r) => r.id === id);
+        if (p?.clears) cleared++;
+        const row = tag("button", "", "recordRow") as HTMLButtonElement;
+        const head = tag(
+          "b",
+          chartLabel(level, false) + "　" + levelText(estimateLevel(notes)),
+        );
+        head.append(tag("small", notes.length + " NOTES　›"));
+        row.append(head, tag("span", p ? describe(p) : "未プレイ"));
+        if (p)
+          row.append(
+            tag(
+              "small",
+              p.clears +
+                " / " +
+                p.plays +
+                " 回クリア　·　最大 " +
+                p.combo +
+                " COMBO",
+            ),
+          );
+        const bar = tag("progress") as HTMLProgressElement;
+        bar.max = clearScore;
+        bar.value = p?.points ?? 0;
+        row.append(bar);
+        selected(row, current === level);
+        row.onclick = () => {
+          dialog.close();
+          host.select(level);
+        };
+        chartRows.append(row);
+      }
+      set(
+        "progressSong",
+        chart.metadata.title +
+          (six ? "　/　6鍵" : "　/　通常") +
+          "　·　" +
+          cleared +
+          " / " +
+          chartRows.children.length +
+          " 譜面クリア",
+      );
+      if (!chartRows.children.length)
+        chartRows.append(
+          tag(
+            "p",
+            six
+              ? "6鍵で演奏できるノーツがありません。"
+              : "譜面にノーツがありません。",
+          ),
+        );
+      set("progressStatus", "");
+    } catch {
+      set("progressStatus", "記録を開けませんでした。");
+    }
+  };
+}

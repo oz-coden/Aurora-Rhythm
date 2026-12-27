@@ -1940,3 +1940,505 @@ body.cinema {
     display: none;
   }
 }
+
+/* Composite the black-backed game canvas over an independently dimmed sky. */
+body.seeThrough {
+  isolation: isolate;
+}
+.seeThrough #sky {
+  z-index: -2;
+}
+body.seeThrough:before {
+  z-index: -1;
+}
+.seeThrough main {
+  z-index: auto;
+}
+.seeThrough #board:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #091328;
+  opacity: var(--lane-fill);
+  mask-image: linear-gradient(transparent, #000b 12%, #000 25%);
+}
+.seeThrough .simpludify {
+  mix-blend-mode: screen;
+}
+.six #keycaps {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+#keycaps .compact {
+  font-size: clamp(9px, 1vw, 13px);
+  overflow: hidden;
+}
+.playTools,
+#progressOpen,
+.bindHead,
+.timingHead,
+.recordRow b,
+#totalStats,
+#gradeCounts,
+.heroScore,
+.labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.playTools {
+  margin: 0 0 10px;
+}
+.playTools button,
+#progressOpen,
+#showResults,
+#sixTracks {
+  padding: 7px 10px;
+  color: #def4ff;
+  border: 1px solid var(--edge);
+  border-radius: 9px;
+  font-size: 12px;
+}
+.playTools button {
+  flex: 1;
+  background: #0c1c34a1;
+}
+.playTools button[aria-pressed="true"],
+#sixTracks[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: #98fcd270;
+  background: #4ee2c21b;
+}
+#progressOpen,
+#showResults {
+  width: 100%;
+  margin: 9px 0 0;
+  white-space: normal;
+}
+#progressOpen {
+  color: #c4dbe8;
+  background: transparent;
+}
+#showResults {
+  color: var(--mint);
+  background: #6cddcc12;
+  border-color: #77e7d856;
+}
+#bestRank {
+  color: var(--mint);
+  font-size: 10px;
+}
+#tracks #levelChoices {
+  margin-right: 112px;
+}
+#tracks #sixTracks {
+  position: absolute;
+  top: 77px;
+  right: 24px;
+}
+#levelHint {
+  min-height: 1.8em;
+}
+.left .difficulty {
+  margin-top: clamp(12px, 2.4vh, 25px);
+}
+.left #guide {
+  min-height: 3.6em;
+}
+.right .bestline {
+  margin-top: 12px;
+  padding-top: 10px;
+}
+#dialog,
+#drill {
+  width: min(500px, 94vw);
+}
+#results,
+#progressPanel {
+  width: min(580px, 95vw);
+}
+.sheet .topline > div {
+  min-width: 0;
+}
+.sheet h4 {
+  font-size: 15px;
+  margin: 14px 0 8px;
+  overflow-wrap: anywhere;
+}
+.controlsPane {
+  margin: 14px 0 18px;
+  border-bottom: 1px solid var(--edge);
+}
+#dialog .controlsPane p,
+#drill p,
+#results p,
+#progressPanel p {
+  margin: 9px 0;
+  font-size: 12px;
+  line-height: 1.65;
+}
+.sliderPair,
+.rangeInputs,
+#medalGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  margin: 15px 0;
+}
+.sliderPair input,
+.rateField input,
+.rangeInputs input {
+  display: block;
+  width: 100%;
+  margin: 9px 0 0;
+}
+.sliderPair output,
+.rateField output {
+  float: right;
+  color: var(--mint);
+  font: 600 14px var(--mono);
+}
+.bindHead h4 {
+  margin: 0;
+}
+.bindHead button {
+  margin-left: auto;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+#bindings {
+  display: grid;
+  grid-template-columns: 1.5fr repeat(6, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+}
+#bindings button {
+  background: #142c46;
+  border: 1px solid #b8e8ff38;
+  border-radius: 8px;
+  color: #e5f2ff;
+  padding: 10px 1px;
+  min-width: 0;
+  font: 600 12px var(--mono);
+  overflow: hidden;
+}
+#bindings button:first-child {
+  color: var(--mint);
+  background: #183947;
+}
+#bindings button[aria-pressed="true"] {
+  border-color: var(--mint);
+  background: #20585d;
+}
+#drill .rangeInputs {
+  margin: 8px 0;
+}
+#drill .rangeInputs input[type="number"] {
+  width: 100%;
+  font-size: 16px;
+}
+.rangeChart {
+  position: relative;
+  overflow: hidden;
+  height: 68px;
+  margin: 20px 0 5px;
+  background: #08142a;
+  border-radius: 5px;
+}
+#drillBars {
+  position: absolute;
+  inset: 5px 0;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+#drillBars i {
+  flex: 1;
+  background: #7faed3;
+  border-radius: 4px;
+}
+#chosenRange {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #61f1d731;
+  border-inline: 2px solid var(--mint);
+  min-width: 3px;
+}
+.rangeQuick {
+  margin: 16px 0;
+  gap: 6px;
+}
+.rangeQuick button {
+  font-size: 12px;
+  padding: 7px 10px;
+}
+.rateField {
+  display: block;
+  margin: 18px 0;
+}
+.heroScore {
+  justify-content: start;
+  gap: 20px;
+  margin: 14px 0 10px;
+}
+.heroScore > strong {
+  font:
+    italic bold 48px/1 Georgia,
+    serif;
+  color: var(--mint);
+  text-shadow: 0 0 22px #6bfbd343;
+}
+.heroScore div strong {
+  font: 700 23px var(--mono);
+  letter-spacing: -0.045em;
+}
+.heroScore small,
+.recordRow small,
+#medalGrid small,
+#totalStats small,
+#gradeCounts small {
+  display: block;
+  color: #b2c5de;
+  font-size: 11px;
+  line-height: 1.7;
+}
+.labels {
+  flex-wrap: wrap;
+  justify-content: start;
+  gap: 6px;
+}
+.labels span {
+  font: 600 11px var(--mono);
+  background: #85fdd11a;
+  border: 1px solid #80efd631;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: #a9ffe2;
+}
+#gradeCounts,
+#totalStats {
+  margin: 14px 0;
+  padding: 12px 0;
+  border-block: 1px solid var(--edge);
+}
+#gradeCounts b,
+#totalStats b {
+  font: 600 18px var(--mono);
+}
+.timingHead {
+  font-weight: 700;
+}
+.timingHead span:first-child {
+  color: #88d6ff;
+}
+.timingHead span:last-child {
+  color: #ffbcad;
+}
+#timingBins {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  align-items: end;
+  margin-top: 6px;
+}
+#timingBins i {
+  background: #81c6ff;
+  display: block;
+  border-radius: 4px 4px 1px 1px;
+  margin: 4px 0;
+}
+#timingBins div:nth-child(4) i {
+  background: var(--mint);
+}
+#timingBins div:nth-child(n + 5) i {
+  background: #ffb294;
+}
+#timingBins div {
+  text-align: center;
+  font: 12px var(--mono);
+}
+#timingBins small {
+  color: #cddaea;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.laneTable {
+  display: grid;
+  grid-template-columns: 1.25fr 1.1fr repeat(4, minmax(0, 1fr));
+  text-align: center;
+  font: 13px/1.7 var(--mono);
+  border-block: 1px solid var(--edge);
+  padding: 5px 0;
+}
+.laneTable small {
+  color: #b8cce4;
+  margin-bottom: 3px;
+}
+.laneTable .weak {
+  color: #ffd8ac;
+  background: #ffd3900f;
+}
+#progressTabs {
+  margin: 18px 0 10px;
+}
+#progressTabs button {
+  padding: 7px 5px;
+  font-size: 13px;
+}
+#progressTabs [aria-pressed="true"] {
+  color: var(--mint);
+}
+#progressPanel .recordRow,
+#medalGrid > div {
+  display: block;
+  border: 1px solid var(--edge);
+  padding: 11px 13px;
+  border-radius: 12px;
+  margin: 8px 0;
+  white-space: normal;
+  text-align: left;
+  width: 100%;
+  overflow-wrap: anywhere;
+  background: #07142a7d;
+}
+#progressPanel button.recordRow[aria-pressed="true"] {
+  border-color: #69e7d978;
+  background: #73eccc0d;
+}
+#progressPanel .recordRow b {
+  font: 600 14px var(--mono);
+  margin-bottom: 5px;
+}
+#progressPanel .recordRow span {
+  font: 12px/1.7 var(--mono);
+  color: #eef6ff;
+}
+#progressPanel progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 6px 0 1px;
+  accent-color: var(--mint);
+}
+#progressPanel details {
+  margin-top: 12px;
+  font-size: 13px;
+}
+#medalGrid {
+  gap: 8px;
+  margin-top: 10px;
+}
+#medalGrid > div {
+  margin: 0;
+  font-size: 13px;
+}
+#medalGrid .won {
+  border-color: #89f8d458;
+  background: #55f5cc0d;
+  color: var(--mint);
+}
+@media (max-width: 860px) {
+  .left .difficulty {
+    margin-top: 0;
+  }
+  .playTools {
+    margin: 1px 0 0;
+    gap: 4px;
+  }
+  .playTools button {
+    font-size: 11px;
+    padding: 6px 3px;
+  }
+  #showResults,
+  #progressOpen {
+    grid-column: 1/-1;
+    margin: 1px 0;
+  }
+  .right .bestline {
+    margin-top: 4px;
+  }
+}
+@media (max-width: 560px) {
+  #tracks #sixTracks {
+    position: static;
+    padding: 6px 10px;
+    margin: 0 0 10px;
+  }
+  #tracks #levelChoices {
+    margin-right: 0;
+  }
+  #tracks #levelHint {
+    margin: 6px 0;
+    font-size: 12px;
+  }
+  #results .actions,
+  #drill .actions {
+    margin-top: 10px;
+  }
+  #progressTabs button {
+    font-size: 11px;
+  }
+  #gradeCounts small,
+  #totalStats small {
+    font-size: 10px;
+  }
+  #gradeCounts b,
+  #totalStats b {
+    font-size: 15px;
+  }
+  .heroScore div strong {
+    font-size: 19px;
+  }
+  .laneTable {
+    font-size: 11px;
+  }
+  .sliderPair {
+    display: block;
+  }
+  .sliderPair label {
+    display: block;
+    margin: 14px 0;
+  }
+  #bindings {
+    gap: 3px;
+  }
+  #bindings button {
+    font-size: 10px;
+  }
+  #timingBins small {
+    font-size: 10px;
+    letter-spacing: -0.6px;
+  }
+}
+#progressOpen {
+  margin-bottom: 12px;
+}
+#fxLabel {
+  font-weight: 400;
+}
+#tracks #sixTracks {
+  top: 90px;
+}
+#results small,
+#progressPanel small {
+  margin: 0;
+}
+#results .timingHead span:last-child:before {
+  display: none;
+}
+#results .heroScore small {
+  margin-top: 3px;
+}
+#analysis .actions button,
+#results .actions button {
+  white-space: normal;
+}
+#editor #laneLabels span {
+  font-size: 11px;
+}
+@media (max-width: 860px) {
+  #progressOpen {
+    margin-bottom: 0;
+  }
+}

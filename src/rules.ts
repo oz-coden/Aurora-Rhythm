@@ -87,6 +87,7 @@ export type Hit = {
   at: number;
   g: number;
   part: "head" | "hold";
+  key?: string;
   dt?: number;
   ratio?: number;
 };
@@ -129,8 +130,8 @@ function pass(notes: Note[]) {
     s.on = false;
     s.release = t;
   }
-  function head(s: State, t: number, g: number, dt?: number) {
-    hits.push({ id: s.id, at: t, g, part: "head", dt });
+  function head(s: State, t: number, g: number, dt?: number, key?: string) {
+    hits.push({ id: s.id, at: t, g, part: "head", dt, key });
     s.hit = true;
     s.done = s.n.type === "Tap";
     if (!s.done) holds.add(s);
@@ -196,7 +197,7 @@ function pass(notes: Note[]) {
         }
         if (target) {
           const dt = at - target.n.time;
-          head(target, at, grade(dt), dt);
+          head(target, at, grade(dt), dt, key);
         }
         for (const s of holds) {
           if (

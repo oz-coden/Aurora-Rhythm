@@ -1,0 +1,203 @@
+import { KeyCode } from "@simpludify/web";
+import { $, button, field, selected, set } from "./ui.ts";
+
+const defaults: KeyCode[] = [
+  "Space",
+  "KeyS",
+  "KeyD",
+  "KeyF",
+  "KeyJ",
+  "KeyK",
+  "KeyL",
+];
+const key = "aurora.controls.1";
+export type Controls = {
+  six: boolean;
+  speed: number;
+  alpha: number;
+  codes: KeyCode[];
+};
+const supported = new Set<string>(
+  Object.values(KeyCode).filter((k) =>
+    /^(Key[A-Z]|Digit\d|Numpad\w+|Space|Enter|ShiftLeft|ShiftRight|Arrow\w+|Minus|Equal|BracketLeft|BracketRight|Backslash|Semicolon|Quote|Comma|Period|Slash|Backquote|Intl\w+|F1[3-9]|F2[0-4])$/.test(
+      k,
+    ),
+  ),
+);
+const aliases: Record<string, string> = {
+  Space: "SPACE",
+  ShiftLeft: "L⇧",
+  ShiftRight: "R⇧",
+  Enter: "↵",
+  ArrowLeft: "←",
+  ArrowRight: "→",
+  ArrowUp: "↑",
+  ArrowDown: "↓",
+  Minus: "−",
+  Equal: "=",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Semicolon: ";",
+  Quote: "'",
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Backquote: "`",
+  NumpadEnter: "N↵",
+  NumpadAdd: "N+",
+  NumpadSubtract: "N−",
+  NumpadMultiply: "N×",
+  NumpadDivide: "N÷",
+  NumpadDecimal: "N.",
+};
+export const keyLabel = (v: string) =>
+  aliases[v] ??
+  v
+    .replace(/^Key|^Digit/, "")
+    .replace(/^Numpad/, "N")
+    .replace(/^Intl/, "");
+export function assigned(c: Controls, i: number) {
+  if (!i && c.six) return [];
+  const keys = [c.codes[i]];
+  if (!i && c.codes[0] === "Space")
+    for (const alias of [KeyCode.ShiftLeft, KeyCode.ShiftRight])
+      if (!c.codes.includes(alias)) keys.push(alias);
+  return keys;
+}
+export function controls(): Controls {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (
+      v &&
+      typeof v.six === "boolean" &&
+      Number.isInteger(v.speed) &&
+      v.speed >= 50 &&
+      v.speed <= 300 &&
+      Number.isInteger(v.alpha) &&
+      v.alpha >= 0 &&
+      v.alpha <= 100 &&
+      Array.isArray(v.codes) &&
+      v.codes.length === 7 &&
+      new Set(v.codes).size === 7 &&
+      v.codes.every((k: unknown) => typeof k === "string" && supported.has(k))
+    )
+      return v;
+  } catch {}
+  return { six: false, speed: 100, alpha: 0, codes: [...defaults] };
+}
+export function setupControls(
+  c: Controls,
+  apply: (modeChanged: boolean) => void,
+) {
+  const dialog = $<HTMLDialogElement>("dialog"),
+    speed = field("speed"),
+    alpha = field("alpha"),
+    six = field("sixPref");
+  const keys = defaults.map((_, i) => {
+    const b = document.createElement("button");
+    b.onclick = () => {
+      waiting = i === waiting ? -1 : i;
+      refresh();
+    };
+    $("bindings").append(b);
+    return b;
+  });
+  let waiting = -1;
+  function refresh() {
+    speed.value = String(c.speed);
+    alpha.value = String(c.alpha);
+    set("speedValue", (c.speed / 100).toFixed(2) + "×");
+    set("alphaValue", c.alpha + "%");
+    six.checked = c.six;
+    selected($("six"), c.six);
+    selected($("sixTracks"), c.six);
+    set("sixTracks", c.six ? "6鍵のみ　ON" : "6鍵のみ　OFF");
+    keys.forEach((b, i) => {
+      b.textContent = i === waiting ? "…" : keyLabel(c.codes[i]);
+      b.title = (i ? "レーン " + i : "Aurora") + "　" + c.codes[i];
+      b.setAttribute("aria-label", b.title);
+      b.disabled = !i && c.six;
+      selected(b, i === waiting);
+    });
+    set(
+      "bindHint",
+      waiting >= 0
+        ? "割り当てるキーを押してください。重複時は交換、Esc で取消。"
+        : (c.six
+            ? "左から中央6鍵を変更できます。"
+            : "左端は Aurora、続く6個は中央の鍵です。") +
+            " ボタンを選び、使いたいキーを押します。" +
+            (!c.six && c.codes[0] === "Space"
+              ? "未割り当ての Shift も使えます。"
+              : ""),
+    );
+  }
+  function commit(mode = false) {
+    waiting = -1;
+    refresh();
+    try {
+      localStorage.setItem(key, JSON.stringify(c));
+    } catch {
+      set("prefStatus", "設定はこのタブ内のみ有効です。");
+    }
+    apply(mode);
+  }
+  function toggle() {
+    c.six = !c.six;
+    commit(true);
+  }
+  six.onchange = toggle;
+  button("six").onclick = toggle;
+  speed.oninput = () => {
+    c.speed = +speed.value;
+    commit();
+  };
+  alpha.oninput = () => {
+    c.alpha = +alpha.value;
+    commit();
+  };
+  button("resetKeys").onclick = () => {
+    c.codes = [...defaults];
+    commit();
+  };
+  dialog.addEventListener(
+    "keydown",
+    (e) => {
+      if (waiting < 0) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (e.code === "Escape") {
+        waiting = -1;
+        refresh();
+        return;
+      }
+      if (!supported.has(e.code) || e.metaKey || e.ctrlKey || e.altKey) {
+        set(
+          "bindHint",
+          "このキーは使えません。英数字、記号、矢印やテンキーを押してください。",
+        );
+        return;
+      }
+      const code = e.code as KeyCode,
+        index = c.codes.indexOf(code);
+      if (index >= 0) c.codes[index] = c.codes[waiting];
+      c.codes[waiting] = code;
+      commit();
+    },
+    true,
+  );
+  dialog.addEventListener("close", () => {
+    waiting = -1;
+    refresh();
+  });
+  dialog.addEventListener("pointerdown", (e) => {
+    if (waiting >= 0 && !$("bindings").contains(e.target as Node)) {
+      waiting = -1;
+      refresh();
+    }
+  });
+  refresh();
+  return { toggle };
+}
