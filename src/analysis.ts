@@ -53,5 +53,6 @@ export function analysis(practice: (center: number) => void) {
         bar.className = "peak";
       graph.append(bar);
     });
+    return r.level;
   };
 }

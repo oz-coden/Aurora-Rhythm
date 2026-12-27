@@ -3,15 +3,27 @@ import {
   collect,
   judgmentTail,
   inputLimit,
-  levels,
   performanceKey,
   validTake,
   type Difficulty,
   type Records,
   type Take,
 } from "./performance.ts";
-import { getRecords, saveTake } from "./storage.ts";
-import type { Chart, Input, Result } from "./rules.ts";
+import {
+  attempt,
+  advanceProgress,
+  chartLabel,
+  rankFor,
+  clearScore,
+  type Progress,
+} from "./results.ts";
+import {
+  getRecords,
+  saveTake,
+  progressRows,
+  saveLegacyProgress,
+} from "./storage.ts";
+import { score, type Chart, type Input, type Result } from "./rules.ts";
 
 export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   const el = (id: string) => document.getElementById(id)!;
@@ -22,6 +34,20 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     el("recordHint").textContent = v;
   };
   const memory = new Map<string, Records>();
+  const local = new Map<string, Progress>();
+  const recent = new Map<string, Progress>();
+  async function summaries() {
+    const entries = new Map<string, Progress>();
+    try {
+      for (const row of await progressRows()) entries.set(row.id, row);
+    } catch {}
+    for (const [id, p] of recent)
+      if (!entries.has(id) || entries.get(id)!.plays < p.plays)
+        entries.set(id, p);
+    for (const [id, p] of local) entries.set(id, p);
+    return [...entries.values()].sort((a, b) => b.at - a.at);
+  }
+  let meta: { title: string; level: Difficulty; six: boolean; rating: number };
   const fmt = (n: number) => n.toLocaleString("en-US");
   let version = 0,
     locked = true,
@@ -32,17 +58,28 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   function update() {
     button.disabled = locked || !records;
     el("best").textContent = records ? fmt(records.best.points) : "—";
+    el("bestRank").textContent = records
+      ? rankFor(records.best.points) +
+        (records.best.points >= clearScore ? " · CLEAR" : "")
+      : "";
   }
-  function select(song: string, chart: Chart, level: Difficulty) {
+  function select(
+    song: string,
+    chart: Chart,
+    level: Difficulty,
+    six: boolean,
+    rating: number,
+  ) {
+    meta = { title: chart.metadata.title, level, six, rating };
     const id = ++version;
-    title = chart.metadata.title + "　·　" + levels[level];
+    title = chart.metadata.title + "　·　" + chartLabel(level, six);
     records = undefined;
     hint("");
     el("bestCaption").textContent = "BEST";
-    const ns = playNotes(chart, level);
+    const ns = playNotes(chart, level, six);
     check = (t) => validTake(t, ns, chart.chartEndTime + judgmentTail);
     update();
-    key = performanceKey(song, chart, level).catch(() => "");
+    key = performanceKey(song, chart, level, six).catch(() => "");
     void key.then(async (k) => {
       if (version !== id || !ns.length) return;
       if (!k) {
@@ -51,9 +88,13 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
       }
       let data = memory.get(k),
         persistent = !data;
+      let legacy = false;
       if (!data) {
         try {
-          data = await getRecords(k);
+          const saved = await getRecords(k);
+          data = saved.records;
+          if (saved.progress) recent.set(k, saved.progress);
+          else legacy = !!data;
         } catch {
           persistent = false;
         }
@@ -64,6 +105,24 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         if (!check(data.best) || !check(data.latest)) {
           hint("記録を検証できませんでした。");
           return;
+        }
+        // Older builds retained only a best and a latest take. Recover those
+        // verified performances once, without inferring earlier play counts.
+        if (legacy) {
+          const from = (t: Take) =>
+            attempt(
+              score(ns, t.events, chart.chartEndTime + judgmentTail),
+              meta.title,
+              level,
+              six,
+              rating,
+              t.at,
+            );
+          let p = advanceProgress(k, undefined, from(data.best));
+          if (data.latest.at !== data.best.at)
+            p = advanceProgress(k, p, from(data.latest));
+          recent.set(k, p);
+          void saveLegacyProgress(p).catch(() => {});
         }
         records = data;
         update();
@@ -96,6 +155,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   el("lastPlay").onclick = () => play(records?.latest);
   return {
     select,
+    summaries,
     lock(value: boolean) {
       locked = value;
       update();
@@ -114,6 +174,14 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         points: r.points,
         max: r.max,
       };
+      const chart = attempt(
+        r,
+        meta.title,
+        meta.level,
+        meta.six,
+        meta.rating,
+        take.at,
+      );
       const id = ++version;
       const prev = records,
         verify = check;
@@ -124,11 +192,22 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
       }
       let data: Records;
       try {
-        data = await saveTake(k, take, verify, memory.get(k));
+        const saved = await saveTake(
+          k,
+          take,
+          verify,
+          chart,
+          memory.get(k),
+          local.get(k) ?? recent.get(k),
+        );
+        data = saved.records;
+        recent.set(k, saved.progress);
+        local.delete(k);
         memory.delete(k);
       } catch {
         data = collect(memory.get(k) ?? prev, take);
         memory.set(k, data);
+        local.set(k, advanceProgress(k, local.get(k) ?? recent.get(k), chart));
       }
       if (id !== version) return;
       records = data;

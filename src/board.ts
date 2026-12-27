@@ -31,23 +31,25 @@ function box(
   return { pos, v };
 }
 export function highway(scene: Scene, caps: HTMLElement[]) {
-  const y0 = 660,
-    speed = 0.34;
+  const y0 = 660;
   const rect = (
     ...args: Parameters<typeof box> extends [Scene, ...infer R] ? R : never
   ) => box(scene, ...args);
-  rect(320, 360, 640, 720, 0x091328, 0);
+  const plate = rect(320, 360, 640, 720, 0x091328, 0);
+  const boundaries: ReturnType<typeof rect>[] = [];
   const sides = [40, 600].map((x) => rect(x, 360, 80, 720, 0x45ffe3, 1, 0.12));
   const active = caps.map((_, i) => {
     if (i > 0)
-      rect(
-        i * 80,
-        360,
-        i === 4 ? 2 : 1,
-        720,
-        0x9ab5d9,
-        2,
-        i === 4 ? 0.48 : 0.24,
+      boundaries.push(
+        rect(
+          i * 80,
+          360,
+          i === 4 ? 2 : 1,
+          720,
+          0x9ab5d9,
+          2,
+          i === 4 ? 0.48 : 0.24,
+        ),
       );
     if ([0, 7].includes(i))
       rect(i === 0 ? 3 : 637, 360, 3, 720, 0x83edff, 2, 0.45);
@@ -55,11 +57,13 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
   });
   const gridItem = () => rect(320, 0, 640, 1, 0xa3cdfd, 2, 0.13);
   const grid = Array.from({ length: 6 }, gridItem);
+  const diamonds: ReturnType<typeof rect>[] = [],
+    outer: ReturnType<typeof rect>[] = [];
   for (let i = 0; i < 8; i++) {
     const x = 40 + i * 80;
-    rect(x, y0 + 26, 8, 8, 0xc5e1fc, 4, 0.75, Math.PI / 4);
+    diamonds.push(rect(x, y0 + 26, 8, 8, 0xc5e1fc, 4, 0.75, Math.PI / 4));
     if (i === 0 || i === 7)
-      rect(x, y0 + 26, 18, 18, 0x84fbe4, 4, 0.24, Math.PI / 4);
+      outer.push(rect(x, y0 + 26, 18, 18, 0x84fbe4, 4, 0.24, Math.PI / 4));
   }
   rect(320, y0, 640, 22, 0x97fff1, 4, 0.09);
   rect(320, y0, 640, 8, 0x78ffdb, 4, 0.26);
@@ -86,9 +90,24 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     solo: boolean,
     calm: boolean,
     map: TimelineMap,
+    controls: { six: boolean; speed: number; alpha: number },
   ) => {
+    const six = controls.six,
+      speed = (0.34 * controls.speed) / 100,
+      size = 640 / (six ? 6 : 8),
+      edge = six ? 1 : 0;
+    plate.v.color = controls.alpha ? 0x000000 : 0x091328;
+    boundaries.forEach((b, i) => {
+      b.pos.x = (i + 1 - edge) * size;
+      b.v.visible = !six || (i > 0 && i < 6);
+    });
+    for (const b of [...sides, ...outer]) b.v.visible = !six;
     sides.forEach((p) => (p.v.color = rgb(tint)));
     caps.forEach((b, i) => {
+      const x = (i + 0.5 - edge) * size;
+      diamonds[i].v.visible = !six || (i > 0 && i < 7);
+      diamonds[i].pos.x = active[i].pos.x = burst[i].pos.x = x;
+      active[i].v.width = size - 2;
       const down = [...r.held].some((k) => keys[k] === (i === 7 ? 0 : i));
       b.classList.toggle("down", down);
       active[i].v.opacity = down ? 0.21 : 0;
@@ -97,7 +116,7 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     const now = map.distance(t);
     const yAt = (time: number) => y0 - (map.distance(time) - now) * speed;
     let lines = 0;
-    for (const beat of map.beats(t - 710, t + 8300)) {
+    for (const beat of map.beats(t - 242 / speed, t + 2810 / speed)) {
       const y = yAt(beat);
       if (y > 720) continue;
       if (y < 0) break;
@@ -130,8 +149,8 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
       for (const lane of aurora ? [0, 8 - n.width] : [n.lane]) {
         if (!slots[count]) slots.push(slot());
         const b = slots[count++];
-        const x = (lane + n.width / 2) * 80,
-          w = n.width * 80 - 10;
+        const x = (lane - edge + n.width / 2) * size,
+          w = n.width * size - 10;
         for (const item of Object.values(b)) {
           item.pos.x = x;
           item.pos.y = y;

@@ -15,6 +15,8 @@ const help =
 type Host = {
   get: () => Chart;
   advanced: () => boolean;
+  six: () => boolean;
+  names: () => string[];
   duplicate: () => void;
   wave: () => number[];
   apply: (c: Chart) => void;
@@ -103,10 +105,11 @@ export function chartEditor(host: Host) {
     el("editMode").textContent = host.advanced()
       ? "CHART EDITOR　/　VERY HARD"
       : "CHART EDITOR　/　HARD";
-    const rating = estimateLevel(c.notes);
+    const playable = host.six() ? c.notes.filter((n) => n.lane !== 0) : c.notes;
+    const rating = estimateLevel(playable);
     btn("editRating").disabled = !rating;
     btn("editRating").textContent =
-      "推定 " +
+      (host.six() ? "6鍵 · 推定 " : "推定 ") +
       levelText(rating) +
       (rating ? "　難所 " + label(rating.peak.start) + " s へ" : "");
     btn("editRating").onclick = () => {
@@ -120,7 +123,7 @@ export function chartEditor(host: Host) {
     btn("ahead").disabled = right() >= end;
     btn("noteUndo").disabled = !past.length;
     btn("noteRedo").disabled = !future.length;
-    btn("try").disabled = !c.notes.some(
+    btn("try").disabled = !playable.some(
       (n) => n.time >= left && n.time <= right(),
     );
     const graphics = el("glyphs");
@@ -136,7 +139,7 @@ export function chartEditor(host: Host) {
       const b = document.createElement("button");
       const aura = !n.lane;
       const name =
-        lanes[n.lane] +
+        host.names()[n.lane] +
         " · " +
         n.time +
         " ms" +
@@ -207,7 +210,7 @@ export function chartEditor(host: Host) {
       if (time < left || time > right()) left = time - span / 3;
       change(next, n);
       hint(
-        lanes[n.lane] +
+        host.names()[n.lane] +
           "　" +
           n.time +
           " ms に" +
@@ -343,6 +346,17 @@ export function chartEditor(host: Host) {
       limits();
     },
     open() {
+      const labels = host.names();
+      labels.forEach((name, i) => {
+        const display = !i && host.six() ? "光" : name;
+        el("laneLabels").children[i].textContent = display;
+        lane.options[i].textContent =
+          !i && host.six()
+            ? "Aurora（自動）"
+            : name === "SPACE"
+              ? "Space"
+              : name;
+      });
       map = timelineMap(host.get().timingPoints);
       dialog.showModal();
       fields();

@@ -1,0 +1,207 @@
+import { keys, type Result } from "./rules.ts";
+import { levels, type Difficulty } from "./performance.ts";
+
+export const clearScore = 700000;
+const ranks = [
+  ["SSS", 990000],
+  ["SS", 970000],
+  ["S", 930000],
+  ["A", 850000],
+  ["B", clearScore],
+  ["C", 500000],
+  ["D", 0],
+] as const;
+export const rankFor = (points: number) =>
+  ranks.find(([, min]) => points >= min)?.[0] ?? "D";
+
+export function outcome(r: Result) {
+  const complete = r.total > 0 && r.hits.length === r.total;
+  const fc = complete && r.max === r.total;
+  const perfect = complete && r.counts[0] === r.total;
+  const gates = r.hits.filter((h) => r.ns[h.id].n.lane === 0);
+  return {
+    rank: rankFor(r.points),
+    clear: complete && r.points >= clearScore,
+    fc,
+    perfect,
+    lights: complete && gates.length > 0 && gates.every((h) => h.g < 3),
+  };
+}
+
+// Each measured onset belongs to one bin. Unplayed notes and hold grades
+// have no timing sample. Keep misses in the lane breakdown.
+export function distribution(r: Result, rate = 1) {
+  const bins = [0, 0, 0, 0, 0, 0, 0];
+  const lanes = Array.from({ length: 7 }, (_, lane) => ({
+    lane,
+    total: 0,
+    miss: 0,
+    good: 0,
+    fast: 0,
+    slow: 0,
+  }));
+  const offsets: number[] = [];
+  let fast = 0,
+    slow = 0,
+    holdErrors = 0;
+  for (const h of r.hits) {
+    if (h.part === "hold") {
+      if (h.g >= 2) holdErrors++;
+      continue;
+    }
+    const row = lanes[h.key === undefined ? r.ns[h.id].n.lane : keys[h.key]];
+    row.total++;
+    if (h.g === 3) {
+      row.miss++;
+      continue;
+    }
+    if (h.g === 2) row.good++;
+    if (h.dt === undefined) continue;
+    const dt = h.dt / rate;
+    offsets.push(dt);
+    const a = Math.abs(dt),
+      dir = dt < 0 ? -1 : 1;
+    bins[3 + dir * (a <= 5 ? 0 : a <= 40 ? 1 : a <= 80 ? 2 : 3)]++;
+    if (dt < -5) {
+      fast++;
+      row.fast++;
+    }
+    if (dt > 5) {
+      slow++;
+      row.slow++;
+    }
+  }
+  const mean = offsets.length
+    ? offsets.reduce((a, b) => a + b, 0) / offsets.length
+    : null;
+  const used = lanes.filter((l) => l.total > 0);
+  // A small denominator prior keeps one isolated mistake from dominating.
+  const loss = (l: (typeof lanes)[number]) =>
+    (2 * l.miss + l.good) / (l.total + 4);
+  const weak = offsets.length
+    ? used
+        .filter((l) => l.miss + l.good > 0)
+        .sort((a, b) => loss(b) - loss(a) || b.total - a.total)[0]
+    : undefined;
+  return {
+    fast,
+    slow,
+    steady: bins[3],
+    bins,
+    mean,
+    lanes: used,
+    weak,
+    holdErrors,
+  };
+}
+
+export type Attempt = {
+  title: string;
+  level: Difficulty;
+  six: boolean;
+  rating: number;
+  at: number;
+  points: number;
+  combo: number;
+  hits: number;
+  fc: boolean;
+  perfect: boolean;
+  lights: boolean;
+};
+export type Progress = Attempt & {
+  id: string;
+  plays: number;
+  clears: number;
+  fullCombos: number;
+};
+export function attempt(
+  r: Result,
+  title: string,
+  level: Difficulty,
+  six: boolean,
+  rating: number,
+  at: number,
+): Attempt {
+  const { fc, perfect, lights } = outcome(r);
+  return {
+    title,
+    level,
+    six,
+    rating,
+    at,
+    points: r.points,
+    combo: r.max,
+    hits: r.hits.filter((h) => h.part === "head" && h.g < 3).length,
+    fc,
+    perfect,
+    lights,
+  };
+}
+// A score record and a chart's lifetime marks can come from different runs.
+export function advanceProgress(
+  id: string,
+  prior: Progress | undefined,
+  a: Attempt,
+): Progress {
+  return {
+    ...a,
+    id,
+    plays: (prior?.plays ?? 0) + 1,
+    clears: (prior?.clears ?? 0) + Number(a.points >= clearScore),
+    fullCombos: (prior?.fullCombos ?? 0) + Number(a.fc),
+    hits: (prior?.hits ?? 0) + a.hits,
+    points: Math.max(prior?.points ?? 0, a.points),
+    combo: Math.max(prior?.combo ?? 0, a.combo),
+    fc: !!prior?.fc || a.fc,
+    perfect: !!prior?.perfect || a.perfect,
+    lights: !!prior?.lights || a.lights,
+  };
+}
+export function totals(rows: Progress[]) {
+  const s = {
+    plays: 0,
+    clears: 0,
+    hits: 0,
+    combo: 0,
+    fullCombos: 0,
+    perfect: 0,
+    highest: 0,
+    lights: 0,
+  };
+  for (const p of rows) {
+    s.plays += p.plays;
+    s.clears += p.clears;
+    s.hits += p.hits;
+    s.combo = Math.max(s.combo, p.combo);
+    s.fullCombos += p.fullCombos;
+    s.perfect += Number(p.perfect);
+    s.lights += Number(p.lights);
+    if (p.clears) s.highest = Math.max(s.highest, p.rating);
+  }
+  return s;
+}
+export function milestones(s: ReturnType<typeof totals>) {
+  return [
+    ["初クリア", "通し演奏でクリア", s.clears, 1],
+    ["積み重ね", "通算クリア", s.clears, 10],
+    ["千の音", "打鍵成功", s.hits, 1000],
+    ["一筋の光", "最大コンボ", s.combo, 100],
+    ["途切れない音", "FULL COMBO", s.fullCombos, 1],
+    ["高みへ", "クリアした最高 Lv.", s.highest, 10],
+    ["光を集めて", "Aurora 全成功", s.lights, 1],
+    ["満天の空", "ALL AURORA", s.perfect, 1],
+  ] as const;
+}
+export function chartLabel(level: Difficulty, six: boolean) {
+  return levels[level] + (six ? " · 6 KEY" : "");
+}
+export function marks(
+  p: Pick<Attempt, "points" | "fc" | "perfect" | "lights">,
+) {
+  return [
+    p.points >= clearScore ? "CLEAR" : "",
+    p.fc ? "FC" : "",
+    p.perfect ? "ALL AURORA" : "",
+    p.lights ? "光完成" : "",
+  ].filter(Boolean);
+}
