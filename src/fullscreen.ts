@@ -1,11 +1,18 @@
 import { $, button, selected } from "./ui.ts";
 
+const touchLandscape = matchMedia(
+  "(orientation: landscape) and (pointer: coarse)",
+);
+
 export function syncStage() {
   const body = document.body;
+  const playing = body.matches(".playing:not(.editing, .cinema)");
+  const wide = playing && touchLandscape.matches;
+  body.classList.toggle("widePlay", wide);
   body.classList.toggle(
     "focusPlay",
-    body.matches(".playing:not(.editing, .cinema)") &&
-      button("fullscreen").getAttribute("aria-pressed") === "true",
+    wide ||
+      (playing && button("fullscreen").getAttribute("aria-pressed") === "true"),
   );
 }
 
@@ -43,6 +50,13 @@ export function setupFullscreen(
       centerLanes();
     }
   }
+  touchLandscape.addEventListener(
+    "change",
+    () => {
+      if (document.body.classList.contains("playing")) sync();
+    },
+    { signal },
+  );
   document.addEventListener(
     "fullscreenchange",
     () => {
@@ -75,14 +89,18 @@ export function setupFullscreen(
     },
     { signal },
   );
-  // Keep the engine's 8:9 viewport aligned with the touch keys even when
-  // landscape leaves less vertical space. Judgment text stays unscaled.
+  // The engine renders at 8:9. On wide screens, keep its pixel budget
+  // close to the visible board area instead of rendering a tall buffer.
+  // Scale only the surface. Key targets and judgment text stay in CSS pixels.
   const resize = new ResizeObserver(([{ contentRect: r }]) => {
-    if (r.width && r.height)
-      surface.style.setProperty(
-        "--lane-scale",
-        String((8 * r.height) / (9 * r.width)),
-      );
+    if (!r.width || !r.height) return;
+    const width = Math.min(
+      r.width,
+      Math.ceil(Math.sqrt((r.width * r.height * 8) / 9)),
+    );
+    surface.style.setProperty("--lane-width", width + "px");
+    surface.style.setProperty("--lane-x", String(r.width / width));
+    surface.style.setProperty("--lane-y", String((8 * r.height) / (9 * width)));
   });
   resize.observe($("board"));
   signal.addEventListener("abort", () => resize.disconnect(), { once: true });

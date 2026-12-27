@@ -362,20 +362,22 @@ h2 {
   min-width: 0;
   padding: 14px 0;
   font: 700 17px/1.3 var(--mono);
-  background: linear-gradient(#233953, #112039);
+  --face: linear-gradient(#233953, #112039);
+  --key-shadow: inset 0 -4px #02071550;
+  background: var(--face);
   border-radius: 3px 3px 9px 9px;
   border: 1px solid var(--edge);
-  box-shadow: inset 0 -4px #02071550;
+  box-shadow: var(--key-shadow);
 }
 #keycaps button.aura {
   font-size: clamp(9px, 0.93vw, 14px);
   color: var(--hot);
-  background: #143042;
+  --face: #143042;
 }
 #keycaps button.down {
-  background: var(--hot);
+  --face: var(--hot);
   color: #071128;
-  box-shadow: 0 -10px 26px #7bf6ff5c;
+  --key-shadow: 0 -10px 26px #7bf6ff5c;
 }
 #score {
   font: 600 clamp(30px, 3.55vw, 56px)/1.25 var(--mono);
@@ -2570,9 +2572,52 @@ body.focusPlay {
   position: absolute;
   height: auto;
   aspect-ratio: 8/9;
-  transform-origin: top;
-  transform: scaleY(var(--lane-scale, 1));
+  width: var(--lane-width, 100%);
+  transform-origin: top left;
+  transform: scale(var(--lane-x, 1), var(--lane-y, 1));
 }
 .focusPlay #keycaps button {
   padding: 0;
+}
+
+/* Keep each touch target continuous across the judgment line and its key.
+   Only the face is inset so the gutters between keys remain playable. */
+.widePlay main {
+  max-width: 1180px;
+  padding-inline: max(2.5vw, env(safe-area-inset-left))
+    max(2.5vw, env(safe-area-inset-right));
+}
+.widePlay .highway {
+  grid-template-rows: minmax(0, 1fr) clamp(48px, 17dvh, 84px);
+  grid-template-columns: minmax(0, 1fr);
+}
+.widePlay #keycaps {
+  --reach: clamp(36px, 14dvh, 84px);
+  position: relative;
+  z-index: 4;
+  padding: 0;
+  gap: 0;
+}
+.widePlay #keycaps button {
+  position: relative;
+  isolation: isolate;
+  margin-top: calc(-1 * var(--reach));
+  padding-top: var(--reach);
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.widePlay #keycaps button::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--reach) + 3px) 1.5px 0;
+  z-index: -1;
+  background: var(--face);
+  border: 1px solid var(--edge);
+  border-radius: 5px 5px 10px 10px;
+  box-shadow: var(--key-shadow);
+}
+.widePlay #keycaps button.compact {
+  font-size: clamp(11px, 1.5vw, 15px);
 }
