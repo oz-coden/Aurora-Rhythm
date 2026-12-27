@@ -10,7 +10,7 @@
     "test:browser": "node tests/browser.mjs && node tests/editor.browser.mjs"
   },
   "dependencies": {
-    "@simpludify/web": "0.5.2"
+    "@simpludify/web": "0.7.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

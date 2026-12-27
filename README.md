@@ -47,7 +47,7 @@ npm run test:browser
 | [src](src) | 演奏、描画、譜面編集、音声再生 |
 | [assets](assets) | デモ音源、譜面、波形 |
 | [docs/game.md](docs/game.md) | 操作・判定・譜面仕様と互換範囲 |
-| [docs/simpludify.md](docs/simpludify.md) | エンジンとゲームの分担、共通化の候補 |
+| [docs/simpludify.md](docs/simpludify.md) | エンジンとゲームの分担、再生位置の換算と入力時刻の検証 |
 | [legacy/unity](legacy/unity) | Unity 6000.3.9f1 版のプロジェクト。Unity Hub ではこのディレクトリを開きます |
 
 使用ライブラリの表示はゲーム内の設定から確認できます。`@pixi/colord` のライセンスは [Simpludify の third-party ディレクトリ](https://github.com/oz-coden/Simpludify/blob/ef7e25ee7384874b57643718ea5c6e0fb8cc7c73/third-party/colord/LICENSE.md) にある表示を使用しています。

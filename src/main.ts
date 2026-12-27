@@ -1,8 +1,14 @@
-import { InputEdges } from "./input-edges.ts";
 import { emptyChart, maxBytes, parseChart, serializeChart } from "./chart.ts";
 import { chartEditor } from "./editor.ts";
 import { timelineMap } from "./timing.ts";
-import { Game } from "@simpludify/web";
+import {
+  Game,
+  Action,
+  type ActionController,
+  type ActionSource,
+  defineActions,
+  KeyCode,
+} from "@simpludify/web";
 import {
   label,
   createJudge,
@@ -15,20 +21,37 @@ import {
 } from "./rules.ts";
 import { colors, forms, skyColor } from "./light.ts";
 import { Sky, type Pulse } from "./sky.ts";
-import { Transport, waveform } from "./transport.ts";
+import { Transport, waveform, type Track } from "./transport.ts";
 import { highway } from "./board.ts";
 declare const MUSIC: string, SAMPLE: Chart, PEAKS: number[];
 let base = SAMPLE,
   duration = base.chartEndTime,
   wave = PEAKS;
 let map = timelineMap(base.timingPoints),
-  audio: AudioBuffer | undefined,
+  audio: Track | undefined,
   dirty = false,
   fromEditor = false;
 let judge = createJudge(base.notes);
 let cueByTime = new Map<number, Cue>();
 const tail = 450;
-const edges = new InputEdges();
+const pad = defineActions({
+  Space: Action.button(),
+  KeyS: Action.button(),
+  KeyD: Action.button(),
+  KeyF: Action.button(),
+  KeyJ: Action.button(),
+  KeyK: Action.button(),
+  KeyL: Action.button(),
+  Escape: Action.button(),
+});
+let player: ActionController<typeof pad>;
+const fingers = new Map<number, ActionSource<typeof pad>>();
+function resetPlayer() {
+  for (const source of fingers.values()) source.dispose();
+  fingers.clear();
+  if (player) player.keyboardEnabled = false;
+  game.engine.input.clear();
+}
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const all = (q: string) =>
@@ -44,6 +67,7 @@ const caps = all("#keycaps button"),
   grades = all("#grades b");
 const game = new Game({
   parent: $("board"),
+  assets: { cacheEntries: 0 },
   resolution: { width: 640, height: 720 },
   pixelRatio: Math.min(devicePixelRatio, 1.5),
 });
@@ -53,7 +77,11 @@ game.element.setAttribute(
 );
 let draw: ReturnType<typeof highway>;
 const sky = new Sky($("sky"));
-const transport = new Transport(MUSIC, Number(field("volume").value) / 100);
+const transport = new Transport(
+  game,
+  MUSIC,
+  Number(field("volume").value) / 100,
+);
 let cues = structuredClone(base.auroraCues),
   index = 0;
 let solo = false,
@@ -90,7 +118,7 @@ function rebuild() {
     n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color },
   );
   gateTotal = notes.filter((n) => n.lane === 0).length;
-  edges.clear();
+  resetPlayer();
   judge = createJudge(notes);
   rendered = -1;
 }
@@ -431,6 +459,7 @@ function paint(time: number, still = false) {
 }
 function finish() {
   playing = false;
+  resetPlayer();
   ends = true;
   transport.stop();
   document.body.classList.remove("playing");
@@ -516,6 +545,7 @@ async function run(automatic: boolean, practice?: number) {
     }
     t = start - lead;
     playing = true;
+    player.keyboardEnabled = true;
     busy = false;
     document.body.classList.add("playing");
     sync();
@@ -536,35 +566,20 @@ async function run(automatic: boolean, practice?: number) {
 function interrupt() {
   if (playing || busy) idle("画面が非アクティブになったので中断しました。");
 }
-function push(key: string, down: boolean, stamp: number, source = "keyboard") {
-  if (!playing || demo || (solo && keys[key] !== 0)) return;
-  const edge = edges.change(key, source, down, stamp);
-  if (!edge) return;
-  const at = transport.time(edge.stamp) - correction;
-  if (at >= start - 200 && at < end) judge.add({ key, at, down });
-}
-function keyboard(e: KeyboardEvent) {
-  if (!playing) return;
-  const down = e.type === "keydown";
-  if (e.code === "Escape" && down) {
-    e.preventDefault();
-    idle("中断しました。");
-    return;
+function readControls() {
+  for (const edge of player.events) {
+    const key = edge.action.name;
+    if (key === "Escape") {
+      if (edge.down) {
+        idle("中断しました。");
+        return;
+      }
+      continue;
+    }
+    if (demo || (solo && keys[key] !== 0)) continue;
+    const at = transport.time(edge.time) - correction;
+    if (at >= start - 200 && at < end) judge.add({ key, at, down: edge.down });
   }
-  if (
-    !Object.hasOwn(keys, e.code) ||
-    (down && (e.isComposing || e.ctrlKey || e.metaKey || e.altKey))
-  )
-    return;
-  if (
-    down &&
-    e.target instanceof HTMLInputElement &&
-    e.target.type === "checkbox" &&
-    e.code === "Space"
-  )
-    return;
-  if (down) e.preventDefault();
-  if (!e.repeat) push(e.code, down, e.timeStamp);
 }
 const dialog = $<HTMLDialogElement>("dialog");
 $("settings").onclick = () => dialog.showModal();
@@ -690,9 +705,9 @@ async function read(file: File, len: number) {
     throw Error("譜面は4 MB以内で選んでください。");
   return parseChart(await file.text(), len);
 }
-function replaceChart(c: Chart, buffer?: AudioBuffer, keepMode = false) {
+function replaceChart(c: Chart, buffer?: Track, keepMode = false) {
   const nextWave = buffer
-    ? waveform(buffer, c.chartEndTime)
+    ? waveform(buffer.value!, c.chartEndTime)
     : PEAKS.slice(
         0,
         Math.ceil((PEAKS.length * c.chartEndTime) / SAMPLE.chartEndTime),
@@ -740,13 +755,13 @@ async function openFiles(reset = false) {
   const controls = all("#tracks input, #tracks button") as HTMLInputElement[];
   for (const item of controls) item.disabled = true;
   set("openHint", "音源と譜面を確認しています…");
+  let buffer: Track | undefined;
   try {
-    let buffer: AudioBuffer | undefined,
-      chart = SAMPLE;
+    let chart = SAMPLE;
     if (!reset) {
       buffer = song ? await transport.decode(song) : audio;
       const len = buffer
-        ? Math.round(buffer.duration * 1000)
+        ? Math.round(buffer.value!.duration * 1000)
         : SAMPLE.chartEndTime;
       chart = file
         ? await read(file, len)
@@ -762,6 +777,7 @@ async function openFiles(reset = false) {
   } catch (e) {
     set("openHint", "読み込めません。" + (e as Error).message);
   } finally {
+    if (buffer && buffer !== audio) buffer.release();
     for (const item of controls) item.disabled = false;
     field("bpm").disabled = !!chartFile.files?.length;
     loading = false;
@@ -782,7 +798,7 @@ field("file").onchange = async () => {
     const prev = base;
     const next = await read(
       file,
-      audio ? Math.round(audio.duration * 1000) : SAMPLE.chartEndTime,
+      audio ? Math.round(audio.value!.duration * 1000) : SAMPLE.chartEndTime,
     );
     if (playing || busy || !edit || prev !== base || !discard()) return;
     replaceChart(next, audio, true);
@@ -806,24 +822,44 @@ fx.onchange = () => {
 calm.onchange = () => {
   if (!playing) paint(ends ? end : viewTime, !ends);
 };
-for (const b of caps) {
-  const key = b.dataset.key!;
-  b.addEventListener("pointerdown", (e) => {
-    if (playing) {
-      e.preventDefault();
-      b.setPointerCapture(e.pointerId);
-      push(key, true, e.timeStamp, String(e.pointerId));
-    }
-  });
-  b.addEventListener("pointerup", (e) => {
-    push(key, false, e.timeStamp, String(e.pointerId));
-  });
-  b.addEventListener("pointercancel", (e) =>
-    push(key, false, e.timeStamp, String(e.pointerId)),
-  );
-}
 let previousTick = 0;
-game.scene("play", ({ scene, onUpdate, onDispose, signal }) => {
+game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
+  player = actions(pad, {
+    Space: { keys: [KeyCode.Space, KeyCode.ShiftLeft, KeyCode.ShiftRight] },
+    KeyS: { keys: [KeyCode.S] },
+    KeyD: { keys: [KeyCode.D] },
+    KeyF: { keys: [KeyCode.F] },
+    KeyJ: { keys: [KeyCode.J] },
+    KeyK: { keys: [KeyCode.K] },
+    KeyL: { keys: [KeyCode.L] },
+    Escape: { keys: [KeyCode.Escape] },
+  });
+  player.keyboardEnabled = false;
+  for (const b of caps) {
+    const key = pad[b.dataset.key as keyof typeof pad];
+    b.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!playing || demo || fingers.has(e.pointerId)) return;
+        e.preventDefault();
+        b.setPointerCapture(e.pointerId);
+        const source = player.createSource(scene);
+        fingers.set(e.pointerId, source);
+        source.set(key, true, e.timeStamp / 1000);
+      },
+      { signal },
+    );
+    function release(e: PointerEvent) {
+      const source = fingers.get(e.pointerId);
+      if (!source) return;
+      source.set(key, false, e.timeStamp / 1000);
+      source.dispose();
+      fingers.delete(e.pointerId);
+    }
+    b.addEventListener("pointerup", release, { signal });
+    b.addEventListener("pointercancel", release, { signal });
+    b.addEventListener("lostpointercapture", release, { signal });
+  }
   draw = highway(scene, caps);
   window.addEventListener("blur", interrupt, { signal });
   document.addEventListener(
@@ -833,8 +869,14 @@ game.scene("play", ({ scene, onUpdate, onDispose, signal }) => {
     },
     { signal },
   );
-  window.addEventListener("keydown", keyboard, { signal });
-  window.addEventListener("keyup", keyboard, { signal });
+  game.element.addEventListener(
+    "keydown",
+    (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey)
+        event.stopImmediatePropagation();
+    },
+    { capture: true, signal },
+  );
   window.addEventListener(
     "resize",
     () => {
@@ -864,6 +906,8 @@ game.scene("play", ({ scene, onUpdate, onDispose, signal }) => {
       }
       return;
     }
+    readControls();
+    if (!playing) return;
     if (!transport.active) {
       interrupt();
       return;
