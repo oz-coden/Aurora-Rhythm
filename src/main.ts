@@ -536,7 +536,7 @@ function idle(message = "") {
       (edit
         ? "試聴でお手本を再生。スイッチで成功時の光を比較できます。"
         : matchMedia("(pointer: coarse)").matches
-          ? "画面下のキーをタップ。右上で全画面に切り替え。"
+          ? "画面下のキーをタップ。横向きなら判定線もタップできます。"
           : "お手本で確認できます。Esc で中断。"),
   );
   viewTime = edit ? cue().time - 1040 : 660;

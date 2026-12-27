@@ -39,7 +39,8 @@ try {
   await tap("openTrack");
   const fixture = {
     metadata: { title: "Touch", baseBpm: 120 },
-    chartEndTime: 6000,
+    // Allow software-rendered sessions to deliver every touch before the result.
+    chartEndTime: 12000,
     notes: [
       { time: 700, lane: 0, type: "Tap" },
       { time: 1800, lane: 1, type: "Tap" },
@@ -61,23 +62,27 @@ try {
   await tap("importTrack");
   await page.waitForSelector("#tracks", { state: "hidden" });
 
-  for (const six of [false, true]) {
-    if (six) {
+  for (const mode of ["portrait", "landscape", "fallback"]) {
+    const six = mode === "fallback";
+    if (mode === "landscape")
       await page.setViewportSize({ width: 844, height: 390 });
+    if (six) {
       await tap("six");
       await page.evaluate(() => {
         document.documentElement.requestFullscreen = () =>
           Promise.reject(new DOMException("Fullscreen disabled"));
       });
     }
-    await tap("fullscreen");
-    await page.waitForSelector('#fullscreen[aria-pressed="true"]');
+    if (mode !== "landscape") {
+      await tap("fullscreen");
+      await page.waitForSelector('#fullscreen[aria-pressed="true"]');
+    }
     assert.equal(await page.locator("#screenHint").isVisible(), six);
     assert.equal(
       await page.evaluate(
         () => document.fullscreenElement === document.documentElement,
       ),
-      !six,
+      mode === "portrait",
     );
     await tap("go");
     await page.waitForSelector("body.focusPlay");
@@ -92,11 +97,18 @@ try {
         Math.abs(canvas.width - board.width) < 4
       );
     });
-    const { anchor, points } = await page.evaluate(() => {
+    const { anchor, points } = await page.evaluate((wide) => {
       const rect = (selector) =>
         document.querySelector(selector).getBoundingClientRect();
-      if (rect("#board").bottom > rect("#keycaps").top + 1)
-        throw Error("Lanes cover touch keys");
+      const board = rect("#board"),
+        row = rect("#keycaps");
+      if (board.bottom > row.top + 1) throw Error("Lanes cover key faces");
+      const hitY = board.top + (board.height * 660) / 720;
+      if (
+        wide &&
+        (board.width < innerWidth * 0.9 || board.height < innerHeight * 0.63)
+      )
+        throw Error("Landscape play area too small");
       const points = Array.from(
         document.querySelectorAll("#keycaps button"),
         (b, id) => {
@@ -109,14 +121,24 @@ try {
             y + height > innerHeight
           )
             throw Error("Touch key outside viewport");
-          return { x: x + width / 2, y: y + height / 2, id: id + 1 };
+          if (wide) {
+            // Try both sides of each column, including the visible key gutters.
+            for (const px of [x + 1, x + width - 1])
+              for (const py of [hitY, row.bottom - 8])
+                if (document.elementFromPoint(px, py) !== b)
+                  throw Error("Unplayable lane edge " + id);
+            if (width < 96 || height < 110)
+              throw Error("Small landscape target");
+          } else if (y < row.top) throw Error("Portrait hit area changed");
+          return {
+            x: x + width / 2,
+            y: wide ? hitY : y + height / 2,
+            id: id + 1,
+          };
         },
       );
-      return {
-        anchor: window.anchor,
-        points,
-      };
-    });
+      return { anchor: window.anchor, points };
+    }, mode !== "portrait");
     assert.equal(points.filter(Boolean).length, six ? 6 : 8);
     const touch = (time, ...keys) =>
       device.send("Input.dispatchTouchEvent", {
@@ -131,16 +153,21 @@ try {
     await touch(1800, 1, 4);
     await touch(1900);
     await touch(3000, 2);
+    if (mode !== "portrait")
+      await device.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        timestamp: (anchor + 3450) / 1000,
+        touchPoints: [{ ...points[3], id: points[2].id }],
+      });
     await touch(3900);
     await page.waitForSelector("#demo:enabled");
     assert.equal(await page.locator("#score").textContent(), "1000000");
     assert.equal(await page.locator("#combo").textContent(), six ? "4" : "5");
-    await tap("fullscreen");
+    assert.equal(await page.locator("body.widePlay").count(), 0);
+    if (mode !== "landscape") await tap("fullscreen");
     await page.waitForSelector('#fullscreen[aria-pressed="false"]');
     assert.equal(await page.locator("#screenHint").isVisible(), false);
-    console.log(
-      six ? "Landscape six-key fallback PASS" : "Portrait fullscreen PASS",
-    );
+    console.log("Mobile touch", mode, "PASS");
   }
   assert.deepEqual(errors, []);
 } finally {
