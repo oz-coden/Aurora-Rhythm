@@ -44,9 +44,14 @@ import fs from "node:fs";
       );
     await p.addInitScript(() => {
       const ramps = [];
+      const hold = AudioParam.prototype.setValueAtTime;
+      AudioParam.prototype.setValueAtTime = function (value, at) {
+        ramps.push(["hold", value, at]);
+        return hold.call(this, value, at);
+      };
       const ramp = AudioParam.prototype.linearRampToValueAtTime;
       AudioParam.prototype.linearRampToValueAtTime = function (value, at) {
-        ramps.push([value, at]);
+        ramps.push(["ramp", value, at]);
         return ramp.call(this, value, at);
       };
       const original = AudioBufferSourceNode.prototype.start;
@@ -66,17 +71,26 @@ import fs from "node:fs";
     await playing();
     // Check that the gain ramps use source time, independently of UI frame cadence.
     const assertFades = async () => {
-      const events = await p.evaluate(() => {
+      const { anchor, duration, ramps } = await p.evaluate(() => {
         const { anchor, duration, ramps } = window.schedule;
-        return ramps.map(([level, at]) => [
-          level,
-          Math.round((at - anchor - (level === 0 ? duration : 0)) * 1000),
-        ]);
+        return { anchor, duration, ramps };
       });
-      assert.deepEqual(events, [
-        [1, 15],
-        [0, 0],
-      ]);
+      const expected = [
+        ["hold", 0, anchor],
+        ["ramp", 1, anchor + 0.015],
+        ["hold", 1, anchor + duration - 0.08],
+        ["ramp", 0, anchor + duration],
+      ];
+      assert.equal(ramps.length, expected.length);
+      for (const [i, [op, level, at]] of ramps.entries()) {
+        const [kind, value, target] = expected[i];
+        assert.equal(op, kind);
+        assert.equal(level, value);
+        assert.ok(
+          Math.abs(at - target) < 1e-6,
+          `gain event ${i} at ${at} instead of ${target}`,
+        );
+      }
     };
     await assertFades();
     await p.waitForTimeout(10010);
