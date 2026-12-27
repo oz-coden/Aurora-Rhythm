@@ -1,4 +1,4 @@
-import type { Cue } from "./rules.ts";
+import type { Cue, BackgroundPoint, Chart } from "./rules.ts";
 export const colors = [
   "#50f5d1",
   "#64efff",
@@ -41,4 +41,38 @@ export function skyColor(cues: Cue[], time: number) {
   if (i < 0) return first;
   const t = Math.min(1, (time - cues[i].time) / 720);
   return mix(i ? cues[i - 1].color : first, cues[i].color, t * t * (3 - 2 * t));
+}
+
+export function pointsFor(chart: Chart): BackgroundPoint[] {
+  return (
+    chart.background ??
+    chart.auroraCues.map(({ time, color }) => ({ time, color, fade: 720 }))
+  );
+}
+
+// Resolve interrupted fades once, then both playback and arbitrary seeks
+// sample the same curve without depending on frame order.
+export function skyTrack(chart: Chart) {
+  if (!chart.background) return (ms: number) => skyColor(chart.auroraCues, ms);
+  const points = chart.background;
+  const from: string[] = [];
+  function sample(i: number, ms: number): string {
+    if (i < 0) return first;
+    const p = points[i];
+    if (ms >= p.time + p.fade) return p.color;
+    const t = (ms - p.time) / p.fade;
+    return mix(from[i], p.color, t * t * (3 - 2 * t));
+  }
+  for (let i = 0; i < points.length; i++)
+    from.push(sample(i - 1, points[i].time));
+  return (ms: number) => {
+    let lo = 0,
+      hi = points.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >>> 1;
+      if (points[mid].time <= ms) lo = mid + 1;
+      else hi = mid;
+    }
+    return sample(lo - 1, ms);
+  };
 }

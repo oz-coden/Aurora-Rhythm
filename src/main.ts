@@ -1,4 +1,18 @@
-import { emptyChart, maxBytes, parseChart, serializeChart } from "./chart.ts";
+import { backdrop } from "./backdrop.ts";
+import { calibrate } from "./calibrate.ts";
+import {
+  arrange,
+  levels,
+  judgmentTail as tail,
+  inputLimit,
+  type Take,
+  type Difficulty,
+} from "./performance.ts";
+import { replays } from "./replays.ts";
+import { loadSettings, saveSettings } from "./storage.ts";
+import { serializeChart } from "./chart.ts";
+import { setlist } from "./setlist.ts";
+import { $, all, clock, button, field, selected, set } from "./ui.ts";
 import { chartEditor } from "./editor.ts";
 import { timelineMap } from "./timing.ts";
 import {
@@ -18,22 +32,33 @@ import {
   type Chart,
   type Cue,
   type Result,
+  type Input,
 } from "./rules.ts";
-import { colors, forms, skyColor } from "./light.ts";
-import { Sky, type Pulse } from "./sky.ts";
+import { colors, forms, skyTrack } from "./light.ts";
+import { Sky, scheduled, type Pulse } from "./sky.ts";
 import { Transport, waveform, type Track } from "./transport.ts";
 import { highway } from "./board.ts";
 declare const MUSIC: string, SAMPLE: Chart, PEAKS: number[];
+let songKey = "afterglow",
+  songName = "Afterglow.mp3";
+let level: Difficulty = "full",
+  replay = false,
+  tape: Input[] = [];
+let tintAt = skyTrack(SAMPLE);
+
+function immersive(on: boolean) {
+  document.body.classList.toggle("cinema", on);
+  $("cinemaBar").hidden = !on;
+}
+
 let base = SAMPLE,
   duration = base.chartEndTime,
   wave = PEAKS;
 let map = timelineMap(base.timingPoints),
   audio: Track | undefined,
-  dirty = false,
   fromEditor = false;
 let judge = createJudge(base.notes);
 let cueByTime = new Map<number, Cue>();
-const tail = 450;
 const pad = defineActions({
   Space: Action.button(),
   KeyS: Action.button(),
@@ -52,17 +77,6 @@ function resetPlayer() {
   if (player) player.keyboardEnabled = false;
   game.engine.input.clear();
 }
-const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
-  document.getElementById(id) as T;
-const all = (q: string) =>
-  Array.from(document.querySelectorAll<HTMLElement>(q));
-const set = (id: string, text: string) => {
-  if ($(id).textContent !== text) $(id).textContent = text;
-};
-const button = (id: string) => $<HTMLButtonElement>(id);
-const field = (id: string) => $<HTMLInputElement>(id);
-const selected = (b: HTMLElement, chosen: boolean) =>
-  b.setAttribute("aria-pressed", String(chosen));
 const caps = all("#keycaps button"),
   grades = all("#grades b");
 const game = new Game({
@@ -77,6 +91,43 @@ game.element.setAttribute(
 );
 let draw: ReturnType<typeof highway>;
 const sky = new Sky($("sky"));
+const records = replays({
+  play: (take, cinema) => void run(false, undefined, take, cinema),
+});
+const calm = field("calm"),
+  fx = field("effects"),
+  gain = field("volume"),
+  offsetField = field("offset");
+const prefs = loadSettings({
+  calm: matchMedia("(prefers-reduced-motion: reduce)").matches,
+  effects: true,
+  offset: 0,
+  volume: +gain.value,
+});
+calm.checked = prefs.calm;
+fx.checked = prefs.effects;
+gain.value = String(prefs.volume);
+offsetField.value = String(prefs.offset);
+function settings() {
+  const offset = Math.max(
+    -200,
+    Math.min(200, Math.round(+offsetField.value || 0)),
+  );
+  offsetField.value = String(offset);
+  const ok = saveSettings({
+    volume: +gain.value,
+    offset,
+    calm: calm.checked,
+    effects: fx.checked,
+  });
+  set(
+    "prefStatus",
+    ok
+      ? "設定はこのブラウザに保存されます。"
+      : "設定はこのタブ内のみ有効です。",
+  );
+}
+offsetField.onchange = settings;
 const transport = new Transport(
   game,
   MUSIC,
@@ -98,23 +149,26 @@ let start = 0,
   viewTime = 0,
   ends = false;
 let history: Cue[][] = [];
-const calm = field("calm"),
-  fx = field("effects");
-calm.checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+calibrate(
+  game,
+  $<HTMLDialogElement>("dialog"),
+  () => +gain.value / 100,
+  (v) => {
+    offsetField.value = String(v);
+    settings();
+  },
+);
 const notice = (v: string) => set("hint", v);
 const cue = () => cues[index];
 const pressColor = ["#88ffda", "#ffe19d", "#cac0ff", "#ff9bb3"];
-const clock = (ms: number) =>
-  [Math.floor(Math.max(0, ms) / 60000), Math.floor(Math.max(0, ms) / 1000) % 60]
-    .map((v) => String(v).padStart(2, "0"))
-    .join(":");
 let notes = base.notes,
   gateTotal = 0,
   rendered = -1;
 let renderedLog: Result["hits"] | undefined;
 function rebuild() {
   cueByTime = new Map(cues.map((c) => [c.time, c]));
-  notes = excerpt(base.notes, start, end, solo).map((n) =>
+  tintAt = skyTrack(current());
+  notes = excerpt(arrange(base.notes, level), start, end, false).map((n) =>
     n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color },
   );
   gateTotal = notes.filter((n) => n.lane === 0).length;
@@ -177,7 +231,7 @@ function timeline() {
   const n = Math.min(wave.length, Math.floor(w / 6));
   for (let i = 0; i < n; i++) {
     const y = wave[Math.floor((i * wave.length) / n)] * h * 0.91;
-    ctx.fillStyle = skyColor(cues, (i / n) * duration) + "99";
+    ctx.fillStyle = tintAt((i / n) * duration) + "99";
     ctx.fillRect(
       (i * w) / n,
       (h - y) / 2,
@@ -202,7 +256,11 @@ function sync() {
   selected($("live"), !edit);
   selected($("edit"), edit);
   selected($("solo"), solo);
-  selected($("full"), !solo);
+  selected($("normal"), level === "normal");
+  selected($("full"), level === "full");
+  records.lock(!ready || playing || busy || edit);
+  set("lightLabel", base.background ? "成功時の光の色" : "空と光の色");
+  $("title").classList.toggle("longTitle", base.metadata.title.length > 10);
   caps.forEach((b, i) => {
     (b as HTMLButtonElement).disabled = solo && i !== 0 && i !== 7;
   });
@@ -217,17 +275,21 @@ function sync() {
     set("amount", cue().strength + "%");
     field("strength").value = String(cue().strength);
   }
-  set("length", (solo ? cues.length : base.notes.length) + " NOTES");
+  set("length", arrange(base.notes, level).length + " NOTES");
   set(
     "guide",
     solo
       ? "両端が白い線に重なる瞬間に Space を1回。左右の Shift でも遊べます。"
-      : "中央は S D F と J K L。両端は Space を1回。金色は長押し、幅広はどちらか1鍵。",
+      : level === "normal"
+        ? "S D F と J K L に Space を加えた、音数の少ない譜面。金色は長押しです。"
+        : "中央は S D F と J K L。両端は Space を1回。金色は長押し、幅広はどちらか1鍵。",
   );
   swatches.forEach((b, i) => selected(b, colors[i] === cue()?.color));
   shapes.forEach((b, i) => selected(b, Object.keys(forms)[i] === cue()?.shape));
   for (const id of [
     "openTrack",
+    "normal",
+    "skyEdit",
     "chartEdit",
     "edit",
     "live",
@@ -266,23 +328,35 @@ function sync() {
   );
   set(
     "demo",
-    playing ? (demo ? "お手本" : "演奏中") : edit ? "試聴" : "お手本",
+    playing
+      ? replay
+        ? "再生中"
+        : demo
+          ? "お手本"
+          : "演奏中"
+      : edit
+        ? "試聴"
+        : "お手本",
   );
   set(
     "modeText",
     edit
       ? "LIGHT EDITOR"
       : playing || ends
-        ? training
-          ? "PRACTICE"
-          : demo
-            ? "AUTOPLAY"
-            : solo
-              ? "AURORA ONLY"
-              : "FULL PLAY"
-        : audio
-          ? "LOCAL TRACK"
-          : "ORIGINAL TRACK  /  01",
+        ? replay
+          ? "REPLAY"
+          : training
+            ? "PRACTICE"
+            : demo
+              ? "AUTOPLAY"
+              : solo
+                ? "AURORA ONLY"
+                : levels[level] + " PLAY"
+        : songKey === "night"
+          ? "ORIGINAL TRACK  /  02"
+          : audio
+            ? "LOCAL TRACK"
+            : "ORIGINAL TRACK  /  01",
   );
   set(
     "trackText",
@@ -310,7 +384,7 @@ function change(patch: Partial<Cue>, save = true) {
     if (history.length > 80) history.shift();
   }
   cues = cues.map((c, i) => (i === index ? { ...c, ...patch } : c));
-  dirty = true;
+  songs.changed();
   editor.reset();
   rebuild();
   sync();
@@ -320,6 +394,8 @@ function change(patch: Partial<Cue>, save = true) {
 }
 function idle(message = "") {
   transport.stop();
+  immersive(false);
+  replay = false;
   playing = false;
   ends = false;
   busy = false;
@@ -356,11 +432,13 @@ function renderScore(r: Result) {
   set(
     "scoreHeading",
     ends
-      ? demo
-        ? "DEMO RESULT"
-        : training
-          ? "PRACTICE RESULT"
-          : "RESULT"
+      ? replay
+        ? "REPLAY RESULT"
+        : demo
+          ? "DEMO RESULT"
+          : training
+            ? "PRACTICE RESULT"
+            : "RESULT"
       : "SCORE",
   );
   grades.forEach((g, i) => {
@@ -390,9 +468,9 @@ function paint(time: number, still = false) {
   const chartMs = still ? viewTime : time;
   const r = judge.at(still ? -2000 : time - correction);
   previousScore = r;
-  const tint = skyColor(cues, still && edit ? cue().time + 800 : chartMs);
+  const tint = tintAt(still && edit ? cue().time + 800 : chartMs);
   document.documentElement.style.setProperty("--hot", tint);
-  const pulses: Pulse[] = [];
+  const pulses: Pulse[] = still ? [] : scheduled(base.background, chartMs);
   if (!still && fx.checked)
     for (let i = r.hits.length - 1; i >= 0; i--) {
       const hit = r.hits[i];
@@ -429,17 +507,20 @@ function paint(time: number, still = false) {
     : Math.min(duration, Math.max(start, time));
   $("needle").style.left = (at / duration) * 100 + "%";
   set("position", clock(at));
+  if (replay) set("cinemaTime", clock(at) + " / " + clock(duration));
   const last = r.hits.at(-1);
   let msg = "",
     sub = "";
   if (ends) {
-    msg = demo
-      ? "AUTOPLAY"
-      : r.max === r.total
-        ? "FULL COMBO"
-        : training
-          ? "PRACTICE"
-          : "FINISH";
+    msg = replay
+      ? "REPLAY"
+      : demo
+        ? "AUTOPLAY"
+        : r.max === r.total
+          ? "FULL COMBO"
+          : training
+            ? "PRACTICE"
+            : "FINISH";
     sub = r.points.toLocaleString("en-US") + " PTS";
   } else if (!still && time < start) {
     msg = String(Math.ceil((start - time) / 1000));
@@ -458,6 +539,7 @@ function paint(time: number, still = false) {
   $("judge").style.color = last && !ends ? pressColor[last.g] : "#a2ffe4";
 }
 function finish() {
+  immersive(false);
   playing = false;
   resetPlayer();
   ends = true;
@@ -474,6 +556,11 @@ function finish() {
     return;
   }
   const r = previousScore;
+  if (replay) {
+    notice("リプレイが終了しました。");
+    return;
+  }
+  if (!demo && !training) void records.save(tape, r);
   if (demo) {
     notice("お手本が終了しました。「もう一度」で手動演奏できます。");
     return;
@@ -501,13 +588,21 @@ function finish() {
       : "「お手本」でキーを押す位置を確認できます。",
   );
 }
-async function run(automatic: boolean, practice?: number) {
+async function run(
+  automatic: boolean,
+  practice?: number,
+  take?: Take,
+  cinema = false,
+) {
   if (busy || !ready) return;
   if (playing) {
     idle("中断しました。");
     return;
   }
   ends = false;
+  replay = !!take;
+  tape = [];
+  records.clearBadge();
   demo = automatic;
   busy = true;
   training = practice !== undefined || edit;
@@ -528,10 +623,11 @@ async function run(automatic: boolean, practice?: number) {
     -200,
     Math.min(200, Math.round(+field("offset").value || 0)),
   );
-  correction = demo ? 0 : offset;
+  correction = demo || replay ? 0 : offset;
   field("offset").value = String(offset);
   rebuild();
-  if (demo) judge = createJudge(notes, auto(notes));
+  if (take) judge = createJudge(notes, take.events);
+  else if (demo) judge = createJudge(notes, auto(notes));
   previewShown = false;
   $("retry").hidden = true;
   sync();
@@ -548,10 +644,15 @@ async function run(automatic: boolean, practice?: number) {
     player.keyboardEnabled = true;
     busy = false;
     document.body.classList.add("playing");
+    immersive(replay && cinema);
     sync();
     notice(
       (training ? "区間練習。" : "") +
-        (demo ? "自動演奏中。" : "白い線でキーを押します。") +
+        (replay
+          ? "リプレイ再生中。"
+          : demo
+            ? "自動演奏中。"
+            : "白い線でキーを押します。") +
         "Esc で中断。",
     );
     game.element.focus({ preventScroll: true });
@@ -576,13 +677,22 @@ function readControls() {
       }
       continue;
     }
-    if (demo || (solo && keys[key] !== 0)) continue;
+    if (demo || replay || (solo && keys[key] !== 0)) continue;
     const at = transport.time(edge.time) - correction;
-    if (at >= start - 200 && at < end) judge.add({ key, at, down: edge.down });
+    if (at >= start - 200 && at < end) {
+      const input = { key, at, down: edge.down };
+      if (!training && tape.length <= inputLimit) tape.push(input);
+      judge.add(input);
+    }
   }
 }
+$("exitCinema").onclick = () => idle("鑑賞を終了しました。");
 const dialog = $<HTMLDialogElement>("dialog");
-$("settings").onclick = () => dialog.showModal();
+dialog.addEventListener("close", settings);
+$("settings").onclick = () => {
+  settings();
+  dialog.showModal();
+};
 $("close").onclick = () => dialog.close();
 $("go").onclick = () => void run(false);
 $("demo").onclick = () => void run(true);
@@ -592,14 +702,16 @@ $("live").onclick = () => {
   idle();
 };
 $("edit").onclick = () => choose(index);
-$("solo").onclick = () => {
-  solo = true;
-  idle();
-};
-$("full").onclick = () => {
-  solo = false;
-  idle();
-};
+function difficulty(next: Difficulty) {
+  level = next === "solo" && !cues.length ? "full" : next;
+  solo = level === "solo";
+  records.select(songKey, current(), level);
+}
+for (const l of Object.keys(levels) as Difficulty[])
+  $(l).onclick = () => {
+    difficulty(l);
+    idle();
+  };
 $("prev").onclick = () => choose(index - 1);
 $("next").onclick = () => choose(index + 1);
 $("undo").onclick = () => {
@@ -610,7 +722,7 @@ $("undo").onclick = () => {
     );
     if (i >= 0) index = i;
     cues = prev;
-    dirty = true;
+    songs.changed();
     editor.reset();
     idle("直前の変更を戻しました。");
   }
@@ -641,7 +753,7 @@ function saveChart() {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 15000);
-  dirty = false;
+  songs.exported();
   return a.download + " を書き出しました。音源は含みません。";
 }
 const editor = chartEditor({
@@ -652,174 +764,107 @@ const editor = chartEditor({
   apply(c) {
     base = c;
     cues = c.auroraCues;
-    dirty = true;
+    songs.changed();
+    skyEditor.reset();
     history = [];
     index = Math.min(index, Math.max(0, cues.length - 1));
-    if (!cues.length) {
-      edit = false;
-      solo = false;
-    }
+    if (!cues.length) edit = false;
+    difficulty(level);
     markersForChart();
     idle(
       c.notes.length
-        ? "配置を更新しました。タブを閉じる前に .arc を保存してください。"
+        ? "配置を更新しました。「選曲」から自動保存を開けます。"
         : "「譜面を編集」で最初のノーツを配置してください。",
     );
   },
   play(ms) {
     fromEditor = true;
-    edit = solo = false;
+    edit = false;
+    difficulty("full");
     void run(false, ms);
   },
 });
 $("save").onclick = () => notice(saveChart());
 $("chartEdit").onclick = () => {
   edit = false;
-  solo = false;
+  difficulty("full");
   idle();
   editor.open();
 };
-const trackDialog = $<HTMLDialogElement>("tracks"),
-  form = $<HTMLFormElement>("importForm");
-const audioFile = field("audioFile"),
-  chartFile = field("chartFile");
-let loading = false;
-$("openTrack").onclick = () => {
-  form.reset();
-  field("bpm").disabled = false;
-  set(
-    "openHint",
-    "現在の曲　" + base.metadata.title + (dirty ? "（未保存）" : ""),
-  );
-  trackDialog.showModal();
-};
-chartFile.onchange = () => {
-  field("bpm").disabled = !!chartFile.files?.length;
-};
-$("trackClose").onclick = () => trackDialog.close();
-trackDialog.oncancel = (e) => {
-  if (loading) e.preventDefault();
-};
-async function read(file: File, len: number) {
-  if (!file.size || file.size > maxBytes)
-    throw Error("譜面は4 MB以内で選んでください。");
-  return parseChart(await file.text(), len);
-}
-function replaceChart(c: Chart, buffer?: Track, keepMode = false) {
-  const nextWave = buffer
-    ? waveform(buffer.value!, c.chartEndTime)
-    : PEAKS.slice(
-        0,
-        Math.ceil((PEAKS.length * c.chartEndTime) / SAMPLE.chartEndTime),
-      );
-  const nextMap = timelineMap(c.timingPoints);
-  transport.select(buffer);
-  audio = buffer;
-  base = c;
-  duration = c.chartEndTime;
-  wave = nextWave;
-  map = nextMap;
-  index = keepMode
-    ? Math.max(
-        0,
-        c.auroraCues.findIndex((n) => n.time === cue()?.time),
-      )
-    : 0;
-  cues = c.auroraCues;
-  edit = keepMode && edit && !!cues.length;
-  solo = false;
-  history = [];
-  dirty = false;
-  editor.reset();
-  markersForChart();
-  idle(
-    c.notes.length
-      ? "譜面を読み込みました。"
-      : "新規譜面です。「譜面を編集」でノーツを配置できます。",
-  );
-}
-const discard = () =>
-  !dirty ||
-  confirm(
-    "未保存の変更を破棄して開きますか？　キャンセルすると今の譜面に戻れます。",
-  );
-async function openFiles(reset = false) {
-  if (loading) return;
-  const song = audioFile.files?.[0],
-    file = chartFile.files?.[0];
-  if (!reset && !song && !file) {
-    set("openHint", "音源か譜面を選んでください。");
-    return;
-  }
-  loading = true;
-  const controls = all("#tracks input, #tracks button") as HTMLInputElement[];
-  for (const item of controls) item.disabled = true;
-  set("openHint", "音源と譜面を確認しています…");
-  let buffer: Track | undefined;
-  try {
-    let chart = SAMPLE;
-    if (!reset) {
-      buffer = song ? await transport.decode(song) : audio;
-      const len = buffer
-        ? Math.round(buffer.value!.duration * 1000)
-        : SAMPLE.chartEndTime;
-      chart = file
-        ? await read(file, len)
-        : emptyChart(song!.name, +field("bpm").value, len);
-    }
-    if (!discard()) {
-      set("openHint", "今の譜面を保持しました。");
-      return;
-    }
-    replaceChart(chart, buffer);
-    trackDialog.close();
-    if (!chart.notes.length) editor.open();
-  } catch (e) {
-    set("openHint", "読み込めません。" + (e as Error).message);
-  } finally {
-    if (buffer && buffer !== audio) buffer.release();
-    for (const item of controls) item.disabled = false;
-    field("bpm").disabled = !!chartFile.files?.length;
-    loading = false;
-  }
-}
-form.onsubmit = (e) => {
-  e.preventDefault();
-  void openFiles();
-};
-$("resetSample").onclick = () => void openFiles(true);
-$("load").onclick = () => field("file").click();
-field("file").onchange = async () => {
-  const file = field("file").files?.[0];
-  if (!file) return;
-  field("file").value = "";
-  loading = true;
-  try {
-    const prev = base;
-    const next = await read(
-      file,
-      audio ? Math.round(audio.value!.duration * 1000) : SAMPLE.chartEndTime,
-    );
-    if (playing || busy || !edit || prev !== base || !discard()) return;
-    replaceChart(next, audio, true);
-  } catch (e) {
-    notice("読み込めません。" + (e as Error).message);
-  } finally {
-    loading = false;
-  }
-};
-window.addEventListener("beforeunload", (e) => {
-  if (dirty) {
-    e.preventDefault();
-    e.returnValue = true;
-  }
+const skyEditor = backdrop({
+  get: current,
+  calm: () => calm.checked,
+  transport,
+  save: saveChart,
+  apply(points) {
+    const c = current();
+    if (points === undefined) delete c.background;
+    else c.background = points;
+    base = c;
+    editor.reset();
+    songs.changed();
+    idle();
+  },
 });
-field("volume").oninput = () => transport.levelTo(+field("volume").value / 100);
+$("skyEdit").onclick = () => {
+  edit = false;
+  idle();
+  skyEditor.open();
+};
+
+const songs = setlist({
+  get: () => ({ chart: current(), audio, key: songKey, name: songName, level }),
+  transport,
+  notice,
+  edit: () => editor.open(),
+  canImport: () => !playing && !busy && edit,
+  apply({ chart: c, audio: buffer, key, name, level: next }, keepMode) {
+    const nextWave = buffer
+      ? waveform(buffer.value!, c.chartEndTime)
+      : PEAKS.slice(
+          0,
+          Math.ceil((PEAKS.length * c.chartEndTime) / SAMPLE.chartEndTime),
+        );
+    const nextMap = timelineMap(c.timingPoints);
+    transport.select(buffer);
+    audio = buffer;
+    base = c;
+    duration = c.chartEndTime;
+    wave = nextWave;
+    map = nextMap;
+    index = keepMode
+      ? Math.max(
+          0,
+          c.auroraCues.findIndex((n) => n.time === cue()?.time),
+        )
+      : 0;
+    cues = c.auroraCues;
+    edit = keepMode && edit && !!cues.length;
+    songKey = key;
+    songName = name;
+    difficulty(next);
+    history = [];
+    skyEditor.reset();
+    editor.reset();
+    markersForChart();
+    idle(
+      c.notes.length
+        ? "譜面を読み込みました。"
+        : "新規譜面です。「譜面を編集」でノーツを配置できます。",
+    );
+  },
+});
+gain.oninput = () => {
+  transport.levelTo(+gain.value / 100);
+  settings();
+};
 fx.onchange = () => {
+  settings();
   if (!playing && edit && fx.checked) preview();
   if (playing) game.element.focus({ preventScroll: true });
 };
 calm.onchange = () => {
+  settings();
   if (!playing) paint(ends ? end : viewTime, !ends);
 };
 let previousTick = 0;
@@ -840,7 +885,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
     b.addEventListener(
       "pointerdown",
       (e) => {
-        if (!playing || demo || fingers.has(e.pointerId)) return;
+        if (!playing || demo || replay || fingers.has(e.pointerId)) return;
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         const source = player.createSource(scene);
@@ -862,6 +907,14 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
   }
   draw = highway(scene, caps);
   window.addEventListener("blur", interrupt, { signal });
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.code === "Escape" && playing && replay && !$("cinemaBar").hidden)
+        idle("鑑賞を終了しました。");
+    },
+    { signal },
+  );
   document.addEventListener(
     "visibilitychange",
     () => {
@@ -890,6 +943,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
   onUpdate(() => {
     if (!ready) return;
     if (!playing) {
+      if (document.querySelector("dialog[open]")) return;
       const now = performance.now();
       if (!calm.checked && now - previousTick > (previewShown ? 35 : 86)) {
         previousTick = now;
@@ -898,10 +952,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
           if (now - previewStart > 1600) previewShown = false;
           else pulses.push({ cue: cue(), age: now - previewStart, grade: 0 });
         }
-        const tint = skyColor(
-          cues,
-          edit ? cue().time + 800 : ends ? end : viewTime,
-        );
+        const tint = tintAt(edit ? cue().time + 800 : ends ? end : viewTime);
         sky.paint(now * 0.55, tint, pulses, false);
       }
       return;
@@ -928,6 +979,7 @@ game
   .run("play")
   .then(() => {
     ready = true;
+    difficulty(level);
     markersForChart();
     idle();
   })

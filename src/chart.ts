@@ -1,5 +1,6 @@
 import {
   covers,
+  type BackgroundPoint,
   type Chart,
   type Cue,
   type Note,
@@ -109,6 +110,44 @@ export function validateNotes(notes: Note[], end: number) {
   }
   check(aurora <= 512, "Aurora は512個まで配置できます。");
 }
+export function backgroundPoints(raw: unknown, end: number): BackgroundPoint[] {
+  check(
+    Array.isArray(raw) && raw.length <= 512,
+    "背景の変化は512個まで設定できます。",
+  );
+  const points = raw
+    .map((v: unknown) => {
+      check(
+        record(v) &&
+          int(v.time, 0, end) &&
+          int(v.fade, 0, maxDuration) &&
+          typeof v.color === "string" &&
+          v.color.length === 7 &&
+          hex.test(v.color),
+        "背景の時刻・色・フェード時間を確認してください。",
+      );
+      const shape = v.shape;
+      check(
+        shape === undefined ||
+          (typeof shape === "string" && Object.hasOwn(forms, shape)),
+        "背景の光の種類が不正です。",
+      );
+      const strength = v.strength ?? 72;
+      check(int(strength, 0, 100), "背景の光の強さが不正です。");
+      return {
+        time: v.time,
+        color: v.color,
+        fade: v.fade,
+        ...(shape ? { shape: shape as Cue["shape"], strength } : {}),
+      };
+    })
+    .sort(byTime);
+  check(
+    points.every((p, i) => !i || p.time !== points[i - 1].time),
+    "同じ時刻に背景の変化が重複しています。",
+  );
+  return points;
+}
 export function normalize(data: unknown, audioMs: number): Chart {
   check(record(data) && record(data.metadata), "譜面の情報がありません。");
   check(
@@ -199,6 +238,9 @@ export function normalize(data: unknown, audioMs: number): Chart {
   const { hash, ...rest } = data;
   return {
     ...rest,
+    ...(data.background === undefined
+      ? {}
+      : { background: backgroundPoints(data.background, chartEndTime) }),
     formatVersion: 2,
     metadata: { ...data.metadata, title: title.trim(), baseBpm },
     chartEndTime,

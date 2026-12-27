@@ -472,6 +472,7 @@ h2 {
   width: 32px;
 }
 .toggle span {
+  pointer-events: none;
   width: 32px;
   height: 18px;
   border-radius: 18px;
@@ -1271,4 +1272,463 @@ nav button {
 
 #put:not(:disabled):hover {
   background: #bbffef;
+}
+
+/* Set list, performance records and timing */
+.difficulty button {
+  padding: 8px 3px;
+  font: 600 12px/1.4 var(--mono);
+  letter-spacing: 0.06em;
+}
+.difficulty button[aria-pressed="true"] {
+  color: var(--mint);
+  background: #64efcb19;
+  box-shadow: inset 0 0 0 1px #7ff9d935;
+}
+#title.longTitle {
+  font-size: clamp(29px, 3.2vw, 47px);
+}
+.bestline,
+.divider,
+.takeRow,
+#drafts > div,
+#cinemaBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.bestline {
+  margin-top: 18px;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+.bestline small,
+.song small,
+.song span,
+#skyClock {
+  font: 600 11px/1.5 var(--mono);
+  letter-spacing: 0.075em;
+  color: #ade4ea;
+}
+.bestline strong {
+  font: 600 16px/1.25 var(--mono);
+  color: #fff;
+  display: block;
+}
+#replays,
+#exitCinema {
+  font-size: 12px;
+  padding: 8px 12px;
+}
+#recordHint,
+.draftState {
+  color: #fed697;
+  font-size: 11px;
+}
+.draftState {
+  color: #a8f2d6;
+  overflow-wrap: anywhere;
+}
+.row .draftState {
+  margin-left: auto;
+}
+#recordHint:empty,
+.draftState:empty {
+  display: none;
+}
+.takeRow {
+  width: 100%;
+  margin: 12px 0;
+  padding: 12px;
+  flex-wrap: wrap;
+  background: #102d47;
+  border: 1px solid var(--edge);
+  text-align: left;
+}
+.takeRow strong {
+  color: var(--mint);
+  font: 13px/1.6 var(--mono);
+  white-space: normal;
+}
+#takeTitle {
+  overflow-wrap: anywhere;
+}
+body.cinema main,
+body.cinema:before {
+  visibility: hidden;
+}
+body.cinema {
+  overflow: hidden;
+}
+#cinemaBar {
+  position: fixed;
+  z-index: 4;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 8px 6px 18px;
+  background: #020a1ab8;
+  border-radius: 17px;
+  gap: 16px;
+  color: #d4edfa;
+  font: 12px var(--mono);
+  white-space: nowrap;
+  opacity: 0.68;
+}
+#cinemaBar:hover,
+#cinemaBar:focus-within {
+  opacity: 1;
+}
+#tracks {
+  width: min(685px, 96vw);
+}
+#levelChoices {
+  max-width: 350px;
+  margin-top: 17px;
+}
+#levelHint {
+  margin: 7px 0 12px;
+}
+#setlist {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+}
+#tracks .song {
+  isolation: isolate;
+  position: relative;
+  background: #061736;
+  border: 1px solid #9ecbf34f;
+  overflow: hidden;
+  min-width: 0;
+  border-radius: 15px;
+  text-align: left;
+  padding: 15px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+.song canvas,
+.song:after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+}
+.song:after {
+  content: "";
+  z-index: -1;
+  background: linear-gradient(
+    175deg,
+    #00031677,
+    transparent 33%,
+    #041328a1 65%,
+    #040817ad
+  );
+}
+#tracks .song:hover,
+.takeRow:hover {
+  border-color: var(--mint);
+}
+.song span,
+.song small {
+  color: #e8fcff;
+  text-shadow: 0 1px 5px #000;
+}
+.song strong {
+  font:
+    italic 30px/1.25 Georgia,
+    serif;
+  margin: 43px 0 5px;
+  letter-spacing: -0.035em;
+}
+.divider {
+  margin: 18px 0 8px;
+  border-bottom: 1px solid var(--edge);
+}
+.divider small {
+  margin: 8px 0;
+  font-size: 11px;
+}
+#drafts {
+  font-size: 13px;
+  color: var(--soft);
+  max-height: 150px;
+  overflow: auto;
+}
+#drafts > div {
+  gap: 6px;
+}
+#drafts button:first-child {
+  text-align: left;
+  flex: 1;
+  color: var(--mint);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  background-color: #9de4f408;
+}
+#drafts button:first-child:hover {
+  background-color: #9de4f416;
+}
+#drafts small {
+  display: block;
+  margin: 4px 0 0;
+  line-height: 1.35;
+  font-size: 11px;
+}
+#tracks p,
+#dialog p {
+  margin: 10px 0;
+  font-size: 12px;
+}
+#openHint {
+  overflow-wrap: anywhere;
+  color: #ffe4a9;
+}
+#tracks .actions {
+  margin-top: 6px;
+}
+#dialog .topline {
+  justify-content: space-between;
+}
+.calibration {
+  padding: 14px;
+  background: #030f228f;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  margin-bottom: 14px;
+}
+.calibration button {
+  flex: 1;
+  min-height: 40px;
+}
+#dialog #calStatus {
+  margin-bottom: 0;
+}
+#calCount {
+  height: 7px;
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--mint);
+}
+#useOffset {
+  margin-top: 10px;
+  width: 100%;
+}
+#tap {
+  touch-action: none;
+  user-select: none;
+}
+#tap:active {
+  background: white;
+}
+#skyEdit,
+#openTrack {
+  color: #a7f7e8;
+}
+#backdrop {
+  width: min(775px, 96vw);
+}
+.skyWindow {
+  position: relative;
+  isolation: isolate;
+  margin: 16px 0 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  height: clamp(122px, 26vh, 258px);
+  background: #07112b;
+}
+#skyPreview {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#skyMode,
+#skyClock {
+  position: absolute;
+  bottom: 10px;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #040e20be;
+  font-size: 12px;
+  color: #e0f5ff;
+}
+#skyMode {
+  left: 10px;
+}
+#skyClock {
+  right: 10px;
+}
+.skyLine {
+  position: relative;
+  padding-top: 20px;
+  margin: 0 9px 8px;
+}
+#skyRamp {
+  display: block;
+  width: 100%;
+  height: 9px;
+  border-radius: 4px;
+}
+#skyPoints {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 100%;
+  height: 24px;
+}
+#skyPoints button {
+  position: absolute;
+  transform: translateX(-50%);
+  top: 0;
+  width: 17px;
+  height: 24px;
+  padding: 0;
+  background: transparent;
+}
+#skyPoints button:before {
+  content: "";
+  display: block;
+  background: var(--c);
+  border: 2px solid #0c172e;
+  height: 14px;
+  width: 14px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+}
+#skyPoints [aria-pressed="true"]:before,
+#skyPoints button:hover:before {
+  border-color: white;
+}
+#skyPoints button[aria-pressed="true"] {
+  z-index: 1;
+  box-shadow: none;
+}
+#skySeek {
+  width: calc(100% + 16px);
+  margin: 5px -8px 0;
+  accent-color: var(--mint);
+}
+#skyListen,
+#skyExport {
+  margin-left: auto;
+}
+.skyFields {
+  margin-top: 14px;
+  align-items: end;
+  border-top: 1px solid var(--edge);
+  padding-top: 14px;
+}
+#skyColor {
+  height: 35px;
+  width: 56px;
+  padding: 2px;
+}
+#skySelect {
+  font-family: var(--mono);
+}
+#skyPut {
+  min-width: 75px;
+  flex: 1;
+}
+#skyStatus {
+  margin: 9px 0;
+}
+#backdrop small {
+  display: block;
+  font-size: 11px;
+  margin-bottom: 0;
+}
+#skyPut,
+#tap,
+#useOffset {
+  background: var(--mint);
+  color: #06182a;
+}
+@media (max-width: 1100px) {
+  nav button {
+    padding: 7px 9px;
+  }
+  #replays {
+    padding: 6px 8px;
+  }
+  .difficulty button {
+    font-size: 11px;
+  }
+}
+@media (max-width: 860px) {
+  #title.longTitle {
+    font-size: clamp(21px, 5.8vw, 34px);
+  }
+  .bestline {
+    grid-column: 1/-1;
+    padding-top: 8px;
+    margin-top: 3px;
+    justify-content: flex-end;
+    gap: 18px;
+  }
+  .bestline strong {
+    display: inline;
+  }
+  #recordHint {
+    grid-column: 1/-1;
+  }
+  .track-head {
+    gap: 8px;
+  }
+  .track-head:has(.draftState:not(:empty)) #trackText {
+    display: none;
+  }
+}
+@media (max-width: 560px) {
+  nav button {
+    font-size: 12px;
+    padding: 7px 5px;
+  }
+  .left .difficulty {
+    gap: 1px;
+    padding: 3px;
+  }
+  .left .difficulty button {
+    font-size: 10px;
+    letter-spacing: 0;
+    padding: 8px 1px;
+  }
+  .sheet {
+    padding: 15px;
+  }
+  #tracks .song {
+    padding: 10px;
+  }
+  .song strong {
+    font-size: clamp(17px, 5vw, 25px);
+    margin: 30px 0 3px;
+  }
+  .song small,
+  .song span {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  #setlist {
+    gap: 7px;
+  }
+  #backdrop .row {
+    gap: 4px;
+  }
+  #backdrop button:not(#skyPoints button) {
+    padding: 8px;
+  }
+  #backdrop input[type="number"] {
+    width: 77px;
+  }
+  #skyListen {
+    margin-left: 0;
+  }
+  #cinemaBar {
+    gap: 9px;
+  }
 }
