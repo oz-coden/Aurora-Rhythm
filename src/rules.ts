@@ -27,6 +27,7 @@ export type BackgroundPoint = {
   shape?: Cue["shape"];
   strength?: number;
 };
+export type Layout = { notes: Note[]; auroraCues: Cue[] };
 export type Chart = {
   formatVersion: 2;
   metadata: { title: string; baseBpm: number; targetAudio?: string };
@@ -35,6 +36,7 @@ export type Chart = {
   chartEndTime: number;
   auroraCues: Cue[];
   background?: BackgroundPoint[];
+  veryHard?: Layout;
 };
 export type Input = { at: number; key: string; down: boolean };
 export const keys: Record<string, number> = {

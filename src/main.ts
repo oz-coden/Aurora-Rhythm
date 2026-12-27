@@ -1,7 +1,10 @@
+import { analysis } from "./analysis.ts";
 import { backdrop } from "./backdrop.ts";
 import { calibrate } from "./calibrate.ts";
 import {
-  arrange,
+  playNotes,
+  layoutOf,
+  updateLayout,
   levels,
   judgmentTail as tail,
   inputLimit,
@@ -161,14 +164,16 @@ calibrate(
 const notice = (v: string) => set("hint", v);
 const cue = () => cues[index];
 const pressColor = ["#88ffda", "#ffe19d", "#cac0ff", "#ff9bb3"];
-let notes = base.notes,
+const showLevel = analysis((center) => void run(false, center));
+let playable = base.notes,
+  notes = base.notes,
   gateTotal = 0,
   rendered = -1;
 let renderedLog: Result["hits"] | undefined;
 function rebuild() {
   cueByTime = new Map(cues.map((c) => [c.time, c]));
   tintAt = skyTrack(current());
-  notes = excerpt(arrange(base.notes, level), start, end, false).map((n) =>
+  notes = excerpt(playable, start, end, false).map((n) =>
     n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color },
   );
   gateTotal = notes.filter((n) => n.lane === 0).length;
@@ -258,6 +263,10 @@ function sync() {
   selected($("solo"), solo);
   selected($("normal"), level === "normal");
   selected($("full"), level === "full");
+  selected($("veryHard"), level === "veryHard");
+  button("veryHard").title = base.veryHard
+    ? ""
+    : "「譜面を編集」で HARD を複製して作成できます。";
   records.lock(!ready || playing || busy || edit);
   set("lightLabel", base.background ? "成功時の光の色" : "空と光の色");
   $("title").classList.toggle("longTitle", base.metadata.title.length > 10);
@@ -275,14 +284,16 @@ function sync() {
     set("amount", cue().strength + "%");
     field("strength").value = String(cue().strength);
   }
-  set("length", arrange(base.notes, level).length + " NOTES");
+  set("length", playable.length + " NOTES");
   set(
     "guide",
     solo
       ? "両端が白い線に重なる瞬間に Space を1回。左右の Shift でも遊べます。"
       : level === "normal"
         ? "S D F と J K L に Space を加えた、音数の少ない譜面。金色は長押しです。"
-        : "中央は S D F と J K L。両端は Space を1回。金色は長押し、幅広はどちらか1鍵。",
+        : level === "veryHard"
+          ? "S D F と J K L、両端は Space。金色の長押し中も、ほかの鍵のリズムに注目。"
+          : "中央は S D F と J K L。両端は Space を1回。金色は長押し、幅広はどちらか1鍵。",
   );
   swatches.forEach((b, i) => selected(b, colors[i] === cue()?.color));
   shapes.forEach((b, i) => selected(b, Object.keys(forms)[i] === cue()?.shape));
@@ -295,6 +306,8 @@ function sync() {
     "live",
     "solo",
     "full",
+    "veryHard",
+    "openRating",
     "prev",
     "next",
     "save",
@@ -307,13 +320,14 @@ function sync() {
       !ready ||
       busy ||
       playing ||
+      (id === "veryHard" && !base.veryHard) ||
       (id === "undo" && !history.length) ||
       (!cues.length && ["edit", "solo", "prev", "next"].includes(id));
   }
   for (const b of [...markers, ...swatches, ...shapes])
     b.disabled = !ready || busy || playing;
-  button("go").disabled = !ready || busy || !base.notes.length;
-  button("demo").disabled = !ready || busy || playing || !base.notes.length;
+  button("go").disabled = !ready || busy || !playable.length;
+  button("demo").disabled = !ready || busy || playing || !playable.length;
   set(
     "go",
     !ready || busy
@@ -377,13 +391,20 @@ function choose(i: number) {
   index = (i + cues.length) % cues.length;
   idle();
 }
+function changeCues(next: Cue[]) {
+  cues = next;
+  base = updateLayout(base, level, {
+    notes: layoutOf(base, level).notes,
+    auroraCues: cues,
+  });
+}
 function change(patch: Partial<Cue>, save = true) {
   if (playing || busy) return;
   if (save) {
     history.push(structuredClone(cues));
     if (history.length > 80) history.shift();
   }
-  cues = cues.map((c, i) => (i === index ? { ...c, ...patch } : c));
+  changeCues(cues.map((c, i) => (i === index ? { ...c, ...patch } : c)));
   songs.changed();
   editor.reset();
   rebuild();
@@ -585,7 +606,9 @@ function finish() {
               (mean > 0 ? "遅め" : "早め")) +
           "。" +
           (training ? "区間練習の結果です。" : "")
-      : "「お手本」でキーを押す位置を確認できます。",
+      : training
+        ? "区間練習が終了しました。記録には残りません。"
+        : "「お手本」でキーを押す位置を確認できます。",
   );
 }
 async function run(
@@ -608,6 +631,12 @@ async function run(
   training = practice !== undefined || edit;
   const center = practice ?? cue()?.time ?? 0;
   start = fromEditor ? center : training ? Math.max(0, center - 1800) : 0;
+  // Keep the head of any hold that contributes to the practice window.
+  if (training && !fromEditor) {
+    for (const n of playable)
+      if (n.time < start && n.time + n.duration >= center - 1000)
+        start = n.time;
+  }
   end =
     (fromEditor
       ? Math.min(duration, start + 4000)
@@ -616,7 +645,7 @@ async function run(
         : duration) + tail;
   // Extend the cut for holds that start inside the selected interval.
   const cut = end - tail;
-  for (const n of base.notes)
+  for (const n of playable)
     if (n.time >= start && n.time <= cut && n.type === "Long")
       end = Math.max(end, n.time + n.duration + tail);
   const offset = Math.max(
@@ -702,10 +731,30 @@ $("live").onclick = () => {
   idle();
 };
 $("edit").onclick = () => choose(index);
-function difficulty(next: Difficulty) {
-  level = next === "solo" && !cues.length ? "full" : next;
+function difficulty(next: Difficulty, fresh = false, keepMode = false) {
+  const previous = level;
+  level =
+    (next === "solo" && !base.auroraCues.length) ||
+    (next === "veryHard" && !base.veryHard)
+      ? "full"
+      : next;
+  if (fresh || (level === "veryHard") !== (previous === "veryHard")) {
+    const lastTime = keepMode ? cue()?.time : undefined;
+    cues = layoutOf(base, level).auroraCues;
+    index = Math.max(
+      0,
+      cues.findIndex((c) => c.time === lastTime),
+    );
+    history = [];
+    if (!cues.length) edit = false;
+    editor.reset();
+    skyEditor.reset();
+    markersForChart();
+  }
   solo = level === "solo";
-  records.select(songKey, current(), level);
+  playable = playNotes(base, level);
+  showLevel(playable, base.metadata.title + "　·　" + levels[level], duration);
+  records.select(songKey, base, level);
 }
 for (const l of Object.keys(levels) as Difficulty[])
   $(l).onclick = () => {
@@ -721,7 +770,7 @@ $("undo").onclick = () => {
       (e, i) => JSON.stringify(e) !== JSON.stringify(prev[i]),
     );
     if (i >= 0) index = i;
-    cues = prev;
+    changeCues(prev);
     songs.changed();
     editor.reset();
     idle("直前の変更を戻しました。");
@@ -735,11 +784,13 @@ field("strength").oninput = () => {
 field("strength").onchange = () => {
   sliding = false;
 };
-const current = () => ({ ...base, auroraCues: cues });
+// Editors see the selected layout. Exports, drafts and replays always use
+// the complete document so editing one chart cannot overwrite the other.
+const current = () => ({ ...base, ...layoutOf(base, level), auroraCues: cues });
 function saveChart() {
   let text: string;
   try {
-    text = serializeChart(current());
+    text = serializeChart(base);
   } catch (e) {
     return (e as Error).message;
   }
@@ -758,11 +809,21 @@ function saveChart() {
 }
 const editor = chartEditor({
   get: current,
+  advanced: () => level === "veryHard",
+  duplicate() {
+    if (base.veryHard || !base.notes.length) return;
+    const next = { ...base, veryHard: structuredClone(layoutOf(base, "full")) };
+    serializeChart(next);
+    base = next;
+    difficulty("veryHard");
+    songs.changed();
+    idle();
+  },
   wave: () => wave,
   transport,
   export: saveChart,
   apply(c) {
-    base = c;
+    base = updateLayout(base, level, c);
     cues = c.auroraCues;
     songs.changed();
     skyEditor.reset();
@@ -780,14 +841,14 @@ const editor = chartEditor({
   play(ms) {
     fromEditor = true;
     edit = false;
-    difficulty("full");
+    difficulty(level === "veryHard" ? "veryHard" : "full");
     void run(false, ms);
   },
 });
 $("save").onclick = () => notice(saveChart());
 $("chartEdit").onclick = () => {
   edit = false;
-  difficulty("full");
+  difficulty(level === "veryHard" ? "veryHard" : "full");
   idle();
   editor.open();
 };
@@ -797,7 +858,7 @@ const skyEditor = backdrop({
   transport,
   save: saveChart,
   apply(points) {
-    const c = current();
+    const c = { ...base };
     if (points === undefined) delete c.background;
     else c.background = points;
     base = c;
@@ -813,7 +874,7 @@ $("skyEdit").onclick = () => {
 };
 
 const songs = setlist({
-  get: () => ({ chart: current(), audio, key: songKey, name: songName, level }),
+  get: () => ({ chart: base, audio, key: songKey, name: songName, level }),
   transport,
   notice,
   edit: () => editor.open(),
@@ -832,23 +893,12 @@ const songs = setlist({
     duration = c.chartEndTime;
     wave = nextWave;
     map = nextMap;
-    index = keepMode
-      ? Math.max(
-          0,
-          c.auroraCues.findIndex((n) => n.time === cue()?.time),
-        )
-      : 0;
-    cues = c.auroraCues;
-    edit = keepMode && edit && !!cues.length;
+    edit = keepMode && edit;
     songKey = key;
     songName = name;
-    difficulty(next);
-    history = [];
-    skyEditor.reset();
-    editor.reset();
-    markersForChart();
+    difficulty(next, true, keepMode);
     idle(
-      c.notes.length
+      playable.length
         ? "譜面を読み込みました。"
         : "新規譜面です。「譜面を編集」でノーツを配置できます。",
     );

@@ -29,7 +29,7 @@ for (const [chart, counts] of [
   [night, [11, 52, 83]],
 ]) {
   test(
-    chart.metadata.title + " has three playable, deterministic arrangements",
+    chart.metadata.title + " has three playable arrangements of its base chart",
     () => {
       for (const [i, level] of ["solo", "normal", "full"].entries()) {
         const notes = arrange(chart.notes, level);
