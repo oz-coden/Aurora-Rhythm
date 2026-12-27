@@ -42,6 +42,13 @@ import fs from "node:fs";
             ),
           ),
       );
+    await p.addInitScript(() => {
+      const original = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        window.schedule = { clock: this.context, anchor: args[0] };
+        return original.apply(this, args);
+      };
+    });
     await p.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
     await ready();
     await q("#demo").click();
@@ -93,7 +100,32 @@ import fs from "node:fs";
     await q("#solo").click();
     await q("#go").click();
     await playing();
-    await p.waitForTimeout(340);
+    // Deliver the first strike only after a miss has already been drawn.
+    await p.waitForSelector("#stones .miss");
+    await p.evaluate(() => {
+      const { clock, anchor } = window.schedule;
+      const stamp = clock.getOutputTimestamp();
+      const target =
+        stamp.performanceTime + (anchor + 2 - stamp.contextTime) * 1000;
+      for (const [type, timeStamp] of [
+        ["keydown", target],
+        ["keyup", target + 55],
+      ]) {
+        const e = new KeyboardEvent(type, {
+          code: "Space",
+          bubbles: true,
+          cancelable: true,
+        });
+        Object.defineProperty(e, "timeStamp", { value: timeStamp });
+        window.dispatchEvent(e);
+      }
+    });
+    await p.waitForFunction(
+      () => document.querySelector("#score").textContent === "0125000",
+    );
+    assert.equal((await vals())[2], "1 / 8");
+    assert.equal(await q("#stones .hit").count(), 1);
+    console.log("Late input updates score and markers PASS");
     await p.keyboard.press("Escape");
     await ready();
     console.log("Escape", await vals());

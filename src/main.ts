@@ -83,6 +83,7 @@ const clock = (ms: number) =>
 let notes = base.notes,
   gateTotal = 0,
   rendered = -1;
+let renderedLog: Result["hits"] | undefined;
 function rebuild() {
   cueByTime = new Map(cues.map((c) => [c.time, c]));
   notes = excerpt(base.notes, start, end, solo).map((n) =>
@@ -338,7 +339,10 @@ function renderScore(r: Result) {
     const txt = String(r.counts[i]);
     if (g.textContent !== txt) g.textContent = txt;
   });
-  if (rendered === r.hits.length) return;
+  // Replaying a delayed input can replace a miss with a hit without changing
+  // the number of judgments. A replay always has a new event array.
+  if (renderedLog === r.hits && rendered === r.hits.length) return;
+  renderedLog = r.hits;
   rendered = r.hits.length;
   let got = 0;
   const gates = new Map(
