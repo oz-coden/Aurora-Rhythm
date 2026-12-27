@@ -1,8 +1,32 @@
 // Cached landscape and a moving curtain of light. Only the notes and the
 // judgment line occupy the WebGL playfield. These layers never mask them.
 import { mix } from "./light.ts";
-import type { Cue } from "./rules.ts";
+import type { BackgroundPoint, Cue } from "./rules.ts";
 export type Pulse = { cue: Cue; age: number; grade: number };
+export function scheduled(
+  points: BackgroundPoint[] | undefined,
+  ms: number,
+): Pulse[] {
+  const result: Pulse[] = [];
+  if (!points) return result;
+  for (let i = points.length - 1; i >= 0 && result.length < 8; i--) {
+    const p = points[i],
+      age = ms - p.time;
+    if (age > 1600) break;
+    if (age >= 0 && p.shape)
+      result.push({
+        cue: {
+          time: p.time,
+          color: p.color,
+          shape: p.shape,
+          strength: p.strength ?? 72,
+        },
+        age,
+        grade: 0,
+      });
+  }
+  return result;
+}
 function layer(w: number, h: number) {
   const c = document.createElement("canvas");
   c.width = w;
@@ -35,14 +59,20 @@ export class Sky {
   private h = 0;
   private last = -1;
   private curtain = layer(10, 240);
-  constructor(private canvas: HTMLCanvasElement) {
+  private canvas: HTMLCanvasElement;
+  private embedded: boolean;
+  constructor(canvas: HTMLCanvasElement, embedded = false) {
+    this.canvas = canvas;
+    this.embedded = embedded;
     this.ctx = canvas.getContext("2d")!;
     this.resize();
   }
   resize() {
-    const q = Math.min(1.45, devicePixelRatio, 1860 / innerWidth);
-    const w = (this.w = this.canvas.width = Math.round(innerWidth * q)),
-      h = (this.h = this.canvas.height = Math.round(innerHeight * q));
+    const width = this.embedded ? this.canvas.clientWidth : innerWidth,
+      height = this.embedded ? this.canvas.clientHeight : innerHeight;
+    const q = Math.min(1.45, devicePixelRatio, 1860 / width);
+    const w = (this.w = this.canvas.width = Math.round(width * q)),
+      h = (this.h = this.canvas.height = Math.round(height * q));
     const c = (this.base = layer(w, h)),
       m = (this.ridge = layer(w, h));
     this.last = -1;

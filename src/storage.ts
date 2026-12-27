@@ -1,0 +1,164 @@
+import { collect, type Take, type Records } from "./performance.ts";
+export type Settings = {
+  volume: number;
+  offset: number;
+  calm: boolean;
+  effects: boolean;
+};
+const prefKey = "aurora.settings.1";
+export function loadSettings(defaults: Settings): Settings {
+  try {
+    const saved = JSON.parse(localStorage.getItem(prefKey) ?? "null");
+    if (
+      saved &&
+      Number.isInteger(saved.volume) &&
+      saved.volume >= 0 &&
+      saved.volume <= 100 &&
+      Number.isInteger(saved.offset) &&
+      Math.abs(saved.offset) <= 200 &&
+      typeof saved.effects === "boolean" &&
+      typeof saved.calm === "boolean"
+    ) {
+      return saved;
+    }
+  } catch {}
+  return defaults;
+}
+export function saveSettings(s: Settings) {
+  try {
+    localStorage.setItem(prefKey, JSON.stringify(s));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export type Draft = {
+  id: string;
+  title: string;
+  updated: number;
+  chart: string;
+  song: string;
+  filename: string;
+};
+export type DraftInfo = Omit<Draft, "chart">;
+let opening: Promise<IDBDatabase> | undefined;
+function open() {
+  return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open("aurora.rhythm", 2);
+    r.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) {
+        r.result.createObjectStore("takes");
+        r.result.createObjectStore("drafts");
+      }
+      r.transaction!.objectStore("drafts").createIndex("setlist", [
+        "updated",
+        "title",
+        "filename",
+        "song",
+      ]);
+    };
+    r.onsuccess = () => {
+      r.result.onversionchange = () => {
+        r.result.close();
+        opening = undefined;
+      };
+      resolve(r.result);
+    };
+    r.onerror = r.onblocked = () => reject(Error("保存領域に接続できません。"));
+  }));
+}
+// Resolve on commit, not request success (quota errors may arrive at commit).
+async function transaction<T>(
+  store: "takes" | "drafts",
+  mode: IDBTransactionMode,
+  work: (s: IDBObjectStore, answer: (v: T) => void) => void,
+) {
+  const db = await open();
+  return new Promise<T>((resolve, reject) => {
+    const tx = db.transaction(store, mode);
+    let reply: T;
+    tx.oncomplete = () => resolve(reply);
+    tx.onabort = () => reject(tx.error ?? Error("保存できません。"));
+    work(tx.objectStore(store), (value) => {
+      reply = value;
+    });
+  });
+}
+// Open just the index keys when listing drafts. Several long charts can
+// otherwise bring tens of megabytes into memory on each song change.
+export function drafts() {
+  return transaction<DraftInfo[]>("drafts", "readonly", (s, answer) => {
+    const list: DraftInfo[] = [];
+    const r = s.index("setlist").openKeyCursor(null, "prev");
+    r.onsuccess = () => {
+      const cursor = r.result;
+      if (!cursor) {
+        answer(list);
+        return;
+      }
+      const id = cursor.primaryKey;
+      const [updated, title, filename, song] = cursor.key as IDBValidKey[];
+      if (
+        typeof updated === "number" &&
+        typeof id === "string" &&
+        typeof song === "string" &&
+        typeof filename === "string" &&
+        typeof title === "string"
+      )
+        list.push({ updated, id, song, filename, title });
+      cursor.continue();
+    };
+  });
+}
+export async function readDraft(info: DraftInfo) {
+  const d = await transaction<Draft | undefined>(
+    "drafts",
+    "readonly",
+    (s, answer) => {
+      const r = s.get(info.id);
+      r.onsuccess = () => answer(r.result);
+    },
+  );
+  if (
+    !d ||
+    d.song !== info.song ||
+    d.updated !== info.updated ||
+    typeof d.chart !== "string"
+  )
+    throw Error("下書きが変更されています。選曲を開き直してください。");
+  return d;
+}
+export const storeDraft = (d: Draft) =>
+  transaction<void>("drafts", "readwrite", (s) => {
+    s.put(d, d.id);
+  });
+export const removeDraft = (id: string) =>
+  transaction<void>("drafts", "readwrite", (s) => {
+    s.delete(id);
+  });
+export function getRecords(id: string) {
+  return transaction<Records | undefined>("takes", "readonly", (s, answer) => {
+    const r = s.get(id);
+    r.onsuccess = () => answer(r.result);
+  });
+}
+export function saveTake(
+  id: string,
+  take: Take,
+  check: (entry: Take) => boolean,
+  retained?: Records,
+) {
+  // Read and compare inside the write transaction so that a slower tab
+  // cannot overwrite a better score with stale results.
+  return transaction<Records>("takes", "readwrite", (s, answer) => {
+    const r = s.get(id);
+    r.onsuccess = () => {
+      const dbBest = check(r.result?.best) ? r.result : undefined;
+      const prior = retained ? collect(dbBest, retained.best) : dbBest;
+      const records = collect(prior, take);
+      s.put(records, id);
+      answer(records);
+    };
+  });
+}

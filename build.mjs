@@ -14,6 +14,10 @@ const result = await build({
   legalComments: "eof",
   define: {
     SAMPLE: chart,
+    SECOND: read("assets/NightCurrent.arc"),
+    SECOND_AUDIO: JSON.stringify(
+      readFileSync("assets/NightCurrent.mp3").toString("base64"),
+    ),
     MUSIC: JSON.stringify(
       readFileSync("assets/Afterglow.mp3").toString("base64"),
     ),

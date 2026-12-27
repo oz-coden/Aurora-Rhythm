@@ -20,6 +20,13 @@ export type TimingPoint = {
   bpm: number;
   speedMultiplier: number;
 };
+export type BackgroundPoint = {
+  time: number;
+  color: string;
+  fade: number;
+  shape?: Cue["shape"];
+  strength?: number;
+};
 export type Chart = {
   formatVersion: 2;
   metadata: { title: string; baseBpm: number; targetAudio?: string };
@@ -27,6 +34,7 @@ export type Chart = {
   notes: Note[];
   chartEndTime: number;
   auroraCues: Cue[];
+  background?: BackgroundPoint[];
 };
 export type Input = { at: number; key: string; down: boolean };
 export const keys: Record<string, number> = {
