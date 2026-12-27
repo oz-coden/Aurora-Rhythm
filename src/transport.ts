@@ -1,4 +1,10 @@
-import { songTime } from "./audio-clock.ts";
+import type {
+  Game,
+  AssetHandle,
+  AudioPlayback,
+  TimeMapping,
+} from "@simpludify/web";
+export type Track = AssetHandle<"audio">;
 import { maxDuration } from "./chart.ts";
 export function waveform(buffer: AudioBuffer, lengthMs: number) {
   const channel = buffer.getChannelData(0);
@@ -19,101 +25,97 @@ export function waveform(buffer: AudioBuffer, lengthMs: number) {
 }
 
 export class Transport {
-  private ctx?: AudioContext;
-  private src?: AudioBufferSourceNode;
-  private buffer?: AudioBuffer;
-  private sample?: AudioBuffer;
-  private output?: GainNode;
-  private start = 0;
-  private anchor = 0;
+  private buffer?: Track;
+  private sample?: Track;
+  private voice?: AudioPlayback;
+  private mapping?: TimeMapping;
   private generation = 0;
   constructor(
+    private game: Game,
     private data: string,
     private level: number,
   ) {}
   levelTo(value: number) {
     this.level = value;
-    if (this.output) this.output.gain.value = value;
+    if (this.voice) this.voice.volume = value;
   }
   async decode(file: File) {
     if (file.size > 64 * 1024 * 1024 || !file.size)
       throw Error("音源は64 MB以内のファイルを選んでください。");
-    const ctx = (this.ctx ??= new AudioContext({ latencyHint: "interactive" }));
-    const data = await file.arrayBuffer();
-    const decoded = await ctx.decodeAudioData(data).catch(() => {
-      throw Error("音源を開けません。再生可能な MP3 や WAV を選んでください。");
-    });
-    if (decoded.duration < 0.5 || decoded.duration * 1000 > maxDuration)
-      throw Error("音源の長さは0.5秒～10分にしてください。");
-    return decoded;
+    const url = URL.createObjectURL(file);
+    let h: Track | undefined;
+    try {
+      h = this.game.assets.load({ kind: "audio", url });
+      await h.ready;
+      if (h.status !== "ready" || !h.value)
+        throw Error(
+          "音源を開けません。再生可能な MP3 や WAV を選んでください。",
+        );
+      if (h.value.duration < 0.5 || h.value.duration * 1000 > maxDuration)
+        throw Error("音源の長さは0.5秒～10分にしてください。");
+      return h;
+    } catch (error) {
+      h?.release();
+      throw error;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
   }
-  select(buffer?: AudioBuffer) {
+  select(buffer?: Track) {
     this.stop();
+    if (this.buffer !== buffer) this.buffer?.release();
     this.buffer = buffer;
   }
   async play(from: number, until: number, leadMs: number) {
     this.stop();
     const id = this.generation;
-    const c = (this.ctx ??= new AudioContext({ latencyHint: "interactive" }));
-    await c.resume();
+    const enabled = await this.game.audio.unlock();
     if (id !== this.generation) return false;
-    if (!this.buffer && !this.sample)
-      this.sample = await c.decodeAudioData(
-        Uint8Array.from(atob(this.data), (s) => s.charCodeAt(0)).buffer,
-      );
+    if (!enabled) throw Error("audio");
+    const audio =
+      this.buffer ??
+      (this.sample ??= this.game.assets.load({
+        kind: "audio",
+        url: "data:audio/mpeg;base64," + this.data,
+      }));
+    await audio.ready;
     if (id !== this.generation) return false;
-    if (c.state !== "running") throw Error("audio");
-    const src = (this.src = c.createBufferSource());
-    src.buffer = this.buffer ?? this.sample!;
-    const g = (this.output = c.createGain());
-    g.gain.value = this.level;
-    const fade = c.createGain();
-    src.connect(g);
-    g.connect(fade);
-    fade.connect(c.destination);
-    this.anchor = c.currentTime + leadMs / 1000;
-    this.start = from;
-    const dur = Math.min(
-      (until - from) / 1000,
-      src.buffer.duration - from / 1000,
-    );
-    fade.gain.setValueAtTime(0, this.anchor);
-    fade.gain.linearRampToValueAtTime(
-      1,
-      this.anchor + Math.min(dur / 3, 0.015),
-    );
-    fade.gain.setValueAtTime(1, this.anchor + dur - Math.min(dur / 3, 0.08));
-    fade.gain.linearRampToValueAtTime(0, this.anchor + dur);
-    src.onended = () => {
-      src.disconnect();
-      fade.disconnect();
-      g.disconnect();
-    };
-    src.start(this.anchor, from / 1000, dur);
+    if (audio.status !== "ready" || !audio.value) throw Error("audio");
+    const voice = (this.voice = this.game.audio.play(audio, {
+      group: "music",
+      owner: this.game.engine.scene,
+      delay: leadMs / 1000,
+      offset: from / 1000,
+      duration: (until - from) / 1000,
+      volume: this.level,
+    }));
+    const start = await voice.scheduled;
+    if (id !== this.generation) return false;
+    if (!start) throw Error("audio");
+    this.mapping = start;
     return true;
   }
-  time(ms = performance.now()) {
-    const c = this.ctx!;
-    return songTime(
-      { offsetMs: this.start, startSeconds: this.anchor },
-      ms,
-      { contextTime: c.currentTime, performanceTime: performance.now() },
-      c.getOutputTimestamp?.(),
-    );
+  time(sourceSeconds = performance.now() / 1000) {
+    // The last segment also covers the short judgement tail after natural end.
+    const fresh = this.voice?.timeline;
+    if (fresh) this.mapping = fresh;
+    return this.mapping!.at(sourceSeconds) * 1000;
   }
   get active() {
-    return this.ctx?.state === "running";
+    return (
+      !!this.mapping &&
+      this.game.audio.state === "running" &&
+      (this.voice?.state === "playing" || this.voice?.state === "ended")
+    );
   }
   stop() {
     this.generation++;
-    this.src?.stop();
-    this.src?.disconnect();
-    this.output?.disconnect();
-    this.src = undefined;
-    this.output = undefined;
+    this.voice?.stop();
+    this.mapping = this.voice = undefined;
   }
   dispose() {
     this.stop();
-    void this.ctx?.close().catch(() => {});
+    this.buffer?.release();
+    this.sample?.release();
   }
 }

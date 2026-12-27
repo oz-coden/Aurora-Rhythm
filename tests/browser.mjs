@@ -117,7 +117,7 @@ import fs from "node:fs";
           cancelable: true,
         });
         Object.defineProperty(e, "timeStamp", { value: timeStamp });
-        window.dispatchEvent(e);
+        document.querySelector(".simpludify").dispatchEvent(e);
       }
     });
     await p.waitForFunction(

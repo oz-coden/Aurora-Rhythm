@@ -1,5 +1,7 @@
 # Aurora Rhythm
 
+このブランチは [Simpludify の時刻 API](docs/simpludify.md) を試す開発版です。通常版は [main](https://github.com/oz-coden/Aurora-Rhythm/tree/main) にあります。
+
 曲の節目で空の色が変わり、演奏に合わせて光の波・雨・花が重なるリズムゲーム。Simpludify と TypeScript で動きます。PC のキーボードで演奏でき、音源に合わせてノーツと演出を編集できます。
 
 ## 遊ぶ
@@ -22,10 +24,20 @@
 
 ## 開発
 
-Node.js 24 と npm を使います。ルートの `index.html` はビルド用テンプレートです。
+Node.js 24 と npm を使います。ルートの `index.html` はビルド用テンプレートです。未公開の API を使うため、別のディレクトリに検証対象の SDK を用意します。以下はこのリポジトリのルートから実行する例です。
+
+```sh
+git clone --no-checkout https://github.com/oz-coden/Simpludify.git ../Simpludify-clock-test
+git -C ../Simpludify-clock-test checkout --detach fa0d618e5a29eed5200d3900ba949ce6c34e4057
+npm --prefix ../Simpludify-clock-test ci
+npm --prefix ../Simpludify-clock-test run pack:packages
+```
+
+続いて SDK のローカル配布物を取り込みます。`sdk:preview` は通常版の依存関係の記録を維持し、作業ディレクトリ内のインストールだけを差し替えます。`npm ci` の後には毎回実行してください。
 
 ```sh
 npm ci
+npm run sdk:preview -- ../Simpludify-clock-test/test-results/packages
 npm run check
 npm test
 npm run build
@@ -47,7 +59,7 @@ npm run test:browser
 | [src](src) | 演奏、描画、譜面編集、音声再生 |
 | [assets](assets) | デモ音源、譜面、波形 |
 | [docs/game.md](docs/game.md) | 操作・判定・譜面仕様と互換範囲 |
-| [docs/simpludify.md](docs/simpludify.md) | エンジンとゲームの分担、共通化の候補 |
+| [docs/simpludify.md](docs/simpludify.md) | エンジンとゲームの分担、時刻の換算と検証範囲 |
 | [legacy/unity](legacy/unity) | Unity 6000.3.9f1 版のプロジェクト。Unity Hub ではこのディレクトリを開きます |
 
 使用ライブラリの表示はゲーム内の設定から確認できます。`@pixi/colord` のライセンスは [Simpludify の third-party ディレクトリ](https://github.com/oz-coden/Simpludify/blob/ef7e25ee7384874b57643718ea5c6e0fb8cc7c73/third-party/colord/LICENSE.md) にある表示を使用しています。

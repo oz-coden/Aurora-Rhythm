@@ -3,7 +3,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { auto, createJudge, score } from "../src/rules.ts";
 import { normalize, parseChart, emptyChart, editNote } from "../src/chart.ts";
-import { songTime } from "../src/audio-clock.ts";
+import {
+  ActionController,
+  Action,
+  Engine,
+  KeyCode,
+  TimeMapping,
+  defineActions,
+} from "@simpludify/core";
 import { timelineMap } from "../src/timing.ts";
 const unity = readFileSync("legacy/unity/test_chart.arc", "utf8");
 const chart = parseChart(unity, 6000);
@@ -72,28 +79,14 @@ test("segment scroll is continuous, seeking and grid snapping honor the current 
   assert.equal(map.snap(1240, 1), 1250);
   assert.equal(map.snap(1740, 2), 1750);
 });
-test("event time is independent of callback delay, with stale output fallback", () => {
-  const anchor = { offsetMs: 1800, startSeconds: 3 };
+test("replayed times on the same playback segment ignore callback delay", () => {
   for (const delay of [0, 120, 230]) {
-    assert.equal(
-      songTime(
-        anchor,
-        1210,
-        { contextTime: 4.1, performanceTime: 1210 + delay },
-        { contextTime: 4, performanceTime: 1200 },
-      ),
-      2810,
-    );
+    const mapping = new TimeMapping({
+      sourceTime: 1.2 + delay / 1000,
+      localTime: 2.8 + delay / 1000,
+    });
+    assert.equal(Math.round(mapping.at(1.21) * 1000), 2810);
   }
-  assert.equal(
-    songTime(
-      anchor,
-      1210,
-      { contextTime: 4.5, performanceTime: 1700 },
-      { contextTime: 1, performanceTime: 1050 },
-    ),
-    2810,
-  );
 });
 test("late and unordered events, a rewind and altered frame cadence match offline scoring", () => {
   const log = auto(sample.notes),
@@ -118,28 +111,39 @@ test("ten minute stream and repeated same-lane taps shorter than 88ms", () => {
   assert.equal(result.max, notes.length);
   assert.equal(result.points, 1000000);
 });
-import { InputEdges } from "../src/input-edges.ts";
 import { serializeChart } from "../src/chart.ts";
 test("two pointers, a physical key and repeats retain only first-down and last-up timestamps", () => {
-  const edges = new InputEdges();
-  assert.deepEqual(edges.change("Space", "keyboard", true, 100), {
-    key: "Space",
-    down: true,
-    stamp: 100,
+  const engine = new Engine();
+  const pad = defineActions({ Space: Action.button() });
+  const controls = new ActionController(pad, {
+    input: engine.input,
+    scene: engine.scene,
+    bindings: { Space: { keys: [KeyCode.Space, KeyCode.ShiftLeft] } },
   });
-  assert.equal(edges.change("Space", "keyboard", true, 102), undefined);
-  assert.equal(edges.change("Space", "p1", true, 104), undefined);
-  assert.equal(edges.change("Space", "p2", true, 105), undefined);
-  assert.equal(edges.change("Space", "keyboard", false, 107), undefined);
-  assert.equal(edges.change("Space", "p2", false, 108), undefined);
-  assert.deepEqual(edges.change("Space", "p1", false, 111), {
-    key: "Space",
-    down: false,
-    stamp: 111,
-  });
-  edges.change("Space", "p1", true, 137);
-  edges.clear();
-  assert.equal(edges.change("Space", "p1", false, 138), undefined);
+  const keyboard = engine.input.createKeyboardSource();
+  const a = controls.createSource(),
+    b = controls.createSource();
+  engine.step(0);
+  keyboard.set(KeyCode.Space, true, 0.1);
+  keyboard.set(KeyCode.Space, true, 0.102);
+  a.set(pad.Space, true, 0.104);
+  b.set(pad.Space, true, 0.105);
+  keyboard.set(KeyCode.ShiftLeft, true, 0.106);
+  keyboard.set(KeyCode.Space, false, 0.107);
+  b.set(pad.Space, false, 0.108);
+  keyboard.set(KeyCode.ShiftLeft, false, 0.109);
+  a.set(pad.Space, false, 0.111);
+  a.dispose();
+  b.dispose();
+  engine.step(0.016);
+  assert.deepEqual(
+    controls.events.map((e) => [e.action.name, e.down, e.time]),
+    [
+      ["Space", true, 0.1],
+      ["Space", false, 0.111],
+    ],
+  );
+  engine.dispose();
 });
 test("missing legacy end uses audio, saved data round-trips and unrenderable bursts fail early", () => {
   const c = normalize({ ...JSON.parse(unity), chartEndTime: 0 }, 6010);
