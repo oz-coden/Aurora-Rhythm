@@ -1,0 +1,894 @@
+import { InputEdges } from "./input-edges.ts";
+import { emptyChart, maxBytes, parseChart, serializeChart } from "./chart.ts";
+import { chartEditor } from "./editor.ts";
+import { timelineMap } from "./timing.ts";
+import { Game } from "@simpludify/web";
+import {
+  label,
+  createJudge,
+  auto,
+  keys,
+  excerpt,
+  type Chart,
+  type Cue,
+  type Result,
+} from "./rules.ts";
+import { colors, forms, skyColor } from "./light.ts";
+import { Sky, type Pulse } from "./sky.ts";
+import { Transport, waveform } from "./transport.ts";
+import { highway } from "./board.ts";
+declare const MUSIC: string, SAMPLE: Chart, PEAKS: number[];
+let base = SAMPLE,
+  duration = base.chartEndTime,
+  wave = PEAKS;
+let map = timelineMap(base.timingPoints),
+  audio: AudioBuffer | undefined,
+  dirty = false,
+  fromEditor = false;
+let judge = createJudge(base.notes);
+let cueByTime = new Map<number, Cue>();
+const tail = 450;
+const edges = new InputEdges();
+const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
+  document.getElementById(id) as T;
+const all = (q: string) =>
+  Array.from(document.querySelectorAll<HTMLElement>(q));
+const set = (id: string, text: string) => {
+  if ($(id).textContent !== text) $(id).textContent = text;
+};
+const button = (id: string) => $<HTMLButtonElement>(id);
+const field = (id: string) => $<HTMLInputElement>(id);
+const selected = (b: HTMLElement, chosen: boolean) =>
+  b.setAttribute("aria-pressed", String(chosen));
+const caps = all("#keycaps button"),
+  grades = all("#grades b");
+const game = new Game({
+  parent: $("board"),
+  resolution: { width: 640, height: 720 },
+  pixelRatio: Math.min(devicePixelRatio, 1.5),
+});
+game.element.setAttribute(
+  "aria-label",
+  "演奏面。Space は左右の光を同時に演奏。Esc で中断。",
+);
+let draw: ReturnType<typeof highway>;
+const sky = new Sky($("sky"));
+const transport = new Transport(MUSIC, Number(field("volume").value) / 100);
+let cues = structuredClone(base.auroraCues),
+  index = 0;
+let solo = false,
+  edit = false,
+  playing = false,
+  busy = false,
+  demo = false,
+  training = false,
+  ready = false;
+let start = 0,
+  end = duration,
+  t = 0,
+  correction = 0,
+  viewTime = 0,
+  ends = false;
+let history: Cue[][] = [];
+const calm = field("calm"),
+  fx = field("effects");
+calm.checked = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const notice = (v: string) => set("hint", v);
+const cue = () => cues[index];
+const pressColor = ["#88ffda", "#ffe19d", "#cac0ff", "#ff9bb3"];
+const clock = (ms: number) =>
+  [Math.floor(Math.max(0, ms) / 60000), Math.floor(Math.max(0, ms) / 1000) % 60]
+    .map((v) => String(v).padStart(2, "0"))
+    .join(":");
+let notes = base.notes,
+  gateTotal = 0,
+  rendered = -1;
+let renderedLog: Result["hits"] | undefined;
+function rebuild() {
+  cueByTime = new Map(cues.map((c) => [c.time, c]));
+  notes = excerpt(base.notes, start, end, solo).map((n) =>
+    n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color },
+  );
+  gateTotal = notes.filter((n) => n.lane === 0).length;
+  edges.clear();
+  judge = createJudge(notes);
+  rendered = -1;
+}
+let markers: HTMLButtonElement[] = [],
+  stones: HTMLElement[] = [];
+function markersForChart() {
+  $("markers").replaceChildren();
+  $("stones").replaceChildren();
+  markers = cues.map((c, i) => {
+    const b = document.createElement("button");
+    b.style.left = (c.time / duration) * 100 + "%";
+    b.title = clock(c.time) + " の光を編集 (" + (i + 1) + ")";
+    b.setAttribute("aria-label", b.title);
+    b.append(document.createElement("i"));
+    b.onclick = () => choose(i);
+    $("markers").append(b);
+    return b;
+  });
+  stones = cues.map(() => {
+    const b = document.createElement("i");
+    $("stones").append(b);
+    return b;
+  });
+}
+const swatches = colors.map((col, i) => {
+  const b = document.createElement("button");
+  const name = [
+    "ミント",
+    "氷色",
+    "空色",
+    "すみれ",
+    "藤色",
+    "桜色",
+    "夕焼け",
+    "金色",
+  ][i];
+  b.title = name;
+  b.setAttribute("aria-label", name);
+  b.style.setProperty("--c", col);
+  b.onclick = () => change({ color: col });
+  $("swatches").append(b);
+  return b;
+});
+const shapes = Object.entries(forms).map(([shape, name]) => {
+  const b = document.createElement("button");
+  b.textContent = name;
+  b.onclick = () => change({ shape: shape as Cue["shape"] });
+  $("shapes").append(b);
+  return b;
+});
+function timeline() {
+  const el = $<HTMLCanvasElement>("wave");
+  const w = (el.width = Math.round(el.clientWidth * 2)),
+    h = (el.height = Math.round(el.clientHeight * 2)),
+    ctx = el.getContext("2d")!;
+  const n = Math.min(wave.length, Math.floor(w / 6));
+  for (let i = 0; i < n; i++) {
+    const y = wave[Math.floor((i * wave.length) / n)] * h * 0.91;
+    ctx.fillStyle = skyColor(cues, (i / n) * duration) + "99";
+    ctx.fillRect(
+      (i * w) / n,
+      (h - y) / 2,
+      Math.max(1, w / n - 2.6),
+      Math.max(1, y),
+    );
+  }
+  markers.forEach((b, i) => {
+    b.style.setProperty("--c", cues[i].color);
+    stones[i].style.setProperty("--c", cues[i].color);
+    b.classList.toggle("current", edit && index === i);
+  });
+}
+let previewStart = -1,
+  previewShown = false;
+function preview() {
+  previewStart = performance.now();
+  previewShown = fx.checked;
+}
+function sync() {
+  document.body.classList.toggle("editing", edit);
+  selected($("live"), !edit);
+  selected($("edit"), edit);
+  selected($("solo"), solo);
+  selected($("full"), !solo);
+  caps.forEach((b, i) => {
+    (b as HTMLButtonElement).disabled = solo && i !== 0 && i !== 7;
+  });
+  set("title", base.metadata.title);
+  $("title").title = base.metadata.title;
+  document.title = "Aurora Rhythm — " + base.metadata.title;
+  set("tempo", base.metadata.baseBpm + " BPM");
+  set("duration", clock(duration));
+  set("trackEnd", clock(duration));
+  if (cues.length) {
+    set("cueTime", clock(cue().time) + " · " + (index + 1) + "/" + cues.length);
+    set("amount", cue().strength + "%");
+    field("strength").value = String(cue().strength);
+  }
+  set("length", (solo ? cues.length : base.notes.length) + " NOTES");
+  set(
+    "guide",
+    solo
+      ? "両端が白い線に重なる瞬間に Space を1回。左右の Shift でも遊べます。"
+      : "中央は S D F と J K L。両端は Space を1回。金色は長押し、幅広はどちらか1鍵。",
+  );
+  swatches.forEach((b, i) => selected(b, colors[i] === cue()?.color));
+  shapes.forEach((b, i) => selected(b, Object.keys(forms)[i] === cue()?.shape));
+  for (const id of [
+    "openTrack",
+    "chartEdit",
+    "edit",
+    "live",
+    "solo",
+    "full",
+    "prev",
+    "next",
+    "save",
+    "load",
+    "settings",
+    "strength",
+    "undo",
+  ]) {
+    button(id).disabled =
+      !ready ||
+      busy ||
+      playing ||
+      (id === "undo" && !history.length) ||
+      (!cues.length && ["edit", "solo", "prev", "next"].includes(id));
+  }
+  for (const b of [...markers, ...swatches, ...shapes])
+    b.disabled = !ready || busy || playing;
+  button("go").disabled = !ready || busy || !base.notes.length;
+  button("demo").disabled = !ready || busy || playing || !base.notes.length;
+  set(
+    "go",
+    !ready || busy
+      ? "準備中…"
+      : playing
+        ? "中断する"
+        : edit
+          ? "区間を試す"
+          : ends
+            ? "もう一度"
+            : "演奏する",
+  );
+  set(
+    "demo",
+    playing ? (demo ? "お手本" : "演奏中") : edit ? "試聴" : "お手本",
+  );
+  set(
+    "modeText",
+    edit
+      ? "LIGHT EDITOR"
+      : playing || ends
+        ? training
+          ? "PRACTICE"
+          : demo
+            ? "AUTOPLAY"
+            : solo
+              ? "AURORA ONLY"
+              : "FULL PLAY"
+        : audio
+          ? "LOCAL TRACK"
+          : "ORIGINAL TRACK  /  01",
+  );
+  set(
+    "trackText",
+    edit
+      ? "波形の印で場面を切り替え"
+      : playing
+        ? "曲に合わせて空の色が変化"
+        : cues.length
+          ? "光の印を選んで演出を編集"
+          : "Space を置くと光を編集できます",
+  );
+  timeline();
+}
+function choose(i: number) {
+  if (playing || busy || !ready) return;
+  if (!cues.length) return;
+  edit = true;
+  index = (i + cues.length) % cues.length;
+  idle();
+}
+function change(patch: Partial<Cue>, save = true) {
+  if (playing || busy) return;
+  if (save) {
+    history.push(structuredClone(cues));
+    if (history.length > 80) history.shift();
+  }
+  cues = cues.map((c, i) => (i === index ? { ...c, ...patch } : c));
+  dirty = true;
+  editor.reset();
+  rebuild();
+  sync();
+  preview();
+  paint(viewTime, true);
+  notice("この場面の光を更新しました。「保存」で譜面を書き出せます。");
+}
+function idle(message = "") {
+  transport.stop();
+  playing = false;
+  ends = false;
+  busy = false;
+  training = false;
+  if (fromEditor) {
+    fromEditor = false;
+    editor.open();
+  }
+  previewStart = -1;
+  previewShown = false;
+  start = 0;
+  end = duration + tail;
+  correction = 0;
+  t = 0;
+  $("retry").hidden = true;
+  document.body.classList.remove("playing");
+  rebuild();
+  sync();
+  notice(
+    message ||
+      (edit
+        ? "試聴でお手本を再生。スイッチで成功時の光を比較できます。"
+        : "お手本で確認できます。Esc で中断。"),
+  );
+  viewTime = edit ? cue().time - 1040 : 660;
+  paint(viewTime, true);
+}
+let previousScore: Result,
+  weak = 0;
+function renderScore(r: Result) {
+  set("score", String(r.points).padStart(7, "0"));
+  set("combo", String(ends ? r.max : r.combo));
+  set("comboLabel", ends ? "MAX COMBO" : "COMBO");
+  set(
+    "scoreHeading",
+    ends
+      ? demo
+        ? "DEMO RESULT"
+        : training
+          ? "PRACTICE RESULT"
+          : "RESULT"
+      : "SCORE",
+  );
+  grades.forEach((g, i) => {
+    const txt = String(r.counts[i]);
+    if (g.textContent !== txt) g.textContent = txt;
+  });
+  // Replaying a delayed input can replace a miss with a hit without changing
+  // the number of judgments. A replay always has a new event array.
+  if (renderedLog === r.hits && rendered === r.hits.length) return;
+  renderedLog = r.hits;
+  rendered = r.hits.length;
+  let got = 0;
+  const gates = new Map(
+    r.hits
+      .filter((h) => notes[h.id].lane === 0 && h.part === "head")
+      .map((h) => [notes[h.id].time, h]),
+  );
+  stones.forEach((b, i) => {
+    const h = gates.get(cues[i].time);
+    const status = h ? (h.g < 3 ? "hit" : "miss") : "";
+    if (b.className !== status) b.className = status;
+    if (status === "hit") got++;
+  });
+  set("got", got + " / " + gateTotal);
+}
+function paint(time: number, still = false) {
+  const chartMs = still ? viewTime : time;
+  const r = judge.at(still ? -2000 : time - correction);
+  previousScore = r;
+  const tint = skyColor(cues, still && edit ? cue().time + 800 : chartMs);
+  document.documentElement.style.setProperty("--hot", tint);
+  const pulses: Pulse[] = [];
+  if (!still && fx.checked)
+    for (let i = r.hits.length - 1; i >= 0; i--) {
+      const hit = r.hits[i];
+      const age = time - correction - hit.at;
+      if (age > 1600) break;
+      if (
+        age < 0 ||
+        hit.g === 3 ||
+        hit.part !== "head" ||
+        notes[hit.id].lane !== 0
+      )
+        continue;
+      const c = cueByTime.get(notes[hit.id].time);
+      if (c) pulses.push({ cue: c, age, grade: hit.g });
+    }
+  if (still && previewShown && fx.checked && edit) {
+    const age = performance.now() - previewStart;
+    if (age <= 1600) pulses.push({ cue: cue(), age, grade: 0 });
+    else previewShown = false;
+  }
+  sky.paint(
+    still ? performance.now() * 0.55 : chartMs,
+    tint,
+    pulses,
+    calm.checked,
+    still || ends,
+  );
+  draw(r, chartMs, tint, solo, calm.checked, map);
+  renderScore(r);
+  const at = still
+    ? edit
+      ? cue().time
+      : 0
+    : Math.min(duration, Math.max(start, time));
+  $("needle").style.left = (at / duration) * 100 + "%";
+  set("position", clock(at));
+  const last = r.hits.at(-1);
+  let msg = "",
+    sub = "";
+  if (ends) {
+    msg = demo
+      ? "AUTOPLAY"
+      : r.max === r.total
+        ? "FULL COMBO"
+        : training
+          ? "PRACTICE"
+          : "FINISH";
+    sub = r.points.toLocaleString("en-US") + " PTS";
+  } else if (!still && time < start) {
+    msg = String(Math.ceil((start - time) / 1000));
+    sub = training || edit ? "PREVIEW" : "READY";
+  } else if (!still && last && time - correction - last.at < 340) {
+    msg = label[last.g];
+    sub =
+      last.dt == null
+        ? last.part === "hold"
+          ? "HOLD"
+          : ""
+        : (last.dt > 0 ? "+" : "") + Math.round(last.dt) + " ms";
+  }
+  set("judge", msg);
+  set("dt", sub);
+  $("judge").style.color = last && !ends ? pressColor[last.g] : "#a2ffe4";
+}
+function finish() {
+  playing = false;
+  ends = true;
+  transport.stop();
+  document.body.classList.remove("playing");
+  sync();
+  paint(end);
+  if (fromEditor) {
+    idle("試奏が終了しました。");
+    return;
+  }
+  if (edit) {
+    idle("区間が終了しました。色や強さを変えてすぐに試せます。");
+    return;
+  }
+  const r = previousScore;
+  if (demo) {
+    notice("お手本が終了しました。「もう一度」で手動演奏できます。");
+    return;
+  }
+  const bad = r.hits
+    .filter((h) => h.g > 0)
+    .sort((a, b) => b.g - a.g || Math.abs(b.dt ?? 0) - Math.abs(a.dt ?? 0))[0];
+  if (bad) {
+    weak = notes[bad.id].time;
+    set("retry", clock(weak) + " 付近を練習する →");
+    $("retry").hidden = false;
+  }
+  const timed = r.hits.filter((e) => e.dt != null && e.g < 3);
+  const mean = timed.reduce((v, h) => v + h.dt!, 0) / Math.max(1, timed.length);
+  notice(
+    timed.length
+      ? "打鍵の平均は " +
+          (Math.abs(mean) < 0.5
+            ? "±0 ms"
+            : Math.abs(Math.round(mean)) +
+              " ms " +
+              (mean > 0 ? "遅め" : "早め")) +
+          "。" +
+          (training ? "区間練習の結果です。" : "")
+      : "「お手本」でキーを押す位置を確認できます。",
+  );
+}
+async function run(automatic: boolean, practice?: number) {
+  if (busy || !ready) return;
+  if (playing) {
+    idle("中断しました。");
+    return;
+  }
+  ends = false;
+  demo = automatic;
+  busy = true;
+  training = practice !== undefined || edit;
+  const center = practice ?? cue()?.time ?? 0;
+  start = fromEditor ? center : training ? Math.max(0, center - 1800) : 0;
+  end =
+    (fromEditor
+      ? Math.min(duration, start + 4000)
+      : training
+        ? Math.min(duration, center + 1800)
+        : duration) + tail;
+  // Extend the cut for holds that start inside the selected interval.
+  const cut = end - tail;
+  for (const n of base.notes)
+    if (n.time >= start && n.time <= cut && n.type === "Long")
+      end = Math.max(end, n.time + n.duration + tail);
+  const offset = Math.max(
+    -200,
+    Math.min(200, Math.round(+field("offset").value || 0)),
+  );
+  correction = demo ? 0 : offset;
+  field("offset").value = String(offset);
+  rebuild();
+  if (demo) judge = createJudge(notes, auto(notes));
+  previewShown = false;
+  $("retry").hidden = true;
+  sync();
+  notice("音源を準備中…");
+  try {
+    const lead = training ? 1250 : 1650;
+    if (!(await transport.play(start, Math.min(duration, end), lead))) return;
+    if (document.hidden) {
+      idle("タブが非表示になったため中断しました。");
+      return;
+    }
+    t = start - lead;
+    playing = true;
+    busy = false;
+    document.body.classList.add("playing");
+    sync();
+    notice(
+      (training ? "区間練習。" : "") +
+        (demo ? "自動演奏中。" : "白い線でキーを押します。") +
+        "Esc で中断。",
+    );
+    game.element.focus({ preventScroll: true });
+    if (matchMedia("(max-width:860px)").matches)
+      document.querySelector(".highway")?.scrollIntoView({ block: "center" });
+  } catch {
+    idle(
+      "音声を開始できませんでした。ブラウザで音声を許可して再試行してください。",
+    );
+  }
+}
+function interrupt() {
+  if (playing || busy) idle("画面が非アクティブになったので中断しました。");
+}
+function push(key: string, down: boolean, stamp: number, source = "keyboard") {
+  if (!playing || demo || (solo && keys[key] !== 0)) return;
+  const edge = edges.change(key, source, down, stamp);
+  if (!edge) return;
+  const at = transport.time(edge.stamp) - correction;
+  if (at >= start - 200 && at < end) judge.add({ key, at, down });
+}
+function keyboard(e: KeyboardEvent) {
+  if (!playing) return;
+  const down = e.type === "keydown";
+  if (e.code === "Escape" && down) {
+    e.preventDefault();
+    idle("中断しました。");
+    return;
+  }
+  if (
+    !Object.hasOwn(keys, e.code) ||
+    (down && (e.isComposing || e.ctrlKey || e.metaKey || e.altKey))
+  )
+    return;
+  if (
+    down &&
+    e.target instanceof HTMLInputElement &&
+    e.target.type === "checkbox" &&
+    e.code === "Space"
+  )
+    return;
+  if (down) e.preventDefault();
+  if (!e.repeat) push(e.code, down, e.timeStamp);
+}
+const dialog = $<HTMLDialogElement>("dialog");
+$("settings").onclick = () => dialog.showModal();
+$("close").onclick = () => dialog.close();
+$("go").onclick = () => void run(false);
+$("demo").onclick = () => void run(true);
+$("retry").onclick = () => void run(false, weak);
+$("live").onclick = () => {
+  edit = false;
+  idle();
+};
+$("edit").onclick = () => choose(index);
+$("solo").onclick = () => {
+  solo = true;
+  idle();
+};
+$("full").onclick = () => {
+  solo = false;
+  idle();
+};
+$("prev").onclick = () => choose(index - 1);
+$("next").onclick = () => choose(index + 1);
+$("undo").onclick = () => {
+  const prev = history.pop();
+  if (prev) {
+    const i = cues.findIndex(
+      (e, i) => JSON.stringify(e) !== JSON.stringify(prev[i]),
+    );
+    if (i >= 0) index = i;
+    cues = prev;
+    dirty = true;
+    editor.reset();
+    idle("直前の変更を戻しました。");
+  }
+};
+let sliding = false;
+field("strength").oninput = () => {
+  change({ strength: +field("strength").value }, !sliding);
+  sliding = true;
+};
+field("strength").onchange = () => {
+  sliding = false;
+};
+const current = () => ({ ...base, auroraCues: cues });
+function saveChart() {
+  let text: string;
+  try {
+    text = serializeChart(current());
+  } catch (e) {
+    return (e as Error).message;
+  }
+  const file = new Blob([text], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(file);
+  a.download =
+    (base.metadata.title.replace(/[^\p{L}\p{N}_. -]/gu, "_").slice(0, 100) ||
+      "Untitled") + ".arc";
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+  dirty = false;
+  return a.download + " を書き出しました。音源は含みません。";
+}
+const editor = chartEditor({
+  get: current,
+  wave: () => wave,
+  transport,
+  export: saveChart,
+  apply(c) {
+    base = c;
+    cues = c.auroraCues;
+    dirty = true;
+    history = [];
+    index = Math.min(index, Math.max(0, cues.length - 1));
+    if (!cues.length) {
+      edit = false;
+      solo = false;
+    }
+    markersForChart();
+    idle(
+      c.notes.length
+        ? "配置を更新しました。タブを閉じる前に .arc を保存してください。"
+        : "「譜面を編集」で最初のノーツを配置してください。",
+    );
+  },
+  play(ms) {
+    fromEditor = true;
+    edit = solo = false;
+    void run(false, ms);
+  },
+});
+$("save").onclick = () => notice(saveChart());
+$("chartEdit").onclick = () => {
+  edit = false;
+  solo = false;
+  idle();
+  editor.open();
+};
+const trackDialog = $<HTMLDialogElement>("tracks"),
+  form = $<HTMLFormElement>("importForm");
+const audioFile = field("audioFile"),
+  chartFile = field("chartFile");
+let loading = false;
+$("openTrack").onclick = () => {
+  form.reset();
+  field("bpm").disabled = false;
+  set(
+    "openHint",
+    "現在の曲　" + base.metadata.title + (dirty ? "（未保存）" : ""),
+  );
+  trackDialog.showModal();
+};
+chartFile.onchange = () => {
+  field("bpm").disabled = !!chartFile.files?.length;
+};
+$("trackClose").onclick = () => trackDialog.close();
+trackDialog.oncancel = (e) => {
+  if (loading) e.preventDefault();
+};
+async function read(file: File, len: number) {
+  if (!file.size || file.size > maxBytes)
+    throw Error("譜面は4 MB以内で選んでください。");
+  return parseChart(await file.text(), len);
+}
+function replaceChart(c: Chart, buffer?: AudioBuffer, keepMode = false) {
+  const nextWave = buffer
+    ? waveform(buffer, c.chartEndTime)
+    : PEAKS.slice(
+        0,
+        Math.ceil((PEAKS.length * c.chartEndTime) / SAMPLE.chartEndTime),
+      );
+  const nextMap = timelineMap(c.timingPoints);
+  transport.select(buffer);
+  audio = buffer;
+  base = c;
+  duration = c.chartEndTime;
+  wave = nextWave;
+  map = nextMap;
+  index = keepMode
+    ? Math.max(
+        0,
+        c.auroraCues.findIndex((n) => n.time === cue()?.time),
+      )
+    : 0;
+  cues = c.auroraCues;
+  edit = keepMode && edit && !!cues.length;
+  solo = false;
+  history = [];
+  dirty = false;
+  editor.reset();
+  markersForChart();
+  idle(
+    c.notes.length
+      ? "譜面を読み込みました。"
+      : "新規譜面です。「譜面を編集」でノーツを配置できます。",
+  );
+}
+const discard = () =>
+  !dirty ||
+  confirm(
+    "未保存の変更を破棄して開きますか？　キャンセルすると今の譜面に戻れます。",
+  );
+async function openFiles(reset = false) {
+  if (loading) return;
+  const song = audioFile.files?.[0],
+    file = chartFile.files?.[0];
+  if (!reset && !song && !file) {
+    set("openHint", "音源か譜面を選んでください。");
+    return;
+  }
+  loading = true;
+  const controls = all("#tracks input, #tracks button") as HTMLInputElement[];
+  for (const item of controls) item.disabled = true;
+  set("openHint", "音源と譜面を確認しています…");
+  try {
+    let buffer: AudioBuffer | undefined,
+      chart = SAMPLE;
+    if (!reset) {
+      buffer = song ? await transport.decode(song) : audio;
+      const len = buffer
+        ? Math.round(buffer.duration * 1000)
+        : SAMPLE.chartEndTime;
+      chart = file
+        ? await read(file, len)
+        : emptyChart(song!.name, +field("bpm").value, len);
+    }
+    if (!discard()) {
+      set("openHint", "今の譜面を保持しました。");
+      return;
+    }
+    replaceChart(chart, buffer);
+    trackDialog.close();
+    if (!chart.notes.length) editor.open();
+  } catch (e) {
+    set("openHint", "読み込めません。" + (e as Error).message);
+  } finally {
+    for (const item of controls) item.disabled = false;
+    field("bpm").disabled = !!chartFile.files?.length;
+    loading = false;
+  }
+}
+form.onsubmit = (e) => {
+  e.preventDefault();
+  void openFiles();
+};
+$("resetSample").onclick = () => void openFiles(true);
+$("load").onclick = () => field("file").click();
+field("file").onchange = async () => {
+  const file = field("file").files?.[0];
+  if (!file) return;
+  field("file").value = "";
+  loading = true;
+  try {
+    const prev = base;
+    const next = await read(
+      file,
+      audio ? Math.round(audio.duration * 1000) : SAMPLE.chartEndTime,
+    );
+    if (playing || busy || !edit || prev !== base || !discard()) return;
+    replaceChart(next, audio, true);
+  } catch (e) {
+    notice("読み込めません。" + (e as Error).message);
+  } finally {
+    loading = false;
+  }
+};
+window.addEventListener("beforeunload", (e) => {
+  if (dirty) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+field("volume").oninput = () => transport.levelTo(+field("volume").value / 100);
+fx.onchange = () => {
+  if (!playing && edit && fx.checked) preview();
+  if (playing) game.element.focus({ preventScroll: true });
+};
+calm.onchange = () => {
+  if (!playing) paint(ends ? end : viewTime, !ends);
+};
+for (const b of caps) {
+  const key = b.dataset.key!;
+  b.addEventListener("pointerdown", (e) => {
+    if (playing) {
+      e.preventDefault();
+      b.setPointerCapture(e.pointerId);
+      push(key, true, e.timeStamp, String(e.pointerId));
+    }
+  });
+  b.addEventListener("pointerup", (e) => {
+    push(key, false, e.timeStamp, String(e.pointerId));
+  });
+  b.addEventListener("pointercancel", (e) =>
+    push(key, false, e.timeStamp, String(e.pointerId)),
+  );
+}
+let previousTick = 0;
+game.scene("play", ({ scene, onUpdate, onDispose, signal }) => {
+  draw = highway(scene, caps);
+  window.addEventListener("blur", interrupt, { signal });
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.hidden) interrupt();
+    },
+    { signal },
+  );
+  window.addEventListener("keydown", keyboard, { signal });
+  window.addEventListener("keyup", keyboard, { signal });
+  window.addEventListener(
+    "resize",
+    () => {
+      sky.resize();
+      timeline();
+      if (ready && !playing) paint(ends ? end : viewTime, !ends);
+    },
+    { signal },
+  );
+  onDispose(() => transport.dispose());
+  onUpdate(() => {
+    if (!ready) return;
+    if (!playing) {
+      const now = performance.now();
+      if (!calm.checked && now - previousTick > (previewShown ? 35 : 86)) {
+        previousTick = now;
+        const pulses: Pulse[] = [];
+        if (edit && previewShown && fx.checked) {
+          if (now - previewStart > 1600) previewShown = false;
+          else pulses.push({ cue: cue(), age: now - previewStart, grade: 0 });
+        }
+        const tint = skyColor(
+          cues,
+          edit ? cue().time + 800 : ends ? end : viewTime,
+        );
+        sky.paint(now * 0.55, tint, pulses, false);
+      }
+      return;
+    }
+    if (!transport.active) {
+      interrupt();
+      return;
+    }
+    t = Math.max(t, transport.time());
+    if (t >= end) {
+      finish();
+      return;
+    }
+    paint(t);
+  });
+});
+window.addEventListener("pagehide", () => game.dispose(), { once: true });
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted) location.reload();
+});
+game
+  .run("play")
+  .then(() => {
+    ready = true;
+    markersForChart();
+    idle();
+  })
+  .catch((e) => {
+    notice("起動できません。PC 版 Chrome で開き直してください。");
+    console.error(e);
+    game.dispose();
+  });

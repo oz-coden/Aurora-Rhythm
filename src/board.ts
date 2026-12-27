@@ -1,0 +1,174 @@
+import type { TimelineMap } from "./timing.ts";
+import { Actor, Renderable, Transform, type Scene } from "@simpludify/web";
+import type { Result } from "./rules.ts";
+import { keys } from "./rules.ts";
+
+const rgb = (color: string) => parseInt(color.slice(1, 7), 16);
+function box(
+  scene: Scene,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: number,
+  z: number,
+  opacity = 1,
+  rotation = 0,
+) {
+  const a = new Actor(),
+    pos = a.add(new Transform({ x, y })),
+    v = a.add(
+      new Renderable({
+        width: w,
+        height: h,
+        color,
+        opacity,
+        zIndex: z,
+        rotation,
+      }),
+    );
+  scene.add(a);
+  return { pos, v };
+}
+export function highway(scene: Scene, caps: HTMLElement[]) {
+  const y0 = 660,
+    speed = 0.34;
+  const rect = (
+    ...args: Parameters<typeof box> extends [Scene, ...infer R] ? R : never
+  ) => box(scene, ...args);
+  rect(320, 360, 640, 720, 0x091328, 0);
+  const sides = [40, 600].map((x) => rect(x, 360, 80, 720, 0x45ffe3, 1, 0.12));
+  const active = caps.map((_, i) => {
+    if (i > 0)
+      rect(
+        i * 80,
+        360,
+        i === 4 ? 2 : 1,
+        720,
+        0x9ab5d9,
+        2,
+        i === 4 ? 0.48 : 0.24,
+      );
+    if ([0, 7].includes(i))
+      rect(i === 0 ? 3 : 637, 360, 3, 720, 0x83edff, 2, 0.45);
+    return rect(40 + 80 * i, 601, 78, 238, 0x96ffe7, 3, 0);
+  });
+  const gridItem = () => rect(320, 0, 640, 1, 0xa3cdfd, 2, 0.13);
+  const grid = Array.from({ length: 6 }, gridItem);
+  for (let i = 0; i < 8; i++) {
+    const x = 40 + i * 80;
+    rect(x, y0 + 26, 8, 8, 0xc5e1fc, 4, 0.75, Math.PI / 4);
+    if (i === 0 || i === 7)
+      rect(x, y0 + 26, 18, 18, 0x84fbe4, 4, 0.24, Math.PI / 4);
+  }
+  rect(320, y0, 640, 22, 0x97fff1, 4, 0.09);
+  rect(320, y0, 640, 8, 0x78ffdb, 4, 0.26);
+  rect(320, y0, 640, 3, 0xedfffb, 4);
+  const slot = () => ({
+    body: rect(0, 0, 70, 1, 0xffce83, 5, 0.46),
+    tail: rect(0, 0, 70, 6, 0xffdf91, 6),
+    flare: rect(0, 0, 70, 26, 0xffffff, 6, 0.18),
+    main: rect(0, 0, 70, 16, 0xffffff, 7),
+    shine: rect(0, 0, 68, 3, 0xffffff, 8, 0.88),
+    gem: rect(0, 0, 22, 22, 0xffffff, 9, 1, Math.PI / 4),
+    cut: rect(0, 0, 12, 12, 0x111e3a, 10, 1, Math.PI / 4),
+  });
+  const slots = Array.from({ length: 20 }, slot);
+  const lineItem = () => rect(320, 0, 488, 2, 0xaffbe4, 5, 0.4);
+  const line = Array.from({ length: 3 }, lineItem);
+  const burst = Array.from({ length: 8 }, (_, i) =>
+    rect(40 + i * 80, y0, 18, 18, 0xa9ffec, 10, 0, Math.PI / 4),
+  );
+  return (
+    r: Result,
+    t: number,
+    tint: string,
+    solo: boolean,
+    calm: boolean,
+    map: TimelineMap,
+  ) => {
+    sides.forEach((p) => (p.v.color = rgb(tint)));
+    caps.forEach((b, i) => {
+      const down = [...r.held].some((k) => keys[k] === (i === 7 ? 0 : i));
+      b.classList.toggle("down", down);
+      active[i].v.opacity = down ? 0.21 : 0;
+      burst[i].v.opacity = 0;
+    });
+    const now = map.distance(t);
+    const yAt = (time: number) => y0 - (map.distance(time) - now) * speed;
+    let lines = 0;
+    for (const beat of map.beats(t - 710, t + 8300)) {
+      const y = yAt(beat);
+      if (y > 720) continue;
+      if (y < 0) break;
+      if (!grid[lines]) grid.push(gridItem());
+      const p = grid[lines++];
+      p.v.visible = true;
+      p.pos.y = y;
+    }
+    for (let i = lines; i < grid.length; i++) grid[i].v.visible = false;
+    let count = 0,
+      link = 0;
+    for (let j = r.firstVisible; j < r.ns.length; j++) {
+      const s = r.ns[j],
+        n = s.n;
+      if (s.done || s.end < t - 230) continue;
+      const head = yAt(n.time);
+      if (head < -40) break;
+      const y = s.on ? y0 : Math.min(y0 + 58, head);
+      const tail = yAt(s.end);
+      const aurora = n.lane === 0,
+        col = rgb(n.color);
+      if (aurora) {
+        if (!line[link]) line.push(lineItem());
+        const z = line[link++];
+        z.v.visible = true;
+        z.pos.y = y;
+        z.v.color = col;
+        z.v.opacity = solo ? 0.62 : 0.27;
+      }
+      for (const lane of aurora ? [0, 8 - n.width] : [n.lane]) {
+        if (!slots[count]) slots.push(slot());
+        const b = slots[count++];
+        const x = (lane + n.width / 2) * 80,
+          w = n.width * 80 - 10;
+        for (const item of Object.values(b)) {
+          item.pos.x = x;
+          item.pos.y = y;
+          item.v.visible = true;
+        }
+        b.main.v.width = w;
+        b.main.v.color = col;
+        b.main.v.height = aurora ? 20 : 15;
+        b.flare.v.width = w + 6;
+        b.flare.v.color = col;
+        b.shine.v.width = w - 6;
+        b.shine.pos.y = y - (aurora ? 8 : 5);
+        b.gem.v.visible = b.cut.v.visible = aurora;
+        b.body.v.visible = b.tail.v.visible = n.type === "Long";
+        if (n.type === "Long") {
+          b.body.v.width = w - 9;
+          b.body.pos.y = (tail + y) / 2;
+          b.body.v.height = Math.max(1, y - tail);
+          b.tail.pos.y = tail;
+          b.tail.v.width = w;
+        }
+      }
+    }
+    for (let i = link; i < line.length; i++) line[i].v.visible = false;
+    for (let i = count; i < slots.length; i++)
+      for (const v of Object.values(slots[i])) v.v.visible = false;
+    for (const hit of r.hits.slice(-5)) {
+      const d = t - hit.at;
+      if (hit.g >= 3 || d < 0 || d > 260) continue;
+      const n = r.ns[hit.id].n;
+      for (const lane of n.lane === 0 ? [0, 7] : [n.lane]) {
+        const item = burst[lane];
+        item.v.color = rgb(n.color);
+        item.pos.y = y0 - (calm ? 0 : d * 0.22);
+        item.v.opacity = (1 - d / 260) * 0.95;
+        item.v.width = item.v.height = calm ? 14 : 13 + d * 0.115;
+      }
+    }
+  };
+}
