@@ -15,10 +15,14 @@
 <nav aria-label="表示切り替え"><button id="openTrack" disabled>選曲</button><button id="live" aria-pressed="true">演奏</button><button id="edit" aria-pressed="false">光を編集</button><button id="chartEdit" disabled>譜面を編集</button><button id="skyEdit" disabled>背景を編集</button></nav>
 <div class="prefs">
 <label class="audio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg><input type="range" min="0" max="100" value="56" id="volume" aria-label="音量"></label>
+<button id="fullscreen" aria-label="全画面表示" title="全画面表示" aria-pressed="false">
+<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
+</button>
 <button id="settings" aria-label="設定と操作方法" title="設定と操作方法">
 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h10m5 0h3"/><circle cx="14.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="15.5" cy="18" r="2.2"/></svg>
 </button></div>
 </header>
+<p id="screenHint" role="status" hidden>全画面を利用できないため、演奏中はブラウザ内でレーンを拡大します。</p>
 <div id="stage">
 <section class="left">
 <div class="kicker" id="modeText">ORIGINAL TRACK &nbsp; / &nbsp; 01</div>
@@ -165,10 +169,11 @@
 <label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
 <p id="prefStatus" role="status">音量・補正・背景の動き・成功の光をこのブラウザに保存します。</p>
 <details><summary>演奏と編集のヒント</summary>
+<p>タッチ操作では画面下のキーを押します。両端はどちらか一方で取れます。右上の全画面ボタンで演奏中のレーンを広げられます。</p>
 <p>初期配置は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。</p>
-<p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Great までコンボが続きます。Esc で中断します。</p>
+<p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Great までコンボが続きます。「中断する」または Esc で中断します。</p>
 <p>「選曲」で曲と難易度を決めます。「推定 Lv.」から難所を練習できます。「譜面を編集」でノーツを、「光を編集」で成功時の光を、「背景を編集」で時刻に沿った演出を作れます。大切な譜面は .arc でも保存してください。</p></details>
-<small>Afterglow・Night Current　原曲は Sound で生成<br>Simpludify Web 0.7.0　／　PC キーボード推奨</small>
+<small>Afterglow・Night Current　原曲は Sound で生成<br>Simpludify Web 0.7.0　／　キーボード・タッチ対応</small>
 <details><summary>使用ライブラリ</summary><pre>NOTICES</pre></details>
 </dialog>
 <dialog id="tracks" aria-labelledby="trackHeading" class="sheet">

@@ -191,6 +191,7 @@ button[aria-pressed="true"] {
 .audio input {
   width: 84px;
 }
+#fullscreen,
 #settings {
   display: grid;
   place-items: center;
@@ -2441,4 +2442,137 @@ body.seeThrough:before {
   #progressOpen {
     margin-bottom: 0;
   }
+}
+
+/* Let the browser keep its own navigation when fullscreen is unavailable. */
+#fullscreen[aria-pressed="false"] path + path,
+#fullscreen[aria-pressed="true"] path:first-child {
+  display: none;
+}
+#fullscreen[aria-pressed="true"] {
+  color: var(--mint);
+  border-color: currentColor;
+}
+#screenHint {
+  color: var(--soft);
+  font-size: 13px;
+  text-align: center;
+}
+@media (max-width: 980px) {
+  .prefs {
+    gap: 6px;
+  }
+  .audio input {
+    width: 56px;
+  }
+}
+@media (max-width: 415px) {
+  .audio svg {
+    display: none;
+  }
+}
+@media (max-width: 370px) {
+  header {
+    column-gap: 4px;
+  }
+  h1 {
+    font-size: 16px;
+  }
+  .audio input {
+    width: 42px;
+  }
+}
+
+/* During play the existing controls share a single row above the lanes. */
+body.focusPlay {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+.focusPlay main {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  grid-template:
+    "score combo stop exit" 44px
+    "lanes lanes lanes lanes" minmax(0, 1fr) / 1fr 1fr auto auto;
+  align-items: center;
+  gap: 0 8px;
+  max-width: clamp(460px, 82dvh, 920px);
+  height: 100dvh;
+  min-height: 0;
+  padding: max(4px, env(safe-area-inset-top))
+    max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
+}
+.focusPlay
+  :is(header, .prefs, #stage, .left, .left .actions, .right, .right .forplay) {
+  display: contents;
+}
+.focusPlay
+  :is(
+    header > :not(.prefs),
+    .prefs > :not(#fullscreen),
+    .left > :not(.actions),
+    #demo,
+    .right > :not(.forplay),
+    .right .forplay > :not(#score, .combo),
+    footer,
+    #screenHint
+  ) {
+  display: none;
+}
+.focusPlay #score {
+  grid-area: score;
+  margin: 0;
+  font-size: clamp(18px, 5vw, 28px);
+}
+.focusPlay .combo {
+  grid-area: combo;
+  padding: 0;
+  border: none;
+  gap: 4px;
+}
+.focusPlay .combo strong {
+  font-size: clamp(17px, 4.8vw, 24px);
+}
+.focusPlay .combo span {
+  font-size: 10px;
+}
+.focusPlay #go {
+  grid-area: stop;
+  padding: 0 10px;
+  min-height: 41px;
+  background: #081223b5;
+  border: 1px solid var(--edge);
+  color: var(--ink);
+  box-shadow: none;
+  font-size: 13px;
+}
+.focusPlay #fullscreen {
+  grid-area: exit;
+}
+.focusPlay .highway {
+  grid-area: lanes;
+  display: grid;
+  align-self: stretch;
+  max-width: none;
+  grid-template-rows: minmax(0, 1fr) clamp(56px, 12dvh, 92px);
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+.focusPlay #board {
+  aspect-ratio: auto;
+  overflow: hidden;
+}
+.focusPlay .simpludify {
+  position: absolute;
+  height: auto;
+  aspect-ratio: 8/9;
+  transform-origin: top;
+  transform: scaleY(var(--lane-scale, 1));
+}
+.focusPlay #keycaps button {
+  padding: 0;
 }

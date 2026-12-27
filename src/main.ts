@@ -1,4 +1,5 @@
 import { assigned, controls, setupControls, keyLabel } from "./controls.ts";
+import { setupFullscreen, centerLanes, syncStage } from "./fullscreen.ts";
 import { resultPanel, progressPanel } from "./records-ui.ts";
 import { setupPractice, segment, type Drill } from "./practice.ts";
 import { outcome, chartLabel } from "./results.ts";
@@ -326,6 +327,7 @@ function preview() {
 }
 function sync() {
   document.body.classList.toggle("editing", edit);
+  syncStage();
   selected($("live"), !edit);
   selected($("edit"), edit);
   selected($("solo"), solo);
@@ -533,7 +535,9 @@ function idle(message = "") {
     message ||
       (edit
         ? "試聴でお手本を再生。スイッチで成功時の光を比較できます。"
-        : "お手本で確認できます。Esc で中断。"),
+        : matchMedia("(pointer: coarse)").matches
+          ? "画面下のキーをタップ。右上で全画面に切り替え。"
+          : "お手本で確認できます。Esc で中断。"),
   );
   viewTime = edit ? cue().time - 1040 : 660;
   paint(viewTime, true);
@@ -846,8 +850,7 @@ async function run(
             "Esc で中断。",
     );
     game.element.focus({ preventScroll: true });
-    if (matchMedia("(max-width:860px)").matches)
-      document.querySelector(".highway")?.scrollIntoView({ block: "center" });
+    centerLanes();
   } catch {
     idle(
       "音声を開始できませんでした。ブラウザで音声を許可して再試行してください。",
@@ -1134,6 +1137,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
     b.addEventListener("lostpointercapture", release, { signal });
   }
   draw = highway(scene, caps);
+  setupFullscreen(game.element, signal, timeline);
   window.addEventListener("blur", interrupt, { signal });
   window.addEventListener(
     "keydown",
