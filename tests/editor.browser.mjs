@@ -150,6 +150,71 @@ try {
   await click("openTrack");
   await click("resetSample");
   await check("#title", "Afterglow");
+  await click("chartEdit");
+  const before = await grid();
+  await q("#when").fill("50");
+  for (const [action, count] of [
+    ["put", before + 1],
+    ["noteUndo", before],
+    ["noteRedo", before + 1],
+  ]) {
+    await click("listen");
+    await page.waitForFunction(
+      () => parseFloat(document.querySelector("#playhead").style.left) > 0.1,
+    );
+    await click(action);
+    await check("#listen", "試聴");
+    assert.ok(await q("#playhead").isHidden());
+    assert.equal(await grid(), count);
+  }
+  await click("editorClose");
+  await click("skyEdit");
+  await q("#skyTime").fill("123");
+  await click("skyPut");
+  await click("skyClose");
+  await click("veryHard");
+  await click("full");
+  await click("chartEdit");
+  await click("noteUndo");
+  assert.equal(await grid(), before);
+  assert.ok((await exported()).background.some((p) => p.time === 123));
+  await click("editorClose");
+  await click("skyEdit");
+  await click("skyUndo");
+  await click("skyClose");
+  await click("chartEdit");
+  await click("noteRedo");
+  assert.equal(await grid(), before + 1);
+  assert.ok(!(await exported()).background?.some((p) => p.time === 123));
+  await click("editorClose");
+  console.log("Audition cancellation and cross-editor histories PASS");
+
+  await click("openTrack");
+  await setFile(
+    "trial.arc",
+    JSON.stringify({
+      metadata: { title: "Boundary", baseBpm: 120 },
+      chartEndTime: 6000,
+      notes: [
+        { time: 3500, type: "Long", duration: 2000, lane: 1 },
+        { time: 5000, type: "Tap", lane: 0 },
+      ],
+    }),
+  );
+  await click("importTrack");
+  await page.waitForFunction(
+    () => document.querySelector("#title").textContent === "Boundary",
+  );
+  await click("chartEdit");
+  await check("#rangeLabel", "0.000 – 4.000 s");
+  await click("try");
+  await started();
+  await page.waitForFunction(
+    () => document.querySelector("#got").textContent === "0 / 0",
+  );
+  await page.waitForSelector("#editor[open]");
+  console.log("Extended trial excludes unrelated taps PASS");
+  await click("editorClose");
   await page.setViewportSize({ width: 390, height: 844 });
   await click("chartEdit");
   assert.ok(

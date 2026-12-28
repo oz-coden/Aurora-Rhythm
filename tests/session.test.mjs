@@ -1,0 +1,179 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { ChartDocument } from "../src/document.ts";
+import { auto, createJudge, score } from "../src/rules.ts";
+import { lightProgress, outcome } from "../src/results.ts";
+import { PlaybackSession, selection } from "../src/session.ts";
+
+const tap = (time, lane = 1) => ({
+  time,
+  lane,
+  type: "Tap",
+  width: 1,
+  duration: 0,
+  color: "#00ffff",
+});
+const hold = (at, length, lane = 1) => ({
+  ...tap(at, lane),
+  type: "Long",
+  duration: length,
+});
+const sample = JSON.parse(readFileSync("assets/Afterglow.arc", "utf8"));
+
+test("trial selects heads first, ignoring both judgment padding and notes in extended audio", () => {
+  const chart = [
+    hold(3500, 2000),
+    tap(3999, 3),
+    tap(4000, 2),
+    tap(4020, 4),
+    tap(5000, 0),
+    tap(6000, 5),
+  ];
+  const request = { kind: "editor", from: 0 };
+  const part = selection(chart, 6000, request);
+  assert.deepEqual(part.chosen, chart.slice(0, 2));
+  assert.equal(part.stop, 5500);
+  assert.equal(selection(chart.slice(2), 6000, request), undefined);
+  assert.equal(
+    selection(chart, 6000, { ...request, from: 2000 }).chosen.at(-1),
+    chart.at(-1),
+  );
+  const ns = [hold(1000, 2000), tap(2500, 3)];
+  assert.deepEqual(selection(ns, 6000, { ...request, from: 2000 }).chosen, [
+    ns[1],
+  ]);
+  assert.deepEqual(
+    selection(ns, 6000, { kind: "practice", plan: { from: 2000, to: 2700 } })
+      .chosen,
+    ns,
+  );
+});
+
+test("only the first completion of a manual run produces a take, independent of drawing", () => {
+  const events = auto(sample.notes);
+  for (const request of [
+    { kind: "manual" },
+    { kind: "demo" },
+    { kind: "editor", from: 0 },
+    { kind: "practice", plan: { from: 0, to: 4000, rate: 0.5 } },
+    { kind: "focus", center: 1000, automatic: false },
+    { kind: "replay", take: { events }, cinema: true },
+  ]) {
+    const part = selection(sample.notes, sample.chartEndTime, request);
+    const s = new PlaybackSession(part, request, 20);
+    assert.equal(s.input("Space", true, 0), false);
+    assert.ok(s.begin());
+    for (const e of auto(part.chosen))
+      s.input(e.key, e.down, e.at + s.correction);
+    const completed = s.advance(s.end);
+    assert.equal(s.result.points, 1000000);
+    assert.equal(!!completed, request.kind === "manual");
+    if (completed) assert.deepEqual(completed.events, events);
+    assert.equal(s.advance(s.end), undefined);
+    assert.equal(s.input("Space", true, 0), false);
+    assert.equal(s.begin(), false);
+  }
+  const cancelled = new PlaybackSession(
+    { start: 0, stop: 4000, chosen: [] },
+    { kind: "manual" },
+  );
+  cancelled.cancel();
+  assert.equal(cancelled.begin(), false);
+  assert.equal(cancelled.advance(9999), undefined);
+});
+
+test("late inputs restore active holds, aliases, early hits, stray counts and ties", () => {
+  const notes = [
+    tap(300),
+    { ...hold(500, 2000, 0), requireRelease: true },
+    tap(700, 2),
+    tap(1100, 2),
+    tap(1200, 4),
+    tap(1930, 6),
+    tap(2500, 2),
+  ];
+  const log = auto(notes);
+  for (const at of [700, 800, 900, 1850])
+    log.push(
+      { at, down: true, key: "KeyF" },
+      { at: at + 20, down: false, key: "KeyF" },
+    );
+  log.push(
+    { at: 1250, down: true, key: "ShiftLeft" },
+    { at: 1350, down: false, key: "ShiftLeft" },
+  );
+  const judge = createJudge(notes);
+  const seen = [];
+  for (const e of log.sort((a, b) => a.at - b.at)) {
+    judge.at(e.at + 150);
+    judge.add(e);
+    seen.push(e);
+    const now = e.at + 165;
+    assert.deepEqual(judge.at(now), score(notes, seen, now));
+  }
+  for (const t of [3200, 3100, 2700, 1100, 100, 3100])
+    assert.deepEqual(judge.at(t), score(notes, seen, t));
+});
+
+test("a short rewind reuses the committed prefix and corrects a miss at equal hit count", () => {
+  const notes = Array.from({ length: 12000 }, (_, i) =>
+    tap(i * 50, 1 + (i % 6)),
+  );
+  const j = createJudge(notes);
+  const earlier = j.at(540001);
+  const prefix = earlier.hits[0];
+  const count = earlier.hits.length;
+  assert.equal(earlier.ns[10796].headGrade, 3);
+  const log = [{ key: "KeyF", at: 539800, down: true }];
+  j.add(log[0]);
+  const result = j.at(540001);
+  assert.equal(result.hits[0], prefix);
+  assert.equal(result.hits.length, count);
+  assert.equal(result.ns[10796].headGrade, 0);
+  assert.deepEqual(result, score(notes, log, 540001));
+});
+
+test("a missed hold does not revoke its successful head or award light completion", () => {
+  const r = score(
+    [hold(500, 1000, 0)],
+    [
+      { at: 500, key: "Space", down: true },
+      { at: 545, key: "Space", down: false },
+    ],
+    2000,
+  );
+  assert.deepEqual(lightProgress(r), {
+    heads: 1,
+    holds: 1,
+    struck: 1,
+    sustained: 0,
+  });
+  assert.equal(outcome(r).lights, false);
+});
+
+test("layout, linked light and shared background histories branch independently", () => {
+  const doc = new ChartDocument(sample);
+  const notes = sample.notes.slice(0, -1);
+  const points = [{ time: 123, fade: 1, color: "#123456" }];
+  doc.edit("full", { ...sample, notes }, "notes");
+  doc.editBackground(points);
+  doc.edit("veryHard", { ...sample.veryHard, notes: [] }, "notes");
+  assert.ok(doc.move("full", "undo"));
+  assert.equal(doc.chart.background, points);
+  assert.equal(doc.chart.notes, sample.notes);
+  assert.equal(doc.chart.veryHard.notes.length, 0);
+  assert.ok(doc.moveBackground("undo"));
+  assert.deepEqual(doc.chart.background, sample.background);
+  assert.ok(doc.move("full", "redo"));
+  assert.ok(doc.move("veryHard", "undo"));
+  assert.equal(doc.chart.notes, notes);
+  assert.equal(doc.chart.veryHard.notes, sample.veryHard.notes);
+  doc.edit("full", { notes, auroraCues: [] }, "lights");
+  assert.ok(doc.layoutStatus("full").lights);
+  assert.ok(doc.move("full", "undo"));
+  doc.edit("full", sample, "notes");
+  assert.ok(!doc.layoutStatus("full").canRedo);
+  assert.ok(doc.moveBackground("redo"));
+  assert.equal(doc.chart.background, points);
+});

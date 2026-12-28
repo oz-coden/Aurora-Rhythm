@@ -2,7 +2,9 @@ import { parseChart } from "../src/chart.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { auto, score, grade, units, covers, excerpt } from "../src/rules.ts";
+import { auto, score, grade, units, covers } from "../src/rules.ts";
+import { selection } from "../src/session.ts";
+import { judgmentTail } from "../src/performance.ts";
 import { skyColor, first } from "../src/light.ts";
 const chart = JSON.parse(readFileSync("assets/Afterglow.arc")),
   legacy = JSON.parse(readFileSync("legacy/unity/test_chart.arc"));
@@ -148,8 +150,12 @@ test("stable playback under skipped render frames", () => {
 test("practice results are complete at either extreme of input offset", () => {
   for (const n of notes)
     for (const offset of [-200, 200]) {
-      const end = n.time + 2250,
-        part = excerpt(notes, Math.max(0, n.time - 1800), end, false);
+      const { chosen: part, stop } = selection(notes, chart.chartEndTime, {
+        kind: "focus",
+        center: n.time,
+        automatic: false,
+      });
+      const end = stop + judgmentTail;
       assert.ok(part.includes(n));
       assert.equal(score(part, [], end - offset).hits.length, units(part));
       assert.equal(score(part, auto(part), end - offset).points, 1000000);

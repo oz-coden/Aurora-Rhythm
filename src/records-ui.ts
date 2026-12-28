@@ -4,6 +4,7 @@ import {
   certification,
   chartLabel,
   distribution,
+  lightProgress,
   marks,
   totals,
   milestones,
@@ -47,6 +48,16 @@ export function resultPanel(drill: () => void, again: () => void) {
   ) => {
     const o = outcome(r),
       d = distribution(r, rate);
+    const { heads, holds, struck, sustained } = lightProgress(r);
+    $("lightInfo").hidden = heads === 0;
+    set(
+      "lightInfo",
+      `Aurora 始点 ${struck} / ${heads}` +
+        (holds ? `　保持 ${sustained} / ${holds}` : "") +
+        (o.lights
+          ? ""
+          : "　光完成には始点・保持がすべてGOOD以上で、過剰入力がないことが必要です。"),
+    );
     $("strayInfo").hidden = !r.strays;
     set(
       "strayInfo",

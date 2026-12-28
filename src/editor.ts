@@ -1,3 +1,5 @@
+import { segment } from "./section.ts";
+import type { Direction } from "./document.ts";
 import { estimateLevel, levelText } from "./rating.ts";
 import { editNote, lanes } from "./chart.ts";
 import { timelineMap } from "./timing.ts";
@@ -19,6 +21,8 @@ type Host = {
   names: () => string[];
   duplicate: () => void;
   wave: () => number[];
+  history: () => { canUndo: boolean; canRedo: boolean };
+  moveHistory: (direction: Direction) => boolean;
   apply: (c: Chart) => void;
   play: (ms: number) => void;
   export: () => string;
@@ -41,8 +45,6 @@ export function chartEditor(host: Host) {
     map = timelineMap(host.get().timingPoints),
     animation = 0,
     preview = 0;
-  const past: Chart[] = [],
-    future: Chart[] = [];
   const right = () => left + span;
   const percent = (ms: number) => (100 * (ms - left)) / span + "%";
   for (const name of lanes) {
@@ -121,10 +123,14 @@ export function chartEditor(host: Host) {
     el("rangeLabel").textContent = label(left) + " – " + label(right()) + " s";
     btn("back").disabled = left <= 0;
     btn("ahead").disabled = right() >= end;
-    btn("noteUndo").disabled = !past.length;
-    btn("noteRedo").disabled = !future.length;
-    btn("try").disabled = !playable.some(
-      (n) => n.time >= left && n.time <= right(),
+    btn("noteUndo").disabled = !host.history().canUndo;
+    btn("noteRedo").disabled = !host.history().canRedo;
+    btn("try").disabled = !segment(
+      playable,
+      c.chartEndTime,
+      left,
+      right(),
+      false,
     );
     const graphics = el("glyphs");
     graphics.replaceChildren();
@@ -171,18 +177,14 @@ export function chartEditor(host: Host) {
     overview();
   }
   function change(c: Chart, n?: Note) {
-    past.push(host.get());
-    if (past.length > 40) past.shift();
-    future.length = 0;
+    stop();
     host.apply(c);
     fields(n);
     draw();
   }
-  function history(from: Chart[], to: Chart[]) {
-    const c = from.pop();
-    if (!c) return;
-    to.push(host.get());
-    host.apply(c);
+  function history(direction: Direction) {
+    stop();
+    if (!host.moveHistory(direction)) return;
     fields();
     draw();
     hint(help);
@@ -250,8 +252,8 @@ export function chartEditor(host: Host) {
     draw();
     hint(help);
   };
-  btn("noteUndo").onclick = () => history(past, future);
-  btn("noteRedo").onclick = () => history(future, past);
+  btn("noteUndo").onclick = () => history("undo");
+  btn("noteRedo").onclick = () => history("redo");
   btn("exportChart").onclick = () => {
     hint(host.export());
   };
@@ -273,12 +275,14 @@ export function chartEditor(host: Host) {
     cursor.hidden = false;
     cursor.style.left = "0";
     try {
-      if (!(await host.transport.play(left, right(), 80)) || id !== preview)
-        return;
+      const started = await host.transport.play(left, right(), 80);
+      if (id !== preview) return;
+      if (!started) return stop();
       function frame() {
         if (id !== preview) return;
+        if (!host.transport.active) return stop();
         const now = host.transport.time();
-        if (now >= right() || !host.transport.active) {
+        if (now >= right()) {
           stop();
           return;
         }
@@ -334,7 +338,6 @@ export function chartEditor(host: Host) {
   });
   return {
     reset() {
-      past.length = future.length = 0;
       left = 0;
       fields();
       kind.value = "Tap";

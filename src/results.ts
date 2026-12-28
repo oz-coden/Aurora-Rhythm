@@ -14,18 +14,40 @@ const ranks = [
 export const rankFor = (points: number) =>
   ranks.find(([, min]) => points >= min)?.[0] ?? "D";
 
+export function lightProgress(r: Result) {
+  let heads = 0,
+    holds = 0,
+    struck = 0,
+    sustained = 0;
+  for (const { n } of r.ns) {
+    if (n.lane) continue;
+    heads++;
+    if (n.type === "Long") holds++;
+  }
+  for (const h of r.hits) {
+    if (r.ns[h.id].n.lane || h.g >= 3) continue;
+    if (h.part === "head") struck++;
+    else sustained++;
+  }
+  return { heads, holds, struck, sustained };
+}
+
 export function outcome(r: Result) {
   const complete = r.total > 0 && r.hits.length === r.total;
   const fc = complete && !r.excess && r.max === r.total;
   const perfect = complete && !r.excess && r.counts[0] === r.total;
-  const gates = r.hits.filter((h) => r.ns[h.id].n.lane === 0);
+  const { heads, holds, struck, sustained } = lightProgress(r);
   return {
     rank: rankFor(r.points),
     clear: complete && r.points >= clearScore,
     fc,
     perfect,
     lights:
-      complete && !r.excess && gates.length > 0 && gates.every((h) => h.g < 3),
+      complete &&
+      !r.excess &&
+      heads > 0 &&
+      heads === struck &&
+      holds === sustained,
   };
 }
 

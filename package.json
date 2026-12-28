@@ -10,6 +10,7 @@
     "test:browser": "node tests/browser.mjs && node tests/editor.browser.mjs && node tests/play.browser.mjs && node tests/difficulty.browser.mjs && node tests/progress.browser.mjs && node tests/mobile.browser.mjs"
   },
   "dependencies": {
+    "@simpludify/history": "0.1.0",
     "@simpludify/web": "0.7.0"
   },
   "devDependencies": {

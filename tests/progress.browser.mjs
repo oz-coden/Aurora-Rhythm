@@ -213,6 +213,7 @@ try {
   assert.equal(await text("resultRank"), "SSS");
   assert.match(await text("resultMarks"), /CLEARFCALL AURORA/);
   assert.doesNotMatch(await text("resultMarks"), /光完成/);
+  assert.ok(await q("lightInfo").isHidden());
   assert.equal(await text("fastTotal"), "FAST　1");
   assert.equal(await text("slowTotal"), "SLOW　2");
   await fit("results");
@@ -343,6 +344,30 @@ try {
   console.log(
     "Previous scores and progress isolated, new scores and settings retained PASS",
   );
+  await click("openTrack");
+  await q("chartFile").setInputFiles({
+    name: "hold.arc",
+    mimeType: "application/json",
+    buffer: Buffer.from(
+      JSON.stringify({
+        metadata: { title: "Hold", baseBpm: 120 },
+        chartEndTime: 2000,
+        notes: [{ time: 500, type: "Long", lane: 0, duration: 1000 }],
+      }),
+    ),
+  });
+  await click("importTrack");
+  await wait("title", "Hold");
+  await page.evaluate(() => (window.strokes = [["Space", 500]]));
+  await click("go");
+  await ready();
+  await done();
+  assert.equal(await text("got"), "1 / 1");
+  await click("showResults");
+  assert.match(await text("lightInfo"), /始点 1 \/ 1.*保持 0 \/ 1/);
+  assert.doesNotMatch(await text("resultMarks"), /光完成/);
+  await fit("results");
+  await click("resultClose");
   assert.deepEqual(errors, []);
   console.log(
     "Half-speed loop, timing, ESC, practice isolation and cross-song history PASS",

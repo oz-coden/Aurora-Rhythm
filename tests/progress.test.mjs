@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { score, auto, units } from "../src/rules.ts";
 import { estimateLevel } from "../src/rating.ts";
-import { segment, practicePcm } from "../src/practice.ts";
+import { segment } from "../src/section.ts";
+import { practicePcm } from "../src/pcm.ts";
 import { playNotes, performanceKey } from "../src/performance.ts";
 import {
   rankFor,

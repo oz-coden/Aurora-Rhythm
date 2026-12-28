@@ -1,0 +1,126 @@
+import { auto, createJudge, type Input, type Note } from "./rules.ts";
+import { inputLimit, judgmentTail, type Take } from "./performance.ts";
+import { segment, type Drill } from "./section.ts";
+
+export type Request =
+  | { kind: "manual" | "demo" }
+  | { kind: "replay"; take: Take; cinema: boolean }
+  | { kind: "editor"; from: number }
+  | { kind: "focus"; center: number; automatic: boolean }
+  | { kind: "practice"; plan: Drill };
+
+export function selection(notes: Note[], duration: number, request: Request) {
+  switch (request.kind) {
+    case "editor":
+      return segment(
+        notes,
+        duration,
+        request.from,
+        Math.min(duration, request.from + 4000),
+        false,
+      );
+    case "focus":
+      return segment(
+        notes,
+        duration,
+        Math.max(0, request.center - 1800),
+        Math.min(duration, request.center + 1800),
+      );
+    case "practice":
+      return segment(notes, duration, request.plan.from, request.plan.to);
+    default:
+      return { chosen: notes, start: 0, stop: duration };
+  }
+}
+
+type Section = NonNullable<ReturnType<typeof selection>>;
+
+// One instance per attempt. UI redraws only read result, never advance the
+// judge. A cancelled or completed attempt cannot accept another input.
+export class PlaybackSession {
+  private phase: "idle" | "preparing" | "playing" | "ended" = "idle";
+  private readonly judge;
+  private readonly tape: Input[] = [];
+  readonly demo: boolean;
+  readonly replay: boolean;
+  readonly training: boolean;
+  readonly drill?: Drill;
+  readonly fromEditor: boolean;
+  readonly correction: number;
+  readonly start: number;
+  readonly end: number;
+  readonly stop: number;
+  private readonly recordable: boolean;
+  private position: number;
+  private frame;
+
+  constructor(section: Section, request?: Request, offset = 0) {
+    this.demo =
+      request?.kind === "demo" ||
+      (request?.kind === "focus" && request.automatic);
+    this.replay = request?.kind === "replay";
+    this.fromEditor = request?.kind === "editor";
+    this.drill = request?.kind === "practice" ? request.plan : undefined;
+    this.training =
+      !!this.drill || this.fromEditor || request?.kind === "focus";
+    this.recordable = request?.kind === "manual";
+    this.start = section.start;
+    this.stop = section.stop;
+    this.end = this.stop + judgmentTail;
+    this.correction =
+      this.demo || this.replay ? 0 : offset * (this.drill?.rate ?? 1);
+    this.judge = createJudge(
+      section.chosen,
+      request?.kind === "replay"
+        ? request.take.events
+        : this.demo
+          ? auto(section.chosen)
+          : [],
+    );
+    this.position = -Infinity;
+    this.frame = this.judge.at(-2000);
+    if (request) this.phase = "preparing";
+  }
+
+  get busy() {
+    return this.phase === "preparing";
+  }
+  get playing() {
+    return this.phase === "playing";
+  }
+  get ends() {
+    return this.phase === "ended";
+  }
+  get result() {
+    return this.frame;
+  }
+  get time() {
+    return this.position;
+  }
+  begin() {
+    if (!this.busy) return false;
+    this.phase = "playing";
+    return true;
+  }
+  cancel() {
+    this.phase = "idle";
+  }
+  input(key: string, down: boolean, time: number) {
+    if (!this.playing || this.demo || this.replay) return false;
+    const at = time - this.correction;
+    if (at < this.start - 200 || at >= this.end) return false;
+    const event = { key, at, down };
+    if (this.recordable && this.tape.length <= inputLimit)
+      this.tape.push(event);
+    this.judge.add(event);
+    return true;
+  }
+  advance(time: number) {
+    if (!this.playing) return;
+    this.position = Math.min(this.end, Math.max(this.position, time));
+    this.frame = this.judge.at(this.position - this.correction);
+    if (this.position < this.end) return;
+    this.phase = "ended";
+    if (this.recordable) return { events: this.tape, result: this.frame };
+  }
+}
