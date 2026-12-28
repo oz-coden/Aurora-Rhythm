@@ -133,6 +133,12 @@ export function liveEntry(
     else take.press(id, lane, ms);
   }
   dialog.onkeydown = (e) => {
+    // Repeated native dialog dismissals may fire a non-cancelable cancel event.
+    if (e.code === "Escape" && (phase !== "review" || e.repeat)) {
+      e.preventDefault();
+      finish();
+      return;
+    }
     if (phase === "review" || e.ctrlKey || e.altKey || e.metaKey) return;
     const lane = keys.get(e.code);
     if (lane === undefined) return;

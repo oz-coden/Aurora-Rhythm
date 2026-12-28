@@ -167,6 +167,12 @@ try {
   await click("entryRetry");
   await click("entryStop");
   assert.ok(await q("entryApply").isDisabled());
+  for (let i = 0; i < 6; i++) {
+    await click("entryRetry");
+    await p.keyboard.press("Escape");
+    await q("entryRetry").waitFor();
+    assert.ok(await q("entry").isVisible());
+  }
   await click("entryCancel");
   assert.deepEqual((await exported()).veryHard, updated.veryHard);
   await click("editorClose");
