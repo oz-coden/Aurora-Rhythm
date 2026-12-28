@@ -91,7 +91,12 @@ export function performanceKey(
   ]);
   return digest(new TextEncoder().encode(id).buffer);
 }
-export type Take = { at: number; points: number; max: number; events: Input[] };
+export type Take = {
+  at: number;
+  points: number;
+  max: number;
+  events: Input[];
+};
 export type Records = { latest: Take; best: Take };
 export function collect(previous: Records | undefined, take: Take): Records {
   return {

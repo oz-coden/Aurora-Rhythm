@@ -50,6 +50,7 @@ try {
   await p.addInitScript(() => {
     const orig = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.duration < 0.1) return orig.apply(this, args);
       window.source = { clock: this.context, anchor: args[0] };
       return orig.apply(this, args);
     };

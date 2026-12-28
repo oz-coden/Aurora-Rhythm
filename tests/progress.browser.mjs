@@ -51,9 +51,14 @@ try {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     window.clips = [];
+    window.feedback = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
       const ok = start.apply(this, args),
         [anchor, offset, duration] = args;
+      if (this.buffer.duration < 0.1) {
+        window.feedback.push(Math.round(this.buffer.duration * 1000));
+        return ok;
+      }
       window.clips.push({
         hz: this.buffer.sampleRate,
         anchor,
@@ -98,12 +103,34 @@ try {
   });
   await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await done();
+  await click("learn");
+  await fit("lesson");
+  assert.equal(await text("trainerKey"), "F");
+  await page.evaluate(() => {
+    const n = document.querySelector("#trainingNote");
+
+    // Use the displayed trajectory to send a deterministic key timestamp.
+    const wake =
+      document.timeline.currentTime + (parseFloat(n.style.bottom) - 16) * 20;
+    const e = new KeyboardEvent("keydown", { code: "KeyF", bubbles: true });
+    Object.defineProperty(e, "timeStamp", { value: wake });
+    document.querySelector("#trainerKey").dispatchEvent(e);
+  });
+  await wait("lessonReply", "成功");
+  await click("lessonNext");
+  assert.equal(await text("trainerKey"), "J");
+  await click("lessonNext");
+  assert.equal(await text("trainerKey"), "SPACE");
+  await click("lessonNext");
+  assert.ok(await q("lesson").isHidden());
   await click("solo");
   await click("six");
   assert.ok(await q("solo").isDisabled());
   assert.equal(await text("length"), "29 NOTES");
   assert.equal(await page.locator("#keycaps button:visible").count(), 6);
   await click("settings");
+  await range("strike", 48);
+  await range("verdict", 21);
   await range("speed", 145);
   await range("alpha", 70);
   await page.locator("#bindings button").nth(1).click();
@@ -117,6 +144,8 @@ try {
     "A",
   );
   await click("settings");
+  assert.equal(await q("strike").inputValue(), "48");
+  assert.equal(await q("verdict").inputValue(), "21");
   assert.equal(await q("speed").inputValue(), "145");
   assert.equal(await q("alpha").inputValue(), "70");
   await click("close");
@@ -150,9 +179,27 @@ try {
         ["KeyF", 1423],
       ]),
   );
+  await page.evaluate(() => {
+    window.sides = new Set();
+    const dt = document.querySelector("#dt");
+    new MutationObserver(() => window.sides.add(dt.className)).observe(dt, {
+      attributes: true,
+    });
+  });
   await click("go");
   await ready();
+  assert.ok(await q("meter").isVisible());
   await done();
+  assert.ok(await q("meter").isHidden());
+  assert.match(await text("meterLabel"), /CLEAR/);
+  assert.deepEqual(
+    await page.evaluate(() => Array.from(window.sides).filter(Boolean).sort()),
+    ["FAST", "SLOW"],
+  );
+  const audio = await page.evaluate(() => window.feedback);
+  // Synthetic edges are delivered in one batch. Judgments follow song time.
+  assert.equal(audio.filter((n) => n === 22).length, 1);
+  assert.equal(audio.filter((n) => n === 68).length, 3);
   await page.waitForSelector("#replays:enabled");
   console.log(
     "manual result",
@@ -178,6 +225,7 @@ try {
   assert.doesNotMatch(await text("chartRows"), /ALL AURORA/);
   await click("tabMedals");
   await wait("totalStats", "成功打鍵3");
+  assert.equal(await text("danTitle"), "未認定");
   assert.match(await text("totalStats"), /通し演奏1/);
   await click("progressClose");
   await click("six");
@@ -227,7 +275,7 @@ try {
   await click("settings");
   await fit("dialog");
   await click("close");
-  // Seed a verified, older replay with no aggregate in this isolated browser.
+  // Even a perfect, reproducible old replay and its summary must stay out of new scores.
   const sample = JSON.parse(readFileSync("assets/Afterglow.arc", "utf8"));
   const k = await performanceKey("afterglow", sample, "full");
   const take = {
@@ -243,7 +291,29 @@ try {
         req.onsuccess = () => {
           const db = req.result,
             tx = db.transaction("takes", "readwrite");
-          tx.objectStore("takes").put({ best: take, latest: take }, key);
+          const store = tx.objectStore("takes");
+          store.put({ best: take, latest: take }, key);
+          store.put(
+            {
+              id: key,
+              title: "Old record",
+              six: false,
+              level: "full",
+              rating: 6,
+              at: 1,
+              points: 1e6,
+              qualifyingPoints: 1e6,
+              combo: 59,
+              plays: 99,
+              clears: 99,
+              hits: 999,
+              fullCombos: 99,
+              fc: true,
+              lights: true,
+              perfect: true,
+            },
+            "progress:" + key,
+          );
           tx.oncomplete = () => {
             db.close();
             resolve();
@@ -255,21 +325,24 @@ try {
     [k, take],
   );
   await click("six");
-  await wait("best", "1,000,000");
-  await click("progressOpen");
-  await wait("progressSong", "1 / 4");
-  assert.match(await text("progressSong"), /1 \/ 4/);
-  await click("tabMedals");
-  assert.match(await text("totalStats"), /通し演奏2/);
-  await click("progressClose");
   await page.reload();
   await done();
-  await wait("best", "1,000,000");
   await click("progressOpen");
-  await wait("chartRows", "光完成");
+  await wait("progressSong", "0 / 4");
+  assert.doesNotMatch(await text("chartRows"), /ALL AURORA/);
   await click("tabMedals");
-  assert.match(await text("totalStats"), /通し演奏2/);
-  console.log("Older identical latest and best migrate once PASS");
+  assert.match(await text("totalStats"), /通し演奏1/);
+  assert.equal(await text("danTitle"), "未認定");
+  await click("tabHistory");
+  assert.match(await text("historyRows"), /Custom chart/);
+  assert.doesNotMatch(await text("historyRows"), /Old record/);
+  await click("progressClose");
+  assert.equal(await text("best"), "—");
+  assert.ok(await q("replays").isDisabled());
+  assert.equal(await q("strike").inputValue(), "48");
+  console.log(
+    "Previous scores and progress isolated, new scores and settings retained PASS",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Half-speed loop, timing, ESC, practice isolation and cross-song history PASS",

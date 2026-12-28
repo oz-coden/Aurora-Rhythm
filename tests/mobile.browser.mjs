@@ -24,6 +24,7 @@ try {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.buffer.duration < 0.1) return start.apply(this, args);
       const ctx = this.context,
         origin = performance.now() - 1000 * ctx.currentTime;
       ctx.getOutputTimestamp = () => {

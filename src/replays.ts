@@ -17,13 +17,8 @@ import {
   clearScore,
   type Progress,
 } from "./results.ts";
-import {
-  getRecords,
-  saveTake,
-  progressRows,
-  saveLegacyProgress,
-} from "./storage.ts";
-import { score, type Chart, type Input, type Result } from "./rules.ts";
+import { getRecords, saveTake, progressRows } from "./storage.ts";
+import type { Chart, Input, Result } from "./rules.ts";
 
 export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   const el = (id: string) => document.getElementById(id)!;
@@ -88,13 +83,11 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
       }
       let data = memory.get(k),
         persistent = !data;
-      let legacy = false;
       if (!data) {
         try {
           const saved = await getRecords(k);
           data = saved.records;
           if (saved.progress) recent.set(k, saved.progress);
-          else legacy = !!data;
         } catch {
           persistent = false;
         }
@@ -105,24 +98,6 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         if (!check(data.best) || !check(data.latest)) {
           hint("記録を検証できませんでした。");
           return;
-        }
-        // Older builds retained only a best and a latest take. Recover those
-        // verified performances once, without inferring earlier play counts.
-        if (legacy) {
-          const from = (t: Take) =>
-            attempt(
-              score(ns, t.events, chart.chartEndTime + judgmentTail),
-              meta.title,
-              level,
-              six,
-              rating,
-              t.at,
-            );
-          let p = advanceProgress(k, undefined, from(data.best));
-          if (data.latest.at !== data.best.at)
-            p = advanceProgress(k, p, from(data.latest));
-          recent.set(k, p);
-          void saveLegacyProgress(p).catch(() => {});
         }
         records = data;
         update();

@@ -91,6 +91,7 @@ export type Hit = {
   dt?: number;
   ratio?: number;
 };
+const freeStrays = 2;
 // State belongs to a single performance. Only active holds and the current
 // capture window are visited on an input edge.
 function pass(notes: Note[]) {
@@ -115,6 +116,12 @@ function pass(notes: Note[]) {
   const holds = new Set<State>();
   const total = units(notes),
     counts = [0, 0, 0, 0];
+  // Only unmatched logical presses inside the playable interval count.
+  // Holds may transfer across their width without generating a new head.
+  let strays = 0,
+    lastStray = -Infinity;
+  const first = (notes[0]?.time ?? Infinity) - 200;
+  const last = ns.reduce((t, s) => Math.max(t, s.end + 200), -Infinity);
   let combo = 0,
     max = 0,
     credit = 0;
@@ -198,6 +205,13 @@ function pass(notes: Note[]) {
         if (target) {
           const dt = at - target.n.time;
           head(target, at, grade(dt), dt, key);
+        } else if (
+          at >= first &&
+          at <= last &&
+          !Array.from(holds).some((s) => at <= s.end && covers(s.n, lane))
+        ) {
+          strays++;
+          lastStray = at;
         }
         for (const s of holds) {
           if (
@@ -242,7 +256,11 @@ function pass(notes: Note[]) {
       max = Math.max(max, combo);
       credit += [4, 3, 2, 0][e.g];
     }
+    const excess = Math.max(0, strays - freeStrays);
     return {
+      strays,
+      excess,
+      lastStray,
       hits,
       firstVisible,
       ns,
@@ -251,7 +269,8 @@ function pass(notes: Note[]) {
       max,
       combo,
       total,
-      points: total ? Math.round((credit * 250000) / total) : 0,
+      basePoints: total ? Math.round((credit * 250000) / total) : 0,
+      points: total ? Math.round((credit * 250000) / (total + excess)) : 0,
     };
   };
 }
