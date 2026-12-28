@@ -178,3 +178,82 @@ test("layout, linked light and shared background histories branch independently"
   assert.ok(doc.moveBackground("redo"));
   assert.equal(doc.chart.background, points);
 });
+
+test("pause freezes the score, preserves a re-gripped hold and yields one replayable take", () => {
+  for (const regrip of [false, true]) {
+    const chosen = [hold(500, 2000), tap(3000)];
+    const s = new PlaybackSession(
+      { chosen, start: 0, stop: 4000 },
+      { kind: "manual" },
+      30,
+    );
+    s.begin();
+    s.input("KeyS", true, 530);
+    s.advance(1230);
+    const points = s.result.points;
+    assert.ok(s.pause());
+    assert.equal(s.pause(), false);
+    assert.equal(s.input("KeyS", false, 1500), false);
+    assert.equal(s.advance(10000), undefined);
+    assert.equal(s.time, 1230);
+    assert.equal(s.resume(2200), false);
+    assert.ok(s.resume());
+    s.advance(230);
+    assert.equal(s.resumeIn, 1000);
+    assert.equal(s.result.points, points);
+    if (regrip) s.input("KeyS", true, 330);
+    s.advance(1300);
+    if (regrip) s.input("KeyS", false, 2530);
+    s.input("KeyS", true, 3030);
+    s.input("KeyS", false, 3100);
+    const take = s.advance(s.end);
+    assert.equal(take.result.points, regrip ? 1000000 : 666667);
+    assert.equal(take.events.length, 4);
+    assert.equal(take.events[1].at, regrip ? 2500 : 1200);
+    assert.deepEqual(score(chosen, take.events, s.end).hits, take.result.hits);
+    assert.equal(s.advance(s.end), undefined);
+  }
+});
+
+test("demo seeks rebuild both directions without creating a manual take", () => {
+  const chosen = [tap(200), tap(1200), tap(2200)];
+  const s = new PlaybackSession(
+    { chosen, start: 0, stop: 3000 },
+    { kind: "demo" },
+  );
+  s.begin();
+  for (const [time, expected] of [
+    [2000, 2],
+    [400, 1],
+    [0, 0],
+    [2500, 3],
+  ]) {
+    assert.ok(s.pause());
+    assert.ok(s.resume(time));
+    assert.equal(s.time, time);
+    assert.equal(s.result.combo, expected);
+  }
+  assert.equal(s.advance(s.end), undefined);
+  assert.equal(s.result.points, 1000000);
+});
+
+test("practice uses real countdown seconds and retries the original selection", () => {
+  for (const request of [
+    { kind: "practice", plan: { from: 400, to: 2200, rate: 0.5 } },
+    { kind: "focus", center: 1100, automatic: false },
+  ]) {
+    const s = new PlaybackSession(
+      { chosen: [tap(800)], start: 400, stop: 2200 },
+      request,
+    );
+    s.begin();
+    s.advance(1100);
+    s.pause();
+    assert.equal(s.resume(0), false);
+    s.resume();
+    s.advance(600);
+    assert.equal(s.resumeIn, request.kind === "practice" ? 1000 : 500);
+    assert.equal(s.advance(s.end), undefined);
+    assert.deepEqual(s.retrySection, request);
+  }
+});

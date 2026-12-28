@@ -20,6 +20,7 @@ export function playScene(
   host: {
     current: () => PlaybackSession;
     idle: (message: string) => void;
+    pause: (message: string) => void;
     timeline: () => void;
     resize: () => void;
     update: () => void;
@@ -37,9 +38,7 @@ export function playScene(
   const caps = all("#keycaps button");
 
   function interrupt() {
-    const session = current();
-    if (session.playing || session.busy)
-      idle("画面が非アクティブになったので中断しました。");
+    host.pause("画面が非アクティブになりました。");
   }
   const rebind = () => applyControls(player, options, caps, game.element);
   const timeAt = (seconds?: number) => transport.time(seconds);

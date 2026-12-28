@@ -44,8 +44,8 @@ export function syncPlayView({
   });
   document.body.classList.toggle("editing", edit);
   syncStage();
-  selected($("live"), !edit);
-  selected($("edit"), edit);
+  $("live").hidden = !edit;
+  $("edit").hidden = edit;
   selected($("solo"), solo);
   selected($("normal"), level === "normal");
   selected($("full"), level === "full");
@@ -131,7 +131,9 @@ export function syncPlayView({
     edit
       ? "波形の印で場面を切り替え"
       : session.playing
-        ? "曲に合わせて空の色が変化"
+        ? session.request?.kind === "demo"
+          ? "波形で再生位置を移動"
+          : "曲に合わせて空の色が変化"
         : hasCues
           ? "光の印を選んで演出を編集"
           : "Space を置くと光を編集できます",

@@ -11,6 +11,7 @@ import {
   totals,
   milestones,
   rankFor,
+  nextRank,
   clearScore,
   outcome,
   type Progress,
@@ -36,7 +37,14 @@ function stat(name: string, value: string) {
 }
 export function resultPanel(drill: () => void, again: () => void) {
   const dialog = $<HTMLDialogElement>("results");
-  button("showResults").onclick = () => dialog.showModal();
+  button("showResults").onclick = () => {
+    dialog.showModal();
+    $("resultBody").scrollTop = 0;
+  };
+  button("resultTrack").onclick = () => {
+    dialog.close();
+    button("openTrack").click();
+  };
   button("resultClose").onclick = () => dialog.close();
   button("resultDrill").onclick = () => {
     dialog.close();
@@ -52,7 +60,11 @@ export function resultPanel(drill: () => void, again: () => void) {
     kind: string,
     labels: string[],
     rate: number,
+    repeatSection: boolean,
   ) => {
+    set("resultAgain", repeatSection ? "同じ区間を再練習" : "もう一度演奏");
+    for (const detail of dialog.querySelectorAll("details"))
+      detail.open = false;
     const o = outcome(r),
       d = distribution(r, rate);
     const { heads, holds, struck, sustained } = lightProgress(r);
@@ -79,6 +91,11 @@ export function resultPanel(drill: () => void, again: () => void) {
     const ms = marks({ ...o, points: r.points });
     if (!o.clear)
       ms.unshift("あと " + fmt(clearScore - r.points) + " 点で CLEAR");
+    else {
+      const target = nextRank(r.points);
+      if (target)
+        ms.push("あと " + fmt(target.remaining) + " 点で " + target.rank);
+    }
     $("resultMarks").replaceChildren(...ms.map((m) => tag("span", m)));
     $("gradeCounts").replaceChildren(
       ...["AURORA", "GREAT", "GOOD", "MISS"].map((k, i) =>

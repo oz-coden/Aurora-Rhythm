@@ -34,12 +34,16 @@ export function playStatus({
     playLabel: preparing
       ? "準備中…"
       : session.playing
-        ? "中断する"
+        ? edit
+          ? "試聴を終了"
+          : "一時停止"
         : edit
           ? "区間を試す"
-          : session.ends
-            ? "もう一度"
-            : "演奏する",
+          : session.ends && session.training
+            ? "通しで演奏"
+            : session.ends
+              ? "もう一度"
+              : "演奏する",
     demoLabel: session.playing
       ? session.replay
         ? "再生中"
@@ -74,6 +78,7 @@ export function playStatus({
 export function playingHint(
   session: Pick<PlaybackSession, "drill" | "training" | "replay" | "demo">,
 ) {
+  if (session.demo && session.training) return "光の試聴中。Esc で終了。";
   const plan = session.drill;
   return plan
     ? plan.rate.toFixed(2) +
@@ -82,14 +87,14 @@ export function playingHint(
         (plan.previous !== undefined
           ? "前回 " + plan.previous.toLocaleString("ja-JP") + " 点。"
           : "") +
-        "Esc で中断。"
+        "Esc で一時停止。"
     : (session.training ? "区間練習。" : "") +
         (session.replay
           ? "リプレイ再生中。"
           : session.demo
             ? "自動演奏中。"
             : "白い線でキーを押します。") +
-        "Esc で中断。";
+        "Esc で一時停止。";
 }
 export function resultHint(
   session: Pick<PlaybackSession, "result" | "drill" | "training">,

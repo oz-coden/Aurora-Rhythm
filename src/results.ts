@@ -14,6 +14,11 @@ const ranks = [
 export const rankFor = (points: number) =>
   ranks.find(([, min]) => points >= min)?.[0] ?? "D";
 
+export function nextRank(points: number) {
+  const target = ranks.findLast(([, min]) => points < min);
+  return target && { rank: target[0], remaining: target[1] - points };
+}
+
 export function lightProgress(r: Result) {
   let heads = 0,
     holds = 0,

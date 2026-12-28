@@ -25,6 +25,7 @@ import { $, clock, set } from "./ui.ts";
 import { chartEditor } from "./editor.ts";
 import { timelineMap } from "./timing.ts";
 import { Game } from "@simpludify/web";
+import { pauseControls } from "./pause.ts";
 import { playScene } from "./play-scene.ts";
 import { performanceLights } from "./light.ts";
 import { type Chart, type Cue } from "./rules.ts";
@@ -65,7 +66,7 @@ const game = new Game({
 });
 game.element.setAttribute(
   "aria-label",
-  "演奏面。Space は左右の光を同時に演奏。Esc で中断。",
+  "演奏面。Space は左右の光を同時に演奏。Esc で一時停止。",
 );
 const records = replays({
   play: (take, cinema) => void run({ kind: "replay", take, cinema }),
@@ -105,7 +106,7 @@ const practiceWindow = setupPractice(
 );
 const showResults = resultPanel(
   () => practiceWindow(weak === undefined ? "peak" : "weak"),
-  () => void play(false),
+  () => void run(session.retrySection ?? { kind: "manual" }),
 );
 progressPanel({
   get: () => ({ chart: sheet.chart, key: songKey, six: options.six, level }),
@@ -167,6 +168,7 @@ function sync() {
     caps: scene.caps,
     hasCues: !!cues.length,
   });
+  pauseUI.sync(session);
   records.lock(locked || edit);
   lights.sync(cues, index, locked);
   timeline();
@@ -225,7 +227,7 @@ function idle(message = "") {
         ? "試聴でお手本を再生。スイッチで成功時の光を比較できます。"
         : matchMedia("(pointer: coarse)").matches
           ? "画面下のキーをタップ。横向きなら判定線もタップできます。"
-          : "お手本で確認できます。Esc で中断。"),
+          : "お手本で確認できます。Esc で一時停止。"),
   );
   viewTime = edit ? cue().time - 1040 : 660;
   paint(viewTime, true);
@@ -269,7 +271,10 @@ function finish() {
           : "RESULT",
       names(),
       session.drill?.rate ?? 1,
+      !!session.retrySection,
     );
+  if (!session.demo && matchMedia("(max-width: 860px)").matches)
+    $("showResults").scrollIntoView({ block: "nearest" });
   if (session.replay) {
     notice("リプレイが終了しました。");
     return;
@@ -295,10 +300,7 @@ function play(automatic: boolean) {
 }
 async function run(request: Request) {
   if (session.busy || !ready) return;
-  if (session.playing) {
-    idle("中断しました。");
-    return;
-  }
+  if (session.playing) return pauseUI.pause();
   const plan = request.kind === "practice" ? request.plan : undefined;
   records.clearBadge();
   const offset = prefs.offsetMs();
@@ -547,22 +549,35 @@ const songs = setlist({
     );
   },
 });
+const pauseUI = pauseControls(transport, {
+  current: () => session,
+  reset: () => scene.reset(),
+  enable() {
+    scene.enable();
+    game.element.focus({ preventScroll: true });
+    centerLanes();
+  },
+  restart: (request) => void run(request),
+  exit: idle,
+});
 const scene = playScene(game, options, transport, stage, {
   current: () => session,
   idle,
+  pause: pauseUI.pause,
   timeline,
   resize() {
-    if (ready && !session.playing) repaint();
+    if (session.paused) paint(session.resumeAt);
+    else if (ready && !session.playing) repaint();
   },
   dispose: () => sounds.dispose(),
   update() {
-    if (!ready) return;
+    if (!ready || session.paused) return;
     if (!session.playing) {
       stage.idleFrame(session, edit ? index : -1, viewTime);
       return;
     }
     const input = scene.read(level === "solo");
-    if (input === "interrupt") return idle("中断しました。");
+    if (input === "interrupt") return pauseUI.pause();
     if (input === "tap") sounds.tap();
     if (!transport.active) {
       scene.interrupt();
@@ -574,6 +589,7 @@ const scene = playScene(game, options, transport, stage, {
     if (!session.demo && !session.replay)
       sounds.judgments(session.result.hits, session.time - session.correction);
     paint(session.time);
+    pauseUI.tick(session.time);
   },
 });
 game

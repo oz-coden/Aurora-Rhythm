@@ -29,7 +29,7 @@ test("start, interruption and retry controls follow the session lifecycle", () =
   s.begin();
   assert.equal(view(s).canPlay, true);
   assert.equal(view(s).canDemo, false);
-  assert.equal(view(s).playLabel, "中断する");
+  assert.equal(view(s).playLabel, "一時停止");
   s.advance(s.end);
   assert.equal(view(s).showResults, true);
   assert.equal(view(s).playLabel, "もう一度");
