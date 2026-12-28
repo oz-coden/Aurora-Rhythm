@@ -51,6 +51,7 @@ try {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     window.clips = [];
+    const buffers = new Set();
     window.feedback = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
       const ok = start.apply(this, args),
@@ -59,7 +60,10 @@ try {
         window.feedback.push(Math.round(this.buffer.duration * 1000));
         return ok;
       }
+      buffers.add(this.buffer);
       window.clips.push({
+        reused: buffers.size === 1,
+        rate: this.playbackRate.value,
         hz: this.buffer.sampleRate,
         anchor,
         offset,
@@ -252,9 +256,14 @@ try {
   console.log("second pass", await text("hint"));
   assert.match(await text("hint"), /1,000,000/);
   const clips = await page.evaluate(() => window.clips);
-  const last = clips.at(-1);
-  assert.equal(last.hz, clips[0].hz / 2);
-  assert.ok(Math.abs(last.duration - 1) < 0.001);
+  assert.ok(clips.length >= 3);
+  for (const clip of clips.slice(-2)) {
+    assert.equal(clip.rate, 0.5);
+    assert.equal(clip.hz, clips[0].hz);
+    assert.ok(clip.reused);
+    assert.equal(clip.offset, 0.4);
+    assert.ok(Math.abs(clip.duration - 0.5) < 0.001);
+  }
   await page.keyboard.press("Escape");
   await done();
   await page.reload();
