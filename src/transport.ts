@@ -91,18 +91,22 @@ export class Transport {
     if (this.buffer !== buffer) this.buffer?.release();
     this.buffer = buffer;
   }
+  source() {
+    return (
+      this.buffer ??
+      (this.sample ??= this.game.assets.load({
+        kind: "audio",
+        url: "data:audio/mpeg;base64," + this.data,
+      }))
+    );
+  }
   async play(from: number, until: number, leadMs: number, rate = 1) {
     this.stop();
     const id = this.generation;
     const enabled = await this.game.audio.unlock();
     if (id !== this.generation) return false;
     if (!enabled) throw Error("audio");
-    const audio =
-      this.buffer ??
-      (this.sample ??= this.game.assets.load({
-        kind: "audio",
-        url: "data:audio/mpeg;base64," + this.data,
-      }));
+    const audio = this.source();
     await audio.ready;
     if (id !== this.generation) return false;
     if (audio.status !== "ready" || !audio.value) throw Error("audio");

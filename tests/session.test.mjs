@@ -30,19 +30,20 @@ test("trial selects heads first, ignoring both judgment padding and notes in ext
     tap(5000, 0),
     tap(6000, 5),
   ];
-  const request = { kind: "editor", from: 0 };
+  const request = { kind: "editor", from: 0, to: 4000 };
   const part = selection(chart, 6000, request);
   assert.deepEqual(part.chosen, chart.slice(0, 2));
   assert.equal(part.stop, 5500);
   assert.equal(selection(chart.slice(2), 6000, request), undefined);
   assert.equal(
-    selection(chart, 6000, { ...request, from: 2000 }).chosen.at(-1),
+    selection(chart, 6000, { ...request, from: 2000, to: 6000 }).chosen.at(-1),
     chart.at(-1),
   );
   const ns = [hold(1000, 2000), tap(2500, 3)];
-  assert.deepEqual(selection(ns, 6000, { ...request, from: 2000 }).chosen, [
-    ns[1],
-  ]);
+  assert.deepEqual(
+    selection(ns, 6000, { ...request, from: 2000, to: 6000 }).chosen,
+    [ns[1]],
+  );
   assert.deepEqual(
     selection(ns, 6000, { kind: "practice", plan: { from: 2000, to: 2700 } })
       .chosen,
@@ -55,7 +56,7 @@ test("only the first completion of a manual run produces a take, independent of 
   for (const request of [
     { kind: "manual" },
     { kind: "demo" },
-    { kind: "editor", from: 0 },
+    { kind: "editor", from: 0, to: 4000 },
     { kind: "practice", plan: { from: 0, to: 4000, rate: 0.5 } },
     { kind: "focus", center: 1000, automatic: false },
     { kind: "replay", take: { events }, cinema: true },

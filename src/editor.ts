@@ -1,8 +1,14 @@
+import { editorAudio } from "./editor-audio.ts";
 import { segment } from "./section.ts";
 import type { Direction } from "./document.ts";
 import { estimateLevel, levelText } from "./rating.ts";
 import { expandSlides } from "./slides.ts";
-import { copyRange, pasteRange, mirrorRange } from "./arrangement.ts";
+import {
+  copyRange,
+  pasteRange,
+  mirrorRange,
+  quantizeRange,
+} from "./arrangement.ts";
 import {
   normalize,
   editNote,
@@ -21,7 +27,7 @@ const btn = (id: string) => el<HTMLButtonElement>(id);
 const select = (id: string) => el<HTMLSelectElement>(id);
 const label = (ms: number) => (ms / 1000).toFixed(3);
 const help =
-  "空いた場所をクリックで追加。ノーツを選ぶと、移動・変更・削除できます。";
+  "波形で時刻を入力。グリッドの空きに追加、ノーツを選んで変更できます。";
 type Host = {
   get: () => Chart;
   metadata: (fields: ChartInfo) => void;
@@ -35,7 +41,7 @@ type Host = {
   history: () => { canUndo: boolean; canRedo: boolean };
   moveHistory: (direction: Direction) => boolean;
   apply: (c: Chart) => void;
-  play: (ms: number) => void;
+  play: (from: number, to: number) => void;
   export: () => string;
   share: () => void;
   transport: Transport;
@@ -59,6 +65,34 @@ export function chartEditor(host: Host) {
     preview = 0;
   const right = () => left + span;
   const percent = (ms: number) => (100 * (ms - left)) / span + "%";
+  const zoom = select("zoom"),
+    snap = select("snap");
+  function markTime() {
+    const mark = el("waveMark"),
+      time = when.valueAsNumber;
+    mark.hidden = !(time >= left && time <= right());
+    mark.style.left = "min(" + percent(time) + ", calc(100% - 2px))";
+  }
+  when.oninput = markTime;
+  const snappedTime = (ms: number) =>
+    Math.min(
+      Math.floor(host.get().chartEndTime),
+      Math.max(0, map.snap(ms, +snap.value)),
+    );
+  const audioTools = editorAudio(
+    host.transport,
+    () => ({ left, right: right(), end: host.get().chartEndTime }),
+    (ms) => {
+      when.value = String(snappedTime(ms));
+      markTime();
+      hint(
+        when.value +
+          " ms を入力しました。「" +
+          btn("put").textContent +
+          "」で確定します。",
+      );
+    },
+  );
   for (const name of lanes) {
     const e = document.createElement("span");
     e.textContent = name;
@@ -125,7 +159,7 @@ export function chartEditor(host: Host) {
   function draw() {
     const c = host.get(),
       end = c.chartEndTime;
-    span = Math.min(4000, end);
+    span = Math.min(+zoom.value, end);
     left = Math.min(Math.max(0, Math.round(left)), end - span);
     seek.max = String(Math.ceil(end));
     seek.value = String(left);
@@ -161,8 +195,11 @@ export function chartEditor(host: Host) {
     );
     const graphics = el("glyphs");
     graphics.replaceChildren();
-    for (const time of map.beats(left, right())) {
+    const divisions = +snap.value || 1;
+    const beats = new Set(map.beats(left, right()).map(Math.round));
+    for (const time of map.beats(left, right(), divisions)) {
       const b = document.createElement("i");
+      b.className = beats.has(Math.round(time)) ? "beat" : "subdivision";
       b.style.left = percent(time);
       graphics.append(b);
     }
@@ -208,6 +245,8 @@ export function chartEditor(host: Host) {
       graphics.append(b);
     }
     overview();
+    audioTools.draw();
+    markTime();
   }
   function change(c: Chart, n?: Note) {
     stop();
@@ -260,12 +299,8 @@ export function chartEditor(host: Host) {
   }
   grid.onclick = (e) => {
     const box = grid.getBoundingClientRect();
-    const time = map.snap(
-      left + ((e.clientX - box.left) * span) / box.width,
-      +select("snap").value,
-    );
     when.value = String(
-      Math.max(0, Math.min(Math.floor(host.get().chartEndTime), time)),
+      snappedTime(left + ((e.clientX - box.left) * span) / box.width),
     );
     lane.selectedIndex = Math.max(
       0,
@@ -340,9 +375,17 @@ export function chartEditor(host: Host) {
     left = pos;
     fields();
     draw();
-    when.value = String(left);
+    when.value = String(Math.round(left));
+    markTime();
     hint(help);
   }
+  snap.onchange = draw;
+  zoom.onchange = () => {
+    stop();
+    if (selected && selected.time >= left && selected.time <= right())
+      left = selected.time - +zoom.value / 2;
+    draw();
+  };
   seek.oninput = () => move(+seek.value);
   btn("back").onclick = () => move(left - span);
   btn("ahead").onclick = () => move(left + span);
@@ -398,6 +441,22 @@ export function chartEditor(host: Host) {
     change(mirrorRange(host.get(), from.valueAsNumber, to.valueAsNumber));
     hint("中央6鍵を左右反転しました。");
   });
+  btn("quantize").onclick = safe(() => {
+    const div = +snap.value;
+    if (!div) throw Error("「自由」以外のグリッドを選んでください。");
+    const result = quantizeRange(
+      host.get(),
+      from.valueAsNumber,
+      to.valueAsNumber,
+      (t) => map.snap(t, div),
+    );
+    if (result.count) change(result.chart);
+    hint(
+      result.count
+        ? result.count + " 個の始点を揃えました。「元に戻す」で一括で戻せます。"
+        : "揃える必要のあるノーツはありません。",
+    );
+  });
   btn("pasteRange").onclick = safe(() => {
     const dest = at.valueAsNumber;
     const next = pasteRange(host.get(), clip!, dest);
@@ -410,6 +469,7 @@ export function chartEditor(host: Host) {
     bpm = input("tempoBpm"),
     speed = input("tempoSpeed");
   function refreshTempo(i: number) {
+    audioTools.clear();
     const points = host.get().timingPoints;
     el("tempoCount").textContent = points.length + " 点";
     list.replaceChildren(
@@ -493,6 +553,9 @@ export function chartEditor(host: Host) {
     hint("VERY HARD を編集中です。HARD の配置と成功時の光は変わりません。");
   };
   dialog.oncancel = () => stop();
+  dialog.onclose = () => {
+    if (!dialog.open) audioTools.reset();
+  };
   const details = el<HTMLDialogElement>("chartInfo");
   btn("openChartInfo").onclick = () => {
     stop();
@@ -529,13 +592,16 @@ export function chartEditor(host: Host) {
   };
   btn("try").onclick = () => {
     close();
-    host.play(left);
+    host.play(left, right());
   };
   window.addEventListener("blur", () => {
     if (dialog.open) stop();
   });
   window.addEventListener("resize", () => {
-    if (dialog.open) overview();
+    if (dialog.open) {
+      overview();
+      audioTools.draw();
+    }
   });
   return {
     reset() {
@@ -572,6 +638,7 @@ export function chartEditor(host: Host) {
       refreshTempo(0);
 
       dialog.showModal();
+      void audioTools.open();
       fields();
       draw();
       visibleRange();

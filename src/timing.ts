@@ -34,14 +34,14 @@ export function timelineMap(points: TimingPoint[]) {
     const next = points[i + 1]?.time ?? Infinity;
     return Math.round(at > next || next - t < Math.abs(at - t) ? next : at);
   }
-  function beats(t: number, until: number) {
+  function beats(t: number, until: number, divisions = 1) {
     const out: number[] = [];
     for (let i = index(t); i < points.length && points[i].time <= until; i++) {
       const p = points[i],
-        step = 60000 / p.bpm;
+        step = 60000 / p.bpm / divisions;
       const stop = Math.min(until, points[i + 1]?.time ?? Infinity);
       for (
-        let k = Math.ceil((t - p.time) / step);
+        let k = Math.max(0, Math.ceil((t - p.time) / step));
         p.time + k * step < stop;
         k++
       )

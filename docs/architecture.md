@@ -61,6 +61,8 @@ flowchart TD
   M --> D[document]
   M --> S[setlist]
   M --> R[replays]
+  E --> EA[editor-audio]
+  EA --> AA[audio-analysis]
   E --> A[arrangement]
   A --> C[chart]
   S --> F[track-files]
@@ -78,6 +80,8 @@ flowchart TD
   R --> DB[storage]
   S --> DB
 ```
+
+[editor-audio.ts](../src/editor-audio.ts) が再生と同じデコード済み音源を参照し、音源別補正を加えた区間を [audio-analysis.ts](../src/audio-analysis.ts) に渡す。波形とテンポの解析は端末内で完結する。ノーツの一括整列は [arrangement.ts](../src/arrangement.ts) が実行し、全体を検証してから1回の編集として履歴に記録する。
 
 この図も直接の import を示す。編集の確定はエディタから渡されるコールバックを通じて行う。[ChartDocument](../src/document.ts) が基本配置、VERY HARD、背景、テンポの履歴を管理する。光の編集は配置ごとの履歴に含める。編集と試奏には選択中の配置を渡し、保存時には全配置を含む譜面を使う。
 
