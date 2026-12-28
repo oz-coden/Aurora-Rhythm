@@ -132,7 +132,13 @@ export function setlist(host: {
       chart: data,
       song: key,
       updated: Date.now(),
-      title: chart.metadata.title,
+      title: [
+        chart.metadata.title,
+        chart.metadata.author,
+        chart.metadata.chartVersion,
+      ]
+        .filter((v) => typeof v === "string" && v.trim())
+        .join(" · "),
       filename: file.name,
       file,
     });
@@ -165,9 +171,30 @@ export function setlist(host: {
       const items = await drafts(true);
       if (id !== generation) return;
       known.clear();
+      const previous = audioChoice.value;
+      audioChoice.replaceChildren(
+        new Option("ファイルを選択 / 現在の音源", ""),
+      );
+      const counts = new Map<string, number>();
+      for (const d of items) counts.set(d.song, (counts.get(d.song) ?? 0) + 1);
+      for (const d of items) {
+        if (known.has(d.song)) continue;
+        known.add(d.song);
+        audioChoice.add(
+          new Option(
+            d.filename +
+              " · " +
+              counts.get(d.song) +
+              "譜面 · " +
+              d.song.slice(0, 8),
+            d.song,
+          ),
+        );
+      }
+      if (known.has(previous)) audioChoice.value = previous;
+      audioChoice.parentElement!.hidden = !items.length;
       box.textContent = items.length ? "" : "保存した曲はここから選べます。";
       for (const d of items) {
-        known.add(d.song);
         const row = document.createElement("div"),
           open = document.createElement("button"),
           info = document.createElement("small"),
@@ -185,7 +212,7 @@ export function setlist(host: {
             !confirm(
               "「" +
                 d.title +
-                "」の保存済み音源と譜面を削除します。下書きと演奏記録は残ります。",
+                "」の譜面を削除します。この音源を使う最後の譜面の場合は音源も削除します。下書きと演奏記録は残ります。",
             )
           )
             return;
@@ -264,6 +291,13 @@ export function setlist(host: {
     form = $<HTMLFormElement>("importForm");
   const audioFile = field("audioFile"),
     chartFile = field("chartFile");
+  const audioChoice = $<HTMLSelectElement>("librarySource");
+  audioChoice.onchange = () => {
+    if (audioChoice.value) audioFile.value = "";
+  };
+  audioFile.onchange = () => {
+    if (audioFile.files?.length) audioChoice.value = "";
+  };
   let loading = false;
   $("openTrack").onclick = () => {
     form.reset();
@@ -314,26 +348,34 @@ export function setlist(host: {
   async function openFiles(source?: string | DraftInfo, library = false) {
     if (loading) return;
     const current = host.get();
-    const song = audioFile.files?.[0],
-      file = chartFile.files?.[0];
-    if (!source && !song && !file) {
+    let song = audioFile.files?.[0];
+    const file = chartFile.files?.[0],
+      reuse = !source && audioChoice.value;
+    if (!source && !song && !file && !reuse) {
       set("openHint", "音源か譜面を選んでください。");
       return;
     }
     loading = true;
-    const controls = all("#tracks input, #tracks button") as HTMLInputElement[];
+    const controls = all(
+      "#tracks input, #tracks button, #tracks select",
+    ) as HTMLInputElement[];
     for (const item of controls) item.disabled = true;
     set("openHint", "音源と譜面を確認しています…");
     const persist = !source && field("rememberSong").checked;
     let buffer: Track | undefined;
     try {
+      if (reuse) {
+        song = await libraryAudio(reuse);
+        if (!song)
+          throw Error("この音源は削除されています。選曲を開き直してください。");
+      }
       const stored =
         typeof source === "object"
           ? await readDraft(source, library)
           : undefined;
       const prepared = await prepareTrack(
         stored
-          ? { kind: "draft", draft: stored, song: library ? stored.file : song }
+          ? { kind: "draft", draft: stored, song: library ? undefined : song }
           : typeof source === "string"
             ? { kind: "catalog", key: source }
             : { kind: "files", song, chart: file, bpm: +field("bpm").value },
@@ -365,15 +407,16 @@ export function setlist(host: {
           "自動保存から復元しました。編集すると別の下書きとして残ります。",
         );
       }
-      if (desired === "veryHard" && !chart.veryHard)
+      const actual = host.get().level;
+      if (desired === "veryHard" && actual === "full")
         host.notice(
           "VERY HARD 未作成のため HARD で開きました。譜面編集で複製できます。",
         );
-      if (desired === "solo" && chart.notes.length && !chart.auroraCues.length)
+      if (desired === "solo" && chart.notes.length && actual === "full")
         host.notice("Space がない譜面のため HARD で開きました。");
       trackDialog.close();
-      if (!playNotes(chart, host.get().level).length) host.edit();
-      else if (host.six() && !playNotes(chart, host.get().level, true).length)
+      if (!playNotes(chart, actual).length) host.edit();
+      else if (host.six() && !playNotes(chart, actual, true).length)
         host.notice(
           "中央のノーツがありません。「6鍵のみ」を解除してください。",
         );

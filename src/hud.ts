@@ -118,14 +118,6 @@ export function judgmentDisplay(
       Math.ceil((session.start - time) / (1000 * (session.drill?.rate ?? 1))),
     );
     sub = session.training ? "PREVIEW" : "READY";
-  } else if (
-    !still &&
-    r.excess &&
-    time - session.correction - r.lastStray < 260 &&
-    r.lastStray >= (last?.at ?? -Infinity)
-  ) {
-    msg = "EXTRA";
-    sub = "過剰入力 × " + r.excess;
   } else if (!still && last && time - session.correction - last.at < 340) {
     msg = label[last.g];
     sub =
@@ -143,9 +135,5 @@ export function judgmentDisplay(
   set("dt", sub);
   $("dt").className = side;
   $("judge").style.color =
-    msg === "EXTRA"
-      ? pressColor[3]
-      : last && !session.ends
-        ? pressColor[last.g]
-        : "#a2ffe4";
+    last && !session.ends ? pressColor[last.g] : "#a2ffe4";
 }

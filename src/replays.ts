@@ -1,4 +1,5 @@
 import {
+  currentJudging,
   playNotes,
   collect,
   judgmentTail,
@@ -18,12 +19,7 @@ import {
   type Progress,
 } from "./results.ts";
 import { getRecords, saveTake, progressRows } from "./storage.ts";
-import {
-  currentJudging,
-  type Chart,
-  type Input,
-  type Result,
-} from "./rules.ts";
+import { type Chart, type Input, type Result } from "./rules.ts";
 
 export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   const el = (id: string) => document.getElementById(id)!;

@@ -25,8 +25,7 @@ const press = (key, at, length = 55) => [
 const chord = ["KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL", "Space"];
 for (const name of ["Afterglow", "NightCurrent"]) {
   test(
-    name +
-      ": v2 replay penalties apply to eighth-note chords on every multi-lane chart",
+    name + ": eighth-note chords reproduce scores on every multi-lane chart",
     () => {
       const c = JSON.parse(readFileSync("assets/" + name + ".arc"));
       const end = c.chartEndTime + 450,
@@ -38,19 +37,17 @@ for (const name of ["Afterglow", "NightCurrent"]) {
           for (let i = 0; i * dt < c.chartEndTime; i++)
             for (const key of chord.slice(0, six ? 6 : 7))
               log.push(...press(key, i * dt, dt * 0.65));
-          const r = score(notes, log, end, 2);
-          assert.equal(outcome(r).clear, false);
-          assert.ok(r.points < 700000 && r.excess > 0);
-          assert.equal(outcome(r).fc, false);
+          const r = score(notes, log, end);
+          assert.ok(r.strays > 0);
           assert.equal(score(notes, auto(notes), end).points, 1e6);
           if (!six) {
-            assert.ok(r.basePoints >= 850000);
+            assert.ok(r.points >= 850000);
             const take = {
-              judging: 2,
+              judging: 3,
               at: 1,
               events: log,
               max: r.max,
-              points: r.basePoints,
+              points: r.points - 1,
             };
             assert.equal(validTake(take, notes, end), false);
             assert.ok(validTake({ ...take, points: r.points }, notes, end));
@@ -59,7 +56,7 @@ for (const name of ["Afterglow", "NightCurrent"]) {
     },
   );
 }
-test("grace is per run; extra keys have no timing sample and replay identically", () => {
+test("extra keys affect input accuracy only and replay identically", () => {
   const notes = [tap(600), tap(1000, 0)];
   const log = [
     ...auto(notes),
@@ -68,18 +65,18 @@ test("grace is per run; extra keys have no timing sample and replay identically"
     ...press("KeyK", 640),
     ...press("KeyL", 1400),
   ];
-  const j = createJudge(notes, log, 2);
+  const j = createJudge(notes, log);
   assert.equal(j.at(2000).points, 1e6);
   const extra = press("KeyD", 900);
   extra.forEach((e) => j.add(e));
   const r = j.at(2000);
   assert.equal(r.strays, 3);
-  assert.equal(r.points, 666667);
+  assert.equal(r.points, 1000000);
   assert.deepEqual(r.counts, [2, 0, 0, 0]);
   for (const k of ["fc", "perfect", "lights"])
-    assert.equal(outcome(r)[k], false);
+    assert.equal(outcome(r)[k], true);
   assert.equal(j.at(700).strays, 2);
-  assert.deepEqual(j.at(2000), score(notes, [...log, ...extra], 2000, 2));
+  assert.deepEqual(j.at(2000), score(notes, [...log, ...extra], 2000));
 });
 test("real chords, overlapping aliases, key repeats and swapping a wide hold are legal", () => {
   const notes = [
@@ -102,11 +99,11 @@ test("real chords, overlapping aliases, key repeats and swapping a wide hold are
   assert.equal(r.strays, 0);
   assert.equal(r.points, 1e6);
 });
-test("v2 certificates require multiple eligible charts in a single mode, independent of title", () => {
+test("certificates require multiple eligible charts in a single mode, independent of title", () => {
   const ns = Array.from({ length: 30 }, (_, i) => tap(500 + i * 250));
   const run = (n, extra = []) =>
     attempt(
-      score(n, [...auto(n), ...extra], 9500, 2),
+      score(n, [...auto(n), ...extra], 9500),
       "Custom",
       "full",
       false,
@@ -116,15 +113,7 @@ test("v2 certificates require multiple eligible charts in a single mode, indepen
   const a = advanceProgress("x", undefined, run(ns));
   const b = advanceProgress("y", undefined, { ...run(ns), six: true });
   const c = advanceProgress("z", undefined, run(ns.slice(1)));
-  const d = advanceProgress(
-    "w",
-    undefined,
-    run(ns, [
-      ...press("KeyD", 500),
-      ...press("KeyD", 800),
-      ...press("KeyD", 1000),
-    ]),
-  );
+  const d = advanceProgress("w", undefined, run(ns.slice(1)));
   assert.equal(certification([a, b, c, d], false).title, "二段");
   const e = advanceProgress("w", d, run(ns));
   assert.equal(certification([a, b, c, e], false).title, "皆伝");

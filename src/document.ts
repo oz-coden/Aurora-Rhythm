@@ -1,3 +1,4 @@
+import { infoKeys, type ChartInfo } from "./chart.ts";
 import { SnapshotHistory } from "@simpludify/history";
 import { layoutOf, updateLayout, type Difficulty } from "./performance.ts";
 import type { Chart, Layout } from "./rules.ts";
@@ -32,6 +33,24 @@ export class ChartDocument {
 
   get chart() {
     return this.value;
+  }
+
+  editMetadata(fields: ChartInfo, validate: (chart: Chart) => void) {
+    const title = fields.title.trim();
+    if (!title || title.length > 160)
+      throw Error("曲名は1～160文字で指定してください。");
+    const metadata = { ...this.value.metadata, title };
+    for (const key of infoKeys) {
+      if (key === "title") continue;
+      const raw = fields[key];
+      if (raw === undefined) continue;
+      const value = raw.trim();
+      if (value) metadata[key] = value;
+      else delete metadata[key];
+    }
+    const next = { ...this.value, metadata };
+    validate(next);
+    this.value = next;
   }
 
   duplicate(validate: (chart: Chart) => void) {

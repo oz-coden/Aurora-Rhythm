@@ -1,4 +1,10 @@
-import { digest, inputLimit, levels, type Take } from "./performance.ts";
+import {
+  currentJudging,
+  digest,
+  inputLimit,
+  levels,
+  type Take,
+} from "./performance.ts";
 import { keys } from "./rules.ts";
 import { controls, validControls, type Controls } from "./controls.ts";
 import {
@@ -22,10 +28,7 @@ const count = (n: number, max = Number.MAX_SAFE_INTEGER) =>
 function valid(t: Take) {
   return (
     t &&
-    (t.judging === undefined ||
-      t.judging === 2 ||
-      t.judging === 3 ||
-      t.judging === 1) &&
+    t.judging === currentJudging &&
     count(t.at) &&
     count(t.points, 1000000) &&
     count(t.max) &&
@@ -71,8 +74,7 @@ function validate(data: Data) {
       typeof p.level !== "string" ||
       !Object.hasOwn(levels, p.level) ||
       !count(p.rating, 20) ||
-      (p.fcPlus !== undefined && typeof p.fcPlus !== "boolean") ||
-      ![p.six, p.fc, p.perfect, p.lights].every(
+      ![p.six, p.fc, p.fcPlus, p.perfect, p.lights].every(
         (v) => typeof v === "boolean",
       ) ||
       ![p.plays, p.combo, p.hits, p.at].every((x) => count(x)) ||

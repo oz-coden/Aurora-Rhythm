@@ -34,8 +34,8 @@ export function lightProgress(r: Result) {
 
 export function outcome(r: Result) {
   const complete = r.total > 0 && r.hits.length === r.total;
-  const fc = complete && !r.excess && r.max === r.total;
-  const perfect = complete && !r.excess && r.counts[0] === r.total;
+  const fc = complete && r.max === r.total;
+  const perfect = complete && r.counts[0] === r.total;
   const { heads, holds, struck, sustained } = lightProgress(r);
   return {
     rank: rankFor(r.points),
@@ -43,12 +43,7 @@ export function outcome(r: Result) {
     fcPlus: fc && r.counts[2] === 0,
     fc,
     perfect,
-    lights:
-      complete &&
-      !r.excess &&
-      heads > 0 &&
-      heads === struck &&
-      holds === sustained,
+    lights: complete && heads > 0 && heads === struck && holds === sustained,
   };
 }
 
@@ -152,7 +147,7 @@ export type Attempt = {
   combo: number;
   hits: number;
   fc: boolean;
-  fcPlus?: boolean;
+  fcPlus: boolean;
   perfect: boolean;
   lights: boolean;
 };
@@ -173,9 +168,7 @@ export function attempt(
   const { fc, fcPlus, perfect, lights } = outcome(r);
   return {
     qualifyingPoints:
-      r.ns.length >= 30 && r.hits.length === r.total && !r.excess
-        ? r.points
-        : 0,
+      r.ns.length >= 30 && r.hits.length === r.total ? r.points : 0,
     title,
     level,
     six,
@@ -210,7 +203,7 @@ export function advanceProgress(
     points: Math.max(prior?.points ?? 0, a.points),
     combo: Math.max(prior?.combo ?? 0, a.combo),
     fc: !!prior?.fc || a.fc,
-    fcPlus: !!(prior?.fcPlus ?? prior?.fc) || !!a.fcPlus,
+    fcPlus: !!prior?.fcPlus || a.fcPlus,
     perfect: !!prior?.perfect || a.perfect,
     lights: !!prior?.lights || a.lights,
   };
@@ -258,13 +251,7 @@ export function marks(
 ) {
   return [
     p.points >= clearScore || p.fc ? "CLEAR" : "",
-    p.perfect
-      ? "AA · ALL AURORA"
-      : (p.fcPlus ?? p.fc)
-        ? "FC+"
-        : p.fc
-          ? "FC"
-          : "",
+    p.perfect ? "AA · ALL AURORA" : p.fcPlus ? "FC+" : p.fc ? "FC" : "",
     p.lights ? "光完成" : "",
   ].filter(Boolean);
 }

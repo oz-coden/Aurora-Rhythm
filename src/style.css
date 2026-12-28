@@ -2997,3 +2997,21 @@ body.focusPlay {
   .lineOptions {grid-template-columns: 1fr 1fr;}
   .lineOptions label:first-child {grid-column: 1 / -1;}
 }
+
+#chartInfo {
+  width: min(440px, 94vw);
+}
+#infoForm input,
+#librarySource {
+  width: 100%;
+  margin-bottom: 10px;
+  box-sizing: border-box;
+}
+#infoForm p {
+  color: var(--soft);
+  font-size: 12px;
+  line-height: 1.6;
+}
+#infoForm #infoStatus {
+  color: #ffe4a9;
+}

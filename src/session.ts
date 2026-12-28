@@ -76,7 +76,6 @@ export class PlaybackSession {
         : this.demo
           ? auto(section.chosen)
           : [],
-      request?.kind === "replay" ? (request.take.judging ?? 1) : undefined,
     );
     this.position = -Infinity;
     this.frame = this.judge.at(-2000);

@@ -47,42 +47,29 @@ test("Early slide crossings keep their raw delta and allow another attempt outsi
     judge.add(e);
   assert.deepEqual(judge.at(2100).counts, [2, 0, 1, 0]);
 });
-test("Grace scales with scored units and replays retain their original judging", () => {
-  const notes = Array.from({ length: 100 }, (_, i) => ({
-    ...tap,
-    time: 1000 + i * 300,
-  }));
+test("Replay uses the live scoring rules and rejects a different scoring version", () => {
+  const notes = [tap, { ...tap, time: 1800 }];
   const events = [
-    ...auto(notes),
-    ...Array.from({ length: 4 }, (_, i) =>
-      press("KeyD", 1100 + 300 * i),
-    ).flat(),
+    ...press("KeyS", 1100),
+    ...press("KeyD", 1100),
+    ...press("KeyS", 1800),
   ];
-  const end = 32000;
-  for (const legacy of [false, true]) {
-    const r = score(notes, events, end, legacy ? 1 : 2);
-    assert.equal(r.freeStrays, legacy ? 2 : 4);
-    assert.equal(outcome(r).perfect, !legacy);
-    const take = {
-      events,
-      at: 1,
-      points: r.points,
-      max: r.max,
-      ...(legacy ? {} : { judging: 2 }),
-    };
-    assert.ok(validTake(take, notes, end));
-    const session = new PlaybackSession(
-      { start: 0, stop: end - 450, chosen: notes },
-      { kind: "replay", take, cinema: false },
-    );
-    session.begin();
-    session.advance(end);
-    assert.equal(session.result.points, r.points);
-  }
-  const r = score(notes, [...events, ...press("KeyF", 1900)], end, 2);
-  assert.equal(r.excess, 1);
-  assert.equal(r.counts[3], 0);
-  assert.equal(outcome(r).fc, false);
+  const end = 3200;
+  const r = score(notes, events, end);
+  const take = { judging: 3, events, at: 1, points: r.points, max: r.max };
+  assert.ok(outcome(r).fc);
+  assert.ok(validTake(take, notes, end));
+  assert.ok(!validTake({ ...take, judging: 2 }, notes, end));
+  assert.ok(!validTake({ ...take, judging: undefined }, notes, end));
+  const session = new PlaybackSession(
+    { start: 0, stop: end - 450, chosen: notes },
+    { kind: "replay", take, cinema: false },
+  );
+  session.begin();
+  session.advance(end);
+  assert.equal(session.result.points, r.points);
+  assert.equal(session.result.max, r.max);
+  assert.equal(session.result.strays, 1);
 });
 test("Full-key mashing lowers input accuracy without score deductions on all bundled multilane arrangements", () => {
   for (const title of [
@@ -103,8 +90,11 @@ test("Full-key mashing lowers input accuracy without score deductions on all bun
         );
         const r = score(notes, events, c.chartEndTime + 450);
         assert.ok(accuracy(r).input < 0.5);
-        assert.equal(r.excess, 0);
-        assert.equal(r.points, r.basePoints);
+        const [a, g, good] = r.counts;
+        assert.equal(
+          r.points,
+          Math.round((250000 * (4 * a + 3 * g + 2 * good)) / r.total),
+        );
       }
   }
 });
