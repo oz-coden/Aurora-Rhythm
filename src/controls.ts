@@ -1,3 +1,9 @@
+import {
+  defaultLine,
+  validLine,
+  laneHeight,
+  type LineSettings,
+} from "./judgment-line.ts";
 import { KeyCode } from "@simpludify/web";
 import { $, button, field, selected, set } from "./ui.ts";
 
@@ -11,7 +17,7 @@ const defaults: KeyCode[] = [
   "KeyL",
 ];
 const key = "aurora.controls.1";
-export type Controls = {
+export type Controls = LineSettings & {
   six: boolean;
   speed: number;
   alpha: number;
@@ -65,9 +71,12 @@ export function assigned(c: Controls, i: number) {
       if (!c.codes.includes(alias)) keys.push(alias);
   return keys;
 }
-export function validControls(v: Partial<Controls> | null): v is Controls {
+export function validControls(
+  v: Partial<Controls> | null,
+): v is Omit<Controls, keyof LineSettings> & Partial<LineSettings> {
   return !!(
     v &&
+    validLine(v) &&
     typeof v.six === "boolean" &&
     Number.isInteger(v.speed) &&
     v.speed! >= 50 &&
@@ -84,9 +93,15 @@ export function validControls(v: Partial<Controls> | null): v is Controls {
 export function controls(): Controls {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (validControls(v)) return v;
+    if (validControls(v)) return { ...defaultLine, ...v };
   } catch {}
-  return { six: false, speed: 100, alpha: 0, codes: [...defaults] };
+  return {
+    ...defaultLine,
+    six: false,
+    speed: 100,
+    alpha: 0,
+    codes: [...defaults],
+  };
 }
 export function setupControls(
   c: Controls,
@@ -95,6 +110,8 @@ export function setupControls(
   const dialog = $<HTMLDialogElement>("dialog"),
     speed = field("speed"),
     alpha = field("alpha"),
+    gap = field("lineGap"),
+    weight = $<HTMLSelectElement>("lineWeight"),
     six = field("sixPref");
   const keys = defaults.map((_, i) => {
     const b = document.createElement("button");
@@ -109,6 +126,18 @@ export function setupControls(
   function refresh() {
     speed.value = String(c.speed);
     alpha.value = String(c.alpha);
+    gap.value = String(c.lineGap);
+    weight.value = String(c.lineWeight);
+    const fraction = c.lineGap / laneHeight;
+    const text =
+      c.lineGap === 6 ? "ボタン直上" : (100 * fraction).toFixed(1) + "%";
+    set("gapValue", text);
+    gap.setAttribute("aria-valuetext", text);
+    const preview = $("linePreview");
+    preview.style.setProperty("--gap", 100 * fraction + "%");
+    preview.style.setProperty("--weight", c.lineWeight / 2 + "px");
+    preview.style.setProperty("--column", 100 / (c.six ? 6 : 8) + "%");
+    $("keycaps").style.setProperty("--gap-ratio", String(fraction));
     set("speedValue", (c.speed / 100).toFixed(2) + "×");
     set("alphaValue", c.alpha + "%");
     six.checked = c.six;
@@ -157,6 +186,22 @@ export function setupControls(
   };
   alpha.oninput = () => {
     c.alpha = +alpha.value;
+    commit();
+  };
+  gap.oninput = () => {
+    c.lineGap = +gap.value;
+    commit();
+  };
+  weight.onchange = () => {
+    c.lineWeight = +weight.value;
+    commit();
+  };
+  button("lineEdge").onclick = () => {
+    c.lineGap = 6;
+    commit();
+  };
+  button("lineReset").onclick = () => {
+    Object.assign(c, defaultLine);
     commit();
   };
   button("resetKeys").onclick = () => {

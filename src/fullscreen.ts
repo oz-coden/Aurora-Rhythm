@@ -98,6 +98,7 @@ export function setupFullscreen(
       r.width,
       Math.ceil(Math.sqrt((r.width * r.height * 8) / 9)),
     );
+    $("keycaps").style.setProperty("--board-height", r.height + "px");
     surface.style.setProperty("--lane-width", width + "px");
     surface.style.setProperty("--lane-x", String(r.width / width));
     surface.style.setProperty("--lane-y", String((8 * r.height) / (9 * width)));

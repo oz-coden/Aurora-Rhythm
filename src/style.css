@@ -2592,7 +2592,7 @@ body.focusPlay {
   grid-template-columns: minmax(0, 1fr);
 }
 .widePlay #keycaps {
-  --reach: clamp(36px, 14dvh, 84px);
+  --reach: max(clamp(36px, 14dvh, 84px), calc(var(--board-height, 0px) * var(--gap-ratio, 0) + 18px));
   position: relative;
   z-index: 4;
   padding: 0;
@@ -2924,4 +2924,76 @@ body.focusPlay {
 }
 .metricGuide summary {
   cursor: pointer;
+}
+
+.linePanel {
+  margin: 14px 0 20px;
+}
+#linePreview {
+  height: 108px;
+  margin: 10px 0;
+  border-radius: 9px;
+  overflow: hidden;
+  background: #060f20;
+}
+#linePreview > div {
+  position: relative;
+  height: 88px;
+  background: linear-gradient(#0c1931, #183048);
+}
+#linePreview > div:before,
+#linePreview:after {
+  content: "";
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(90deg, transparent 0 calc(var(--column) - 2px), #02071988 0 var(--column));
+}
+#linePreview:after {
+  margin-top: 3px;
+  height: 17px;
+  background-color: #34516d;
+}
+#linePreview i, #linePreview b, #linePreview em {
+  position: absolute;
+  bottom: var(--gap);
+  transform: translateY(50%);
+  width: 100%;
+  height: var(--weight);
+  background: white;
+  box-shadow: 0 0 0 1px #091329,0 0 0 3px #49fadaaa,0 0 12px #49fada;
+}
+#linePreview b,#linePreview em {
+  left: calc(var(--column) * 2 + 2px);
+  bottom: calc(var(--gap) + 20px);
+  width: calc(var(--column) - 6px);
+  height: 5px;
+  background: #8af7f3;
+  box-shadow: 0 0 6px #8af7f366;
+}
+#linePreview em {
+  left: calc(var(--column) * 4 + 2px);
+  bottom: calc(var(--gap) + 42px);
+  background: #ffcf81;
+  height: 12px;
+}
+.lineOptions {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  align-items: end;
+  gap: 10px;
+  font-size: 13px;
+}
+.lineOptions output {
+  float: right;
+  color: var(--mint);
+}
+.lineOptions input, .lineOptions select {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+}
+.lineOptions button {font-size: 12px;}
+@media (max-width: 550px) {
+  .lineOptions {grid-template-columns: 1fr 1fr;}
+  .lineOptions label:first-child {grid-column: 1 / -1;}
 }
