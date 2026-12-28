@@ -1,3 +1,4 @@
+import { pathStep } from "./slides.ts";
 import type { TimelineMap } from "./timing.ts";
 import { Actor, Renderable, Transform, type Scene } from "@simpludify/web";
 import type { Result } from "./rules.ts";
@@ -165,7 +166,27 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
         b.shine.pos.y = y - (aurora ? 8 : 5);
         b.gem.v.visible = b.cut.v.visible = aurora;
         b.body.v.visible = b.tail.v.visible = n.type === "Long";
+        const step = n[pathStep];
+        b.body.v.rotation = 0;
+        b.gem.v.color = 0xffffff;
+        if (step) {
+          b.main.v.color = 0xc9a5ff;
+          b.gem.v.visible = true;
+          b.gem.v.color = 0xf4deff;
+          if (step.next !== undefined) {
+            const dy = yAt(step.next) - y,
+              dx = size * step.direction;
+            b.body.v.visible = true;
+            b.body.v.color = 0xcf9eff;
+            b.body.pos.x = x + dx / 2;
+            b.body.pos.y = y + dy / 2;
+            b.body.v.width = 16;
+            b.body.v.height = Math.hypot(dx, dy);
+            b.body.v.rotation = Math.atan2(-dx, dy);
+          }
+        }
         if (n.type === "Long") {
+          b.body.v.color = 0xffce83;
           b.body.v.width = w - 9;
           b.body.pos.y = (tail + y) / 2;
           b.body.v.height = Math.max(1, y - tail);

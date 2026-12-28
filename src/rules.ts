@@ -1,8 +1,11 @@
 // The chart, the scheduled light and a performer's input use song milliseconds.
+import { expandSlides, type pathStep, type Step } from "./slides.ts";
 export type Note = {
+  [pathStep]?: Step;
+  endLane?: number;
   time: number;
   lane: number;
-  type: "Tap" | "Long";
+  type: "Tap" | "Long" | "Slide";
   width: number;
   duration: number;
   color: string;
@@ -65,9 +68,13 @@ export function covers(n: Note, l: number) {
   );
 }
 export function units(notes: Note[]) {
-  return notes.reduce((a, n) => a + (n.type === "Long" ? 2 : 1), 0);
+  return expandSlides(notes).reduce(
+    (a, n) => a + (n.type === "Long" ? 2 : 1),
+    0,
+  );
 }
 export function auto(notes: Note[]): Input[] {
+  notes = expandSlides(notes);
   // Release a tap before the next strike even during fast repetitions.
   const events: Input[] = [];
   const lastTap = new Map<string, Input>();
@@ -95,6 +102,7 @@ const freeStrays = 2;
 // State belongs to a single performance. Only active holds and the current
 // capture window are visited on an input edge.
 function pass(notes: Note[]) {
+  notes = expandSlides(notes);
   const hits: Hit[] = [],
     held = new Set<string>();
   const state = (n: Note, id: number) => ({

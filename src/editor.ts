@@ -1,7 +1,9 @@
 import { segment } from "./section.ts";
 import type { Direction } from "./document.ts";
 import { estimateLevel, levelText } from "./rating.ts";
-import { editNote, lanes } from "./chart.ts";
+import { expandSlides } from "./slides.ts";
+import { copyRange, pasteRange, mirrorRange } from "./arrangement.ts";
+import { normalize, editNote, lanes } from "./chart.ts";
 import { timelineMap } from "./timing.ts";
 import type { Chart, Note } from "./rules.ts";
 import type { Transport } from "./transport.ts";
@@ -21,6 +23,8 @@ type Host = {
   names: () => string[];
   duplicate: () => void;
   wave: () => number[];
+  timingHistory: () => { canUndo: boolean; canRedo: boolean };
+  timing: (edit: Chart["timingPoints"] | Direction) => void;
   history: () => { canUndo: boolean; canRedo: boolean };
   moveHistory: (direction: Direction) => boolean;
   apply: (c: Chart) => void;
@@ -58,6 +62,7 @@ export function chartEditor(host: Host) {
       when.value = String(n.time);
       lane.selectedIndex = n.lane;
       kind.value = n.type;
+      if (n.type === "Slide") select("endLane").value = String(n.endLane);
       width.value = String(n.width);
       hold.value = String(n.duration || 500);
       release.checked = !!n.requireRelease;
@@ -67,7 +72,20 @@ export function chartEditor(host: Host) {
     limits();
   }
   function limits() {
-    hold.disabled = release.disabled = kind.value !== "Long";
+    const slide = kind.value === "Slide";
+    hold.disabled = kind.value === "Tap";
+    release.disabled = kind.value !== "Long";
+    el("destination").hidden = !slide;
+    width.disabled = slide;
+    if (slide) {
+      width.value = "1";
+      if (!lane.selectedIndex) lane.selectedIndex = 1;
+      const dest = select("endLane");
+      if (+dest.value === lane.selectedIndex)
+        dest.value =
+          lane.selectedIndex === 6 ? "5" : String(lane.selectedIndex + 1);
+    }
+
     width.max = String(lane.selectedIndex ? 7 - lane.selectedIndex : 4);
     if (+width.value > +width.max) width.value = width.max;
   }
@@ -108,7 +126,8 @@ export function chartEditor(host: Host) {
       ? "CHART EDITOR　/　VERY HARD"
       : "CHART EDITOR　/　HARD";
     const playable = host.six() ? c.notes.filter((n) => n.lane !== 0) : c.notes;
-    const rating = estimateLevel(playable);
+    const rating = estimateLevel(expandSlides(playable));
+    highlight();
     btn("editRating").disabled = !rating;
     btn("editRating").textContent =
       (host.six() ? "6鍵 · 推定 " : "推定 ") +
@@ -146,6 +165,7 @@ export function chartEditor(host: Host) {
       const aura = !n.lane;
       const name =
         host.names()[n.lane] +
+        (n.type === "Slide" ? " → " + host.names()[n.endLane!] : "") +
         " · " +
         n.time +
         " ms" +
@@ -166,6 +186,11 @@ export function chartEditor(host: Host) {
         "--c",
         aura ? c.auroraCues.find((x) => x.time === n.time)!.color : n.color,
       );
+      if (n.type === "Slide") {
+        b.textContent =
+          (n.endLane! > n.lane ? "→ " : "← ") + host.names()[n.endLane!];
+        b.style.background = "#cfafff";
+      }
       b.onclick = (e) => {
         e.stopPropagation();
         fields(n);
@@ -191,7 +216,7 @@ export function chartEditor(host: Host) {
   }
   function place(old?: Note) {
     try {
-      const type = kind.value === "Long" ? "Long" : "Tap",
+      const type = kind.value as Note["type"],
         time = when.valueAsNumber;
       const n: Note = {
         ...old,
@@ -205,7 +230,8 @@ export function chartEditor(host: Host) {
             : type === "Long"
               ? "#ffcf81"
               : "#8af7f3",
-        duration: type === "Long" ? hold.valueAsNumber : 0,
+        duration: type !== "Tap" ? hold.valueAsNumber : 0,
+        endLane: type === "Slide" ? +select("endLane").value : undefined,
         requireRelease: type === "Long" && release.checked,
       };
       const next = editNote(host.get(), old, n);
@@ -308,6 +334,135 @@ export function chartEditor(host: Host) {
   seek.oninput = () => move(+seek.value);
   btn("back").onclick = () => move(left - span);
   btn("ahead").onclick = () => move(left + span);
+  let clip: ReturnType<typeof copyRange> | undefined;
+  const from = input("rangeFrom"),
+    to = input("rangeTo"),
+    at = input("pasteAt");
+  function visibleRange() {
+    from.value = String(left);
+    to.value = String(
+      Math.floor(right()) + Number(right() === host.get().chartEndTime),
+    );
+    at.value = String(Math.floor(right()));
+    highlight();
+  }
+  function highlight() {
+    const a = from.valueAsNumber,
+      b = to.valueAsNumber;
+    const range = el("selectionBand");
+    range.hidden =
+      !el<HTMLDetailsElement>("rangeTools").open ||
+      !(a < b && a < right() && b > left);
+    if (!range.hidden) {
+      range.style.left = percent(Math.max(left, a));
+      range.style.width =
+        ((Math.min(right(), b) - Math.max(left, a)) * 100) / span + "%";
+    }
+    el("rangeCount").textContent =
+      host.get().notes.filter((n) => n.time >= a && n.time < b).length + " 個";
+  }
+  const band = document.createElement("div");
+  band.id = "selectionBand";
+  band.hidden = true;
+  grid.prepend(band);
+  el("rangeTools").ontoggle = highlight;
+  from.oninput = to.oninput = highlight;
+  btn("visibleRange").onclick = visibleRange;
+  function safe(action: () => void) {
+    return () => {
+      try {
+        action();
+      } catch (error) {
+        hint((error as Error).message);
+      }
+    };
+  }
+  btn("copyRange").onclick = safe(() => {
+    clip = copyRange(host.get(), from.valueAsNumber, to.valueAsNumber);
+    btn("pasteRange").disabled = false;
+    hint(clip.notes.length + " 個をコピーしました。");
+  });
+  btn("mirrorRange").onclick = safe(() => {
+    change(mirrorRange(host.get(), from.valueAsNumber, to.valueAsNumber));
+    hint("中央6鍵を左右反転しました。");
+  });
+  btn("pasteRange").onclick = safe(() => {
+    const dest = at.valueAsNumber;
+    const next = pasteRange(host.get(), clip!, dest);
+    change(next);
+    move(dest);
+    hint(clip!.notes.length + " 個を貼り付けました。");
+  });
+  const list = select("timingList"),
+    point = input("tempoAt"),
+    bpm = input("tempoBpm"),
+    speed = input("tempoSpeed");
+  function refreshTempo(i: number) {
+    const points = host.get().timingPoints;
+    el("tempoCount").textContent = points.length + " 点";
+    list.replaceChildren(
+      new Option("＋ 新規", "-1"),
+      ...points.map(
+        (p, j) =>
+          new Option(
+            label(p.time) + " s · " + p.bpm + " BPM · ×" + p.speedMultiplier,
+            String(j),
+          ),
+      ),
+    );
+    list.value = String(i);
+    const p = points[i] ?? points.filter((x) => x.time <= left).at(-1)!;
+    point.value = String(i < 0 ? Math.floor(left) : p.time);
+    point.disabled = i === 0;
+    bpm.value = String(p.bpm);
+    speed.value = String(p.speedMultiplier);
+    btn("tempoPut").textContent = i < 0 ? "追加" : "更新";
+    btn("tempoRemove").disabled = i <= 0;
+    btn("tempoUndo").disabled = !host.timingHistory().canUndo;
+    btn("tempoRedo").disabled = !host.timingHistory().canRedo;
+  }
+  list.onchange = () => {
+    const i = +list.value;
+    if (i >= 0) move(host.get().timingPoints[i].time);
+    refreshTempo(i);
+  };
+  btn("tempoHere").onclick = () => refreshTempo(-1);
+  function timing(action: "save" | "delete" | Direction) {
+    stop();
+    let focus = 0;
+    if (action === "undo" || action === "redo") host.timing(action);
+    else {
+      const i = +list.value,
+        c = host.get(),
+        timingPoints = c.timingPoints.filter((_, j) => i !== j);
+      if (action === "save") {
+        focus = point.valueAsNumber;
+        timingPoints.push({
+          ...c.timingPoints[i],
+          time: focus,
+          bpm: bpm.valueAsNumber,
+          speedMultiplier: speed.valueAsNumber,
+        });
+      }
+      host.timing(
+        normalize({ ...c, timingPoints }, Math.ceil(c.chartEndTime))
+          .timingPoints,
+      );
+    }
+    const points = host.get().timingPoints;
+    map = timelineMap(points);
+    refreshTempo(points.findIndex((p) => p.time === focus));
+    if (action === "save") move(focus);
+    else draw();
+    hint("拍線とスクロールを更新しました。");
+  }
+  for (const [id, action] of [
+    ["tempoPut", "save"],
+    ["tempoRemove", "delete"],
+    ["tempoUndo", "undo"],
+    ["tempoRedo", "redo"],
+  ] as const)
+    btn(id).onclick = safe(() => timing(action));
   function close() {
     stop();
     dialog.close();
@@ -338,6 +493,8 @@ export function chartEditor(host: Host) {
   });
   return {
     reset() {
+      clip = undefined;
+      btn("pasteRange").disabled = true;
       left = 0;
       fields();
       kind.value = "Tap";
@@ -360,10 +517,18 @@ export function chartEditor(host: Host) {
               ? "Space"
               : name;
       });
+      const dest = select("endLane");
+      dest.replaceChildren(
+        ...labels.slice(1).map((name, i) => new Option(name, String(i + 1))),
+      );
+      dest.value = "2";
       map = timelineMap(host.get().timingPoints);
+      refreshTempo(0);
+
       dialog.showModal();
       fields();
       draw();
+      visibleRange();
       hint(help);
     },
   };

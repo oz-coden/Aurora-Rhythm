@@ -14,7 +14,7 @@
 
 ## 編集履歴
 
-[ChartDocument](../src/document.ts) は `@simpludify/history` の `SnapshotHistory` を使う。配置ごとのノーツと光、共通背景を独立した履歴に分ける。未変更のオブジェクトは共有し、編集時に対象を置き換える。自動保存とエクスポートにはこれらを反映した譜面全体を使う。
+[ChartDocument](../src/document.ts) は `@simpludify/history` の `SnapshotHistory` を使う。配置ごとのノーツと光、共通背景、共通のテンポとスクロールを独立した履歴に分ける。未変更のオブジェクトは共有し、編集時に対象を置き換える。自動保存とエクスポートにはこれらを反映した譜面全体を使う。
 
 ## 区間の扱い
 

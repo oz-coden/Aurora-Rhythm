@@ -5,6 +5,8 @@ import type { Chart } from "./rules.ts";
 import { Sky } from "./sky.ts";
 import {
   drafts,
+  storeSong,
+  libraryAudio,
   readDraft,
   removeDraft,
   storeDraft,
@@ -34,6 +36,7 @@ export function setlist(host: {
   auroraKey: () => string;
 }) {
   const { transport } = host;
+  let original: File | undefined;
   let dirty = false;
   let revision = 0,
     draftId = "",
@@ -110,6 +113,88 @@ export function setlist(host: {
       desired = b.dataset.level as Difficulty;
       refreshSetlist();
     };
+  async function keep(file: File, chart: Chart, key: string) {
+    const data = serializeChart(chart);
+    const id = await digest(new TextEncoder().encode(key + data).buffer);
+    await storeSong({
+      id,
+      chart: data,
+      song: key,
+      updated: Date.now(),
+      title: chart.metadata.title,
+      filename: file.name,
+      file,
+    });
+  }
+  button("keepSong").onclick = async () => {
+    if (!original || loading) return;
+    button("keepSong").disabled = true;
+    const { chart, key } = host.get();
+    try {
+      await keep(original, chart, key);
+      set("libraryStatus", "音源と譜面を保存しました。");
+      void listLibrary().then(listDrafts);
+    } catch {
+      set(
+        "libraryStatus",
+        "保存できません。端末の空き容量やブラウザ設定を確認してください。",
+      );
+    } finally {
+      button("keepSong").disabled = loading || !original;
+    }
+  };
+  let generation = 0;
+  const known = new Set<string>();
+  async function listLibrary() {
+    const box = $("library"),
+      id = ++generation;
+    box.textContent = "確認中…";
+    button("keepSong").disabled = !original;
+    try {
+      const items = await drafts(true);
+      if (id !== generation) return;
+      known.clear();
+      box.textContent = items.length ? "" : "保存した曲はここから選べます。";
+      for (const d of items) {
+        known.add(d.song);
+        const row = document.createElement("div"),
+          open = document.createElement("button"),
+          info = document.createElement("small"),
+          remove = document.createElement("button");
+        open.textContent = d.title;
+        info.textContent =
+          d.filename + " · " + new Date(d.updated).toLocaleString("ja-JP");
+        open.append(info);
+        open.onclick = () => void openFiles(d, true);
+        remove.textContent = "削除";
+        remove.setAttribute("aria-label", d.title + " をライブラリから削除");
+        remove.onclick = async () => {
+          if (
+            loading ||
+            !confirm(
+              "「" +
+                d.title +
+                "」の保存済み音源と譜面を削除します。下書きと演奏記録は残ります。",
+            )
+          )
+            return;
+          try {
+            await removeDraft(d.id, true);
+            set("libraryStatus", "削除しました。");
+            await listLibrary();
+            void listDrafts();
+          } catch {
+            set("libraryStatus", "削除できませんでした。");
+          }
+        };
+        row.append(open, remove);
+        box.append(row);
+      }
+    } catch {
+      if (id === generation)
+        box.textContent = "保存領域を利用できません。ファイルから開けます。";
+    }
+  }
   async function listDrafts() {
     const list = $("drafts"),
       id = ++listing;
@@ -131,7 +216,9 @@ export function setlist(host: {
           (local
             ? "　·　" +
               d.filename +
-              (host.get().key === d.song ? "" : " を下で選んで復元")
+              (host.get().key === d.song || known.has(d.song)
+                ? ""
+                : " を下で選んで復元")
             : "");
         open.textContent = d.title;
         open.append(info);
@@ -182,7 +269,8 @@ export function setlist(host: {
     );
     desired = host.get().level;
     refreshSetlist();
-    void listDrafts();
+    set("libraryStatus", "");
+    void listLibrary().then(listDrafts);
     trackDialog.showModal();
     trackDialog.scrollTop = 0;
     if (!artReady) {
@@ -226,10 +314,13 @@ export function setlist(host: {
     draftId = "";
     draftStatus("");
   }
-  async function openFiles(source?: "afterglow" | "night" | DraftInfo) {
+  async function openFiles(
+    source?: "afterglow" | "night" | DraftInfo,
+    library = false,
+  ) {
     if (loading) return;
     const { key: songKey, name: songName, audio } = host.get();
-    const song = audioFile.files?.[0],
+    let song = audioFile.files?.[0],
       file = chartFile.files?.[0];
     if (!source && !song && !file) {
       set("openHint", "音源か譜面を選んでください。");
@@ -239,10 +330,13 @@ export function setlist(host: {
     const controls = all("#tracks input, #tracks button") as HTMLInputElement[];
     for (const item of controls) item.disabled = true;
     set("openHint", "音源と譜面を確認しています…");
+    const persist = !source && field("rememberSong").checked;
     let buffer: Track | undefined;
     try {
       const draft =
-        typeof source === "object" ? await readDraft(source) : undefined;
+        typeof source === "object"
+          ? await readDraft(source, library)
+          : undefined;
       let key = typeof source === "string" ? source : (draft?.song ?? songKey),
         name = songName;
       let chart: Chart;
@@ -263,6 +357,8 @@ export function setlist(host: {
       } else if (key === "afterglow") {
         name = "Afterglow.mp3";
       } else {
+        if (library) song = draft!.file;
+        else if (!song) song = await libraryAudio(key);
         if (!song)
           throw Error(
             "下の音源欄で " +
@@ -293,8 +389,28 @@ export function setlist(host: {
         set("openHint", "今の譜面を保持しました。");
         return;
       }
+      const local =
+        key === "afterglow" || key === "night"
+          ? undefined
+          : !source && song
+            ? song
+            : key === songKey
+              ? original
+              : song;
+      if (persist) {
+        if (!local) throw Error("保存には持ち込み音源を選んでください。");
+        try {
+          await keep(local, chart, key);
+        } catch {
+          throw Error(
+            "保存できません。空き容量を確認するか、保存のチェックを外して開いてください。",
+          );
+        }
+      }
+      original = local;
       install({ chart, audio: buffer, level: desired, key, name });
-      if (draft) {
+      if (persist) host.notice("ライブラリに保存しました。");
+      if (draft && !library) {
         draftStatus("復元済み");
         host.notice(
           "自動保存から復元しました。編集すると別の下書きとして残ります。",
@@ -317,6 +433,7 @@ export function setlist(host: {
     } finally {
       if (buffer && buffer !== host.get().audio) buffer.release();
       for (const item of controls) item.disabled = false;
+      button("keepSong").disabled = !original;
       if (trackDialog.open) refreshSetlist();
       field("bpm").disabled = !!chartFile.files?.length;
       loading = false;

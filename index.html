@@ -130,7 +130,7 @@
 <div class="dan"><div class="kicker" id="danMode"></div><strong id="danTitle"></strong><p id="danNext"></p>
 <details><summary>段位認定の条件</summary><p>30ノーツ以上の異なる譜面で、過剰入力の減点なしで規定ランク以上を達成すると自動認定。難易度別に1回ずつ数えます。通常と6鍵は別認定です。</p><div id="danList"></div></details></div><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
 <p>持ち込み曲も対象です。手動の通し演奏だけを集計し、練習・お手本・リプレイは除きます。成功打鍵は GOOD 以上の始点です。</p></section>
-<section id="historySection" hidden><p>演奏した譜面を最終プレイ順に表示します。曲を開き直すには「選曲」で同じ音源と譜面を選びます。</p><div id="historyRows"></div></section>
+<section id="historySection" hidden><div class="tool"><strong id="ratingMode"></strong><p id="ratingVerdict"></p><div id="ratingStats"></div><small>手動の通し演奏のみ。異なる譜面が2件以上、合計5回以上あるLv.同士を比較。個人の得手不得手も含みます。</small></div><p>演奏した譜面を最終プレイ順に表示します。曲を開き直すには「選曲」で同じ音源と譜面を選びます。</p><div id="historyRows"></div></section>
 <p id="progressStatus" role="status"></p>
 </dialog>
 <dialog id="analysis" class="sheet" aria-labelledby="levelTitle">
@@ -183,12 +183,15 @@
 <p>遅めの入力には正の値、早めの入力には負の値を指定します。</p>
 <label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
 <p id="prefStatus" role="status">音量・補正・背景の動き・成功の光をこのブラウザに保存します。</p>
+<details class="tool"><summary>データ移行・バックアップ</summary>
+<p>設定・実績・直近とベストのリプレイをまとめて移行します。音源・譜面・下書きは別途保管してください。</p>
+<div class="row"><button id="backupOut">バックアップを保存</button><button id="backupIn">ファイルから復元</button><input hidden id="backupFile" type="file" accept=".json"></div><p id="backupStatus" role="status"></p></details>
 <details><summary>演奏と編集のヒント</summary>
 <p>タッチ操作では画面下のキーを押します。両端はどちらか一方で取れます。横向きにすると演奏中のキーが広がり、白い判定線の付近もタップできます。右上のボタンで全画面に切り替えられます。</p>
-<p>初期配置は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。</p>
+<p>初期配置は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。紫のスライドは光る点を順に打つか、鍵盤の上を指でなぞります。</p>
 <p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Great までコンボが続きます。「中断する」または Esc で中断します。</p>
 <p>「選曲」で曲と難易度を決めます。「推定 Lv.」から難所を練習できます。「譜面を編集」でノーツを、「光を編集」で成功時の光を、「背景を編集」で時刻に沿った演出を作れます。大切な譜面は .arc でも保存してください。</p></details>
-<small>Afterglow・Night Current　原曲は Sound で生成<br>Simpludify Web 0.7.0　／　キーボード・タッチ対応</small>
+<small>Afterglow・Night Current　原曲は Sound で生成<br>Simpludify Web 0.8.0　／　キーボード・タッチ対応</small>
 <details><summary>使用ライブラリ</summary><pre>NOTICES</pre></details>
 </dialog>
 <dialog id="tracks" aria-labelledby="trackHeading" class="sheet">
@@ -200,6 +203,9 @@
 <button class="song" id="resetSample"><canvas aria-hidden="true"></canvas><span>01　/　120 BPM</span><strong>Afterglow</strong><small id="sampleInfo"></small><b class="cardLevel" id="sampleLevel"></b></button>
 <button class="song" id="night"><canvas aria-hidden="true"></canvas><span>02　/　144 BPM</span><strong>Night Current</strong><small id="nightInfo"></small><b class="cardLevel" id="nightLevel"></b></button>
 </div>
+<div class="divider"><h3>マイライブラリ</h3><button id="keepSong" class="outline">現在の曲を保存</button></div>
+<p>持ち込み音源と現在の譜面をこのブラウザに保存。編集後に保存し直すと別の譜面として残ります。</p>
+<div id="library"></div><p id="libraryStatus" role="status"></p>
 <div class="divider"><h3>編集中の譜面</h3><small>このブラウザの自動保存</small></div>
 <div id="drafts"></div>
 <div class="divider"><h3>ローカルファイル</h3></div>
@@ -208,6 +214,7 @@
 <label>音源　<span>MP3・WAV など / 10分・64 MB まで</span><input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"></label>
 <label>譜面　<span>.arc / .json</span><input type="file" id="chartFile" accept=".arc,.json"></label>
 <label class="option">新規譜面の BPM<input id="bpm" type="number" min="20" max="600" step="any" value="120" required></label>
+<label class="option">開くときにライブラリにも保存<input type="checkbox" id="rememberSong"></label>
 <p id="openHint" role="status"></p>
 <div class="actions"><button class="primary" id="importTrack" type="submit">開く</button></div>
 </form>
@@ -223,11 +230,21 @@
 <div class="row noteFields">
 <label>時刻 (ms)<input type="number" id="when" min="0" step="1" value="0"></label>
 <label>キー<select id="lane"><option>Space</option><option>S</option><option>D</option><option>F</option><option>J</option><option>K</option><option>L</option></select></label>
-<label>種類<select id="kind"><option value="Tap">タップ</option><option value="Long">長押し</option></select></label>
+<label>種類<select id="kind"><option value="Tap">タップ</option><option value="Long">長押し</option><option value="Slide">スライド</option></select></label>
+<label hidden id="destination">終点キー<select id="endLane"></select></label>
 <label>幅<input id="width" type="number" min="1" max="4" step="1" value="1"></label>
 <label>長さ (ms)<input id="hold" type="number" min="201" value="500" step="1"></label>
 <label class="release"><input id="release" type="checkbox"> 離鍵判定</label>
 </div>
+<details class="tool" id="rangeTools"><summary>範囲編集　<span id="rangeCount"></span></summary>
+<div class="row"><label>開始 ms<input type="number" id="rangeFrom" min="0"></label><label>終了 ms（含まない）<input type="number" id="rangeTo" min="1"></label>
+<button id="visibleRange">表示区間を選択</button><button id="copyRange">コピー</button><button id="mirrorRange">左右反転</button></div>
+<div class="row"><label>貼り付け先 ms<input type="number" id="pasteAt" min="0"></label><button id="pasteRange" disabled>貼り付け</button><small>始点で選択。光もコピー、背景とBPMは維持。</small></div></details>
+<details class="tool" id="timingTools"><summary>テンポとスクロール　<span id="tempoCount"></span></summary>
+<div class="row"><select aria-label="変更点" id="timingList"></select><button id="tempoHere">表示先頭で新規</button></div>
+<div class="row"><label>時刻 ms<input type="number" id="tempoAt" min="0"></label><label>BPM<input id="tempoBpm" type="number" step="any" min="20" max="600"></label><label>速度 ×<input id="tempoSpeed" type="number" step=".05" min=".25" max="4"></label>
+<button id="tempoPut">追加</button><button id="tempoRemove">削除</button><button id="tempoUndo">変更を戻す</button><button id="tempoRedo">やり直す</button></div>
+<small>全難易度で共通。BPM は拍線とスナップ、速度はノーツの移動に反映。音源の速さや配置時刻は維持します。</small></details>
 <div class="row"><p id="editHint" role="status"></p><span class="draftState" role="status"></span></div>
 <div class="row editingActions"><button id="noteUndo">元に戻す</button><button id="noteRedo">やり直す</button>
 <button id="remove">削除</button><button id="newNote">選択解除</button>
