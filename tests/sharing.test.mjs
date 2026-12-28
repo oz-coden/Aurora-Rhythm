@@ -7,6 +7,7 @@ import { TimeMapping } from "@simpludify/time";
 
 const recording = { durationMs: 6000, sha256: "a".repeat(64) };
 const data = {
+  formatVersion: 2,
   metadata: {
     title: "Original",
     baseBpm: 100,

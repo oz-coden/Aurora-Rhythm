@@ -12,8 +12,8 @@ import {
   defineActions,
 } from "@simpludify/core";
 import { timelineMap } from "../src/timing.ts";
-const unity = readFileSync("legacy/unity/test_chart.arc", "utf8");
-const chart = parseChart(unity, 6000);
+const fixture = readFileSync("tests/fixtures/lights.arc", "utf8");
+const chart = parseChart(fixture, 6000);
 const sample = parseChart(readFileSync("assets/Afterglow.arc", "utf8"), 26000);
 const tap = (time, lane) => ({
   time,
@@ -23,20 +23,22 @@ const tap = (time, lane) => ({
   type: "Tap",
   color: "#94caff",
 });
-test("Unity fixture migrates with timing, holds, metadata and no stale hash", () => {
-  assert.equal(chart.metadata.artist, "Aurora Team");
+test("v2 chart preserves holds, lighting and metadata", () => {
+  assert.equal(chart.metadata.artist, "Test Artist");
   assert.equal(chart.notes[2].width, 2);
-  assert.equal(chart.auroraCues[1].color, "#4444FF");
-  assert.equal(chart.hash, undefined);
-  assert.equal(chart.difficulty, 5.5);
+  assert.equal(chart.auroraCues[1].color, "#4444ff");
+  assert.equal(chart.auroraCues[0].shape, "rain");
   assert.equal(score(chart.notes, auto(chart.notes), 6000).points, 1000000);
   assert.deepEqual(parseChart(JSON.stringify(chart), 6000), chart);
 });
 test("parse before swapping, reject invalid formats, ranges, types, overlaps and orphan cues", () => {
-  assert.throws(() => parseChart(unity, 5000));
+  assert.throws(() => parseChart(fixture, 5000));
   assert.throws(() => parseChart("not-json", 26000));
   for (const v of [
+    { formatVersion: undefined },
+    { formatVersion: 1 },
     { formatVersion: 30 },
+    { chartEndTime: 0 },
     { timingPoints: [{ time: 0, bpm: 0 }] },
     { notes: [{ ...tap(0, 6), width: 2 }] },
     { notes: [tap(0, 1), tap(0, 1)] },
@@ -52,7 +54,7 @@ test("parse before swapping, reject invalid formats, ranges, types, overlaps and
     { notes: [tap(-1, 1)] },
     { notes: [tap(6001, 1)] },
   ])
-    assert.throws(() => normalize({ ...JSON.parse(unity), ...v }, 6000));
+    assert.throws(() => normalize({ ...JSON.parse(fixture), ...v }, 6000));
 });
 test("edit and move an Aurora, keep its lighting and unknown fields, then remove", () => {
   const initial = emptyChart("sample.wav", 120, 6000);
@@ -145,13 +147,15 @@ test("two pointers, a physical key and repeats retain only first-down and last-u
   );
   engine.dispose();
 });
-test("missing legacy end uses audio, saved data round-trips and unrenderable bursts fail early", () => {
-  const c = normalize({ ...JSON.parse(unity), chartEndTime: 0 }, 6010);
+test("omitted end uses audio, saved data round-trips and unrenderable bursts fail early", () => {
+  const { chartEndTime, ...partial } = chart;
+  const c = normalize(partial, 6010);
   assert.equal(c.chartEndTime, 6010);
   assert.deepEqual(parseChart(serializeChart(c), 6010), c);
   assert.throws(() =>
     normalize(
       {
+        formatVersion: 2,
         metadata: c.metadata,
         notes: Array.from({ length: 65 }, (_, i) => tap(i * 8, 1)),
       },

@@ -40,6 +40,7 @@ try {
   await tap("openTrack");
   await tap("fileTracksTab");
   const fixture = {
+    formatVersion: 2,
     metadata: { title: "Touch", baseBpm: 120 },
     // Allow software-rendered sessions to deliver every touch before the result.
     chartEndTime: 12000,

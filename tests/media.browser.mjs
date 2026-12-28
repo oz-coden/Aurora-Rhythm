@@ -38,6 +38,7 @@ try {
       mimeType: "application/json",
       buffer: Buffer.from(
         JSON.stringify({
+          formatVersion: 2,
           metadata: { title, baseBpm: 120, targetAudio: "personal.mp3" },
           chartEndTime: 3500,
           notes: tap(base),

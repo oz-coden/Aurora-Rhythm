@@ -118,13 +118,13 @@ UTF-8 の JSON。時刻は音源先頭からのミリ秒。読込時に検証と
 
 | 項目 | Web版の扱い |
 | --- | --- |
-| formatVersion | 出力は2。未指定、1、2を受け付ける |
+| formatVersion | 必須。数値の 2 を指定する |
 | metadata | title は1～160文字、baseBpm は20～600。任意の文字列として artist（アーティスト）、author（譜面作者）、chartVersion（譜面の版）、targetAudio（音源の参照名）を持つ。参照名から音源を自動取得しない |
 | metadata.audioDurationMs | 任意。参照音源全体の長さ。1～600,000 ms の整数。譜面の終端とは別に扱う |
 | metadata.audioSha256 | 任意。参照音源ファイル全体の SHA-256。小文字の16進数64桁 |
-| chartEndTime | 譜面の終端。省略または0なら音源長。参照音源長（未指定時は手元の音源長）を超える分は100 ms以内。手元の音源長を超える分は最大2,100 ms |
+| chartEndTime | 譜面の終端。省略時は音源長。参照音源長（未指定時は手元の音源長）を超える分は100 ms以内。手元の音源長を超える分は最大2,100 ms |
 | notes | time、lane、type、width、duration、color、requireRelease。時間は整数。Tap の長さは0、Long と Slide は201 ms以上。Slide は endLane も必須。幅は1以上でレーン内に収める |
-| auroraCues | Space と時刻で1対1に対応する。color は #RRGGBB、shape は arch / rain / bloom、strength は0～100の整数 |
+| auroraCues | Space と時刻で1対1に対応する。省略時はノーツの色を使い、形状は arch、強さは72。color は #RRGGBB、shape は arch / rain / bloom、strength は0～100の整数 |
 | veryHard | 任意。独立した notes と auroraCues を持つ。音源、曲末、タイミング指定、明示的な background は基本譜面と共有する |
 | background | 任意。time は曲中の整数時刻、color は #RRGGBB、fade は0～600,000 msの整数。任意の shape は arch / rain / bloom、strength は0～100の整数（既定72）。時刻は重複不可、最大512件 |
 | timingPoints | 時刻、bpm、speedMultiplier を持つ。区間ごとに拍のグリッドを切り替え、スクロール倍率を積分して位置を決める。倍率は0.25～4。音源の再生速度は一定 |
@@ -142,12 +142,3 @@ Slide は中央6鍵の異なる始点 lane と終点 endLane を指定する。�
 ## 編集履歴
 
 譜面の配置と成功時の光は、基本譜面と VERY HARD に分けて時系列に記録する。背景は両方の配置で共通の独立した履歴を持つ。それぞれ最新80操作まで戻せる。強さのスライダーは操作確定時に1件として記録する。「光を編集」からの取り消しは直前の操作が光の変更の場合に限る。譜面を開き直すと履歴は初期化される。試聴中の配置変更・取り消し・やり直しはすべて試聴を終了してから適用する。
-
-## Unity版からの移行
-
-[従来のテスト譜面](../legacy/unity/test_chart.arc) を「選曲」の譜面欄だけに指定すると、現在の音源の先頭6秒を使って動作を確認できる。この譜面には専用音源が指定されていない。
-
-- auroraCues がなければ lane 0 の nextBgColor、次にノーツの色の順で RGB を取り出す。初期の形状は光の波、強さは72。既存の色のアルファ値は表示に使わない。
-- 既存の追加フィールドは保持する。旧版の hash は書き出さない。difficulty、systemDifficulty は元の参考値として残り、再計算しない。Web 版の演出は auroraCues と任意の background に保存する。
-- レーン色イベントの描画、Unity 側への逆変換には対応していない。
-- 自動保存から手持ちの音源を再指定する場合、同名でも内容が異なるファイルは受け付けない。

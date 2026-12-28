@@ -7,9 +7,30 @@ on:
 permissions:
   contents: read
 jobs:
-  test:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [play, editor, records]
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npx --no playwright install chromium --only-shell --with-deps --no-progress
+      - run: npm run test:browser:${{ matrix.suite }}
+
+  test:
+    needs: browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -22,38 +43,8 @@ jobs:
       - run: npm run check
       - run: npm test
       - run: npm run build
-      - run: npx --no playwright install chromium --only-shell --with-deps --no-progress
-      - run: npm run test:browser
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: Aurora-Rhythm-web
           path: dist/index.html
           if-no-files-found: error
-      - name: Package the tested game for Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          mkdir "$RUNNER_TEMP/site"
-          cp dist/index.html "$RUNNER_TEMP/site/"
-      - uses: actions/upload-pages-artifact@v5.0.1
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: ${{ runner.temp }}/site
-
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy Aurora Rhythm
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1

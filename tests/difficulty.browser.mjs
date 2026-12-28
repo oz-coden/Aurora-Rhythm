@@ -83,10 +83,11 @@ try {
   await fit("tracks");
   await page.setViewportSize({ width: 1060, height: 755 });
   await q("chartFile").setInputFiles({
-    name: "old.arc",
+    name: "variants.arc",
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
+        formatVersion: 2,
         metadata: { title: "Variants", baseBpm: 120 },
         notes: [{ type: "Tap", lane: 0, time: 500 }],
         chartEndTime: 3000,
@@ -149,7 +150,7 @@ try {
   assert.equal(await q("strength").inputValue(), "29");
   assert.deepEqual(errors, []);
   console.log(
-    "Mobile layout, old chart, independent editor, export and draft restoration PASS",
+    "Mobile view, single layout chart, independent editor, export and draft restoration PASS",
   );
 } finally {
   await browser.close();

@@ -48,6 +48,7 @@ try {
   await q("audioFile").setInputFiles(file("private demo.mp3"));
   await q("chartFile").setInputFiles(
     arc({
+      formatVersion: 2,
       metadata: {
         title: "local",
         artist: "artist",

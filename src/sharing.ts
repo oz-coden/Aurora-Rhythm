@@ -38,7 +38,6 @@ function publicLayout(layout: Layout): Layout {
         color,
         endLane,
         requireRelease,
-        nextBgColor,
       }) => ({
         time,
         lane,
@@ -48,7 +47,6 @@ function publicLayout(layout: Layout): Layout {
         color,
         endLane: type === "Slide" ? endLane : undefined,
         requireRelease,
-        nextBgColor,
       }),
     ),
     auroraCues: layout.auroraCues.map(({ time, color, shape, strength }) => ({

@@ -113,10 +113,10 @@ try {
   await check("#got", "0 / 1");
   await click("openTrack");
   await click("fileTracksTab");
-  await q("#chartFile").setInputFiles("legacy/unity/test_chart.arc");
+  await q("#chartFile").setInputFiles("tests/fixtures/lights.arc");
   await click("importTrack");
   await page.waitForFunction(
-    () => document.getElementById("title").textContent === "Test Dummy Chart",
+    () => document.getElementById("title").textContent === "Light Test",
   );
   await check("#length", "5 NOTES");
   await click("demo");
@@ -125,7 +125,7 @@ try {
   await check("#score", "1000000");
   await check("#combo", "6");
   await check("#got", "2 / 2");
-  console.log("Audition, practice, round trip, Unity chart PASS");
+  console.log("Audition, practice, round trip, v2 chart PASS");
   const notes = Array.from({ length: 32 }, (_, i) => ({
     type: "Tap",
     lane: 1 + (i % 6),
@@ -133,6 +133,7 @@ try {
   }));
   notes.push({ time: 2000, lane: 1, type: "Tap" });
   const data = {
+    formatVersion: 2,
     metadata: { title: "A<test>", baseBpm: 120 },
     notes,
     chartEndTime: 2000,
@@ -203,6 +204,7 @@ try {
   await setFile(
     "trial.arc",
     JSON.stringify({
+      formatVersion: 2,
       metadata: { title: "Boundary", baseBpm: 120 },
       chartEndTime: 6000,
       notes: [

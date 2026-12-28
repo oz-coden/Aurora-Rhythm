@@ -118,6 +118,7 @@ try {
   await click("openTrack");
   await click("fileTracksTab");
   const chart = {
+    formatVersion: 2,
     metadata: { title: "Drill", baseBpm: 144 },
     notes: [{ time: 500, lane: 0, type: "Tap" }],
     chartEndTime: 3000,

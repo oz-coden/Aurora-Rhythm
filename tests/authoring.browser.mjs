@@ -66,6 +66,7 @@ try {
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
+        formatVersion: 2,
         metadata: { title: "Timing", baseBpm: 120 },
         chartEndTime: 9000,
         notes,
