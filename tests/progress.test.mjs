@@ -43,6 +43,7 @@ test("ranks use inclusive thresholds, and a clear is independent of lighting", (
     rank: "C",
     clear: false,
     fc: false,
+    fcPlus: false,
     perfect: false,
     lights: true,
   });

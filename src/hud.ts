@@ -100,11 +100,13 @@ export function judgmentDisplay(
           ? "PRACTICE"
           : summary.perfect
             ? "ALL AURORA"
-            : summary.fc
-              ? "FULL COMBO"
-              : summary.clear
-                ? "CLEAR"
-                : "NOT CLEARED";
+            : summary.fcPlus
+              ? "FULL COMBO+"
+              : summary.fc
+                ? "FULL COMBO"
+                : summary.clear
+                  ? "CLEAR"
+                  : "NOT CLEARED";
     sub =
       (session.replay || session.demo || session.training
         ? ""

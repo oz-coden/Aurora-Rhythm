@@ -94,7 +94,7 @@ export function performanceKey(
   return digest(new TextEncoder().encode(id).buffer);
 }
 export type Take = {
-  judging?: 2;
+  judging?: import("./rules.ts").Judging;
   at: number;
   points: number;
   max: number;
@@ -117,6 +117,7 @@ export const inputLimit = 100000;
 export function validTake(t: Take, notes: Note[], end: number) {
   if (
     !t ||
+    (t.judging !== undefined && ![1, 2, 3].includes(t.judging)) ||
     !Number.isFinite(t.at) ||
     !Array.isArray(t.events) ||
     t.events.length > inputLimit ||
@@ -132,7 +133,7 @@ export function validTake(t: Take, notes: Note[], end: number) {
     )
   )
     return false;
-  const r = score(notes, t.events, end, t.judging === undefined);
+  const r = score(notes, t.events, end, t.judging ?? 1);
   return r.points === t.points && r.max === t.max;
 }
 

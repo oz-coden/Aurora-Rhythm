@@ -110,7 +110,11 @@ export type Hit = {
 
 // State belongs to a single performance. Only active holds and the current
 // capture window are visited on an input edge.
-function pass(notes: Note[], legacy = false) {
+export type Judging = 1 | 2 | 3;
+export const currentJudging: Judging = 3;
+function pass(notes: Note[], judging: Judging = currentJudging) {
+  const legacy = judging === 1;
+  const penalize = judging < 3;
   notes = expandSlides(notes);
   const hits: Hit[] = [],
     held = new Set<string>();
@@ -250,14 +254,18 @@ function pass(notes: Note[], legacy = false) {
         held.add(key);
         if (alias) continue;
         let target: State | undefined;
+        // Only count unmatched presses near a playable head. Include heads
+        // already hit so observations don't depend on simultaneous key order.
+        let active = false;
         for (
           let i = cursor;
           i < ns.length && ns[i].n.time <= at + (legacy ? 200 : 280);
           i++
         ) {
           const s = ns[i];
-          if (s.hit || !covers(s.n, lane)) continue;
           const dt = at - s.n.time;
+          if (!penalize && headGrade(s.n, dt, false) < 3) active = true;
+          if (s.hit || !covers(s.n, lane)) continue;
           // Early presses outside the successful window leave a retry.
           if (!legacy && dt < 0 && headGrade(s.n, dt, false) === 3) continue;
           if (headGrade(s.n, dt, legacy) < 3) {
@@ -270,8 +278,7 @@ function pass(notes: Note[], legacy = false) {
           const dt = at - target.n.time;
           head(target, at, headGrade(target.n, dt, legacy), dt, key);
         } else if (
-          at >= first &&
-          at <= last &&
+          (penalize ? at >= first && at <= last : active) &&
           !Array.from(holds).some((s) => at <= s.end && covers(s.n, lane))
         ) {
           strays++;
@@ -318,13 +325,14 @@ function pass(notes: Note[], legacy = false) {
     for (; credited < hits.length; credited++) {
       const e = hits[credited];
       counts[e.g]++;
-      combo = e.g < 2 ? combo + 1 : 0;
+      combo = e.g < (penalize ? 2 : 3) ? combo + 1 : 0;
       max = Math.max(max, combo);
       credit += [4, 3, 2, 0][e.g];
     }
-    const excess = Math.max(0, strays - freeStrays);
+    const excess = penalize ? Math.max(0, strays - freeStrays) : 0;
     return {
       strays,
+      judging,
       freeStrays,
       excess,
       lastStray,
@@ -353,10 +361,10 @@ export type Result = ReturnType<ReturnType<typeof pass>["run"]>;
 export function createJudge(
   notes: Note[],
   initial: Input[] = [],
-  legacy = false,
+  judging: Judging = currentJudging,
 ) {
   const events = [...initial].sort((a, b) => a.at - b.at);
-  let run = pass(notes, legacy),
+  let run = pass(notes, judging),
     last = -Infinity,
     dirty = Infinity;
   return {
@@ -369,7 +377,7 @@ export function createJudge(
     at(now: number) {
       if (now < last || dirty !== Infinity) {
         const restored = run.rewind(Math.min(now, dirty));
-        if (restored === undefined) run = pass(notes, legacy);
+        if (restored === undefined) run = pass(notes, judging);
         last = restored ?? -Infinity;
         dirty = Infinity;
       }
@@ -389,9 +397,9 @@ export function score(
   notes: Note[],
   log: Input[],
   now: number,
-  legacy = false,
+  judging: Judging = currentJudging,
 ) {
-  return pass(notes, legacy).run(
+  return pass(notes, judging).run(
     [...log].sort((a, b) => a.at - b.at),
     now,
   );

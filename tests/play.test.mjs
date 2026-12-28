@@ -119,7 +119,13 @@ test("saved input reproduces timing, misses and holds after JSON round trip, lat
   }
   const result = live.at(end);
   const t = JSON.parse(
-    JSON.stringify({ at: 1, points: result.points, max: result.max, events }),
+    JSON.stringify({
+      judging: result.judging,
+      at: 1,
+      points: result.points,
+      max: result.max,
+      events,
+    }),
   );
   assert.equal(validTake(t, notes, end), true);
   for (const events of [

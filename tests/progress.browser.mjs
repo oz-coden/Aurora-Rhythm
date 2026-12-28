@@ -215,7 +215,12 @@ try {
   assert.equal(await text("judge"), "ALL AURORA");
   await click("showResults");
   assert.equal(await text("resultRank"), "SSS");
-  assert.match(await text("resultMarks"), /CLEARFCALL AURORA/);
+  assert.match(await text("resultMarks"), /CLEARAA · ALL AURORA/);
+  assert.deepEqual(
+    await page.locator("#performanceMetrics b").allTextContents(),
+    ["100.00%", "100.00%", "100.00%"],
+  );
+  assert.ok(await q("strayInfo").isHidden());
   assert.doesNotMatch(await text("resultMarks"), /光完成/);
   assert.ok(await q("lightInfo").isHidden());
   assert.equal(await text("fastTotal"), "FAST　1");

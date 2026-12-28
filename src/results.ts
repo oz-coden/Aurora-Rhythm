@@ -39,7 +39,8 @@ export function outcome(r: Result) {
   const { heads, holds, struck, sustained } = lightProgress(r);
   return {
     rank: rankFor(r.points),
-    clear: complete && r.points >= clearScore,
+    clear: complete && (r.points >= clearScore || fc),
+    fcPlus: fc && r.counts[2] === 0,
     fc,
     perfect,
     lights:
@@ -48,6 +49,25 @@ export function outcome(r: Result) {
       heads > 0 &&
       heads === struck &&
       holds === sustained,
+  };
+}
+
+// Input accuracy considers presses only. A held tail is a score unit,
+// but cannot contribute a second successful press.
+export function accuracy(r: Result) {
+  const [a, g, b] = r.counts;
+  const successes = a + g + b;
+  let pressed = r.strays,
+    matched = 0;
+  for (const h of r.hits)
+    if (h.part === "head" && h.key) {
+      pressed++;
+      if (h.g < 3) matched++;
+    }
+  return {
+    timing: successes ? (a + 0.75 * g + 0.5 * b) / successes : null,
+    coverage: r.total ? successes / r.total : null,
+    input: pressed ? matched / pressed : null,
   };
 }
 
@@ -132,6 +152,7 @@ export type Attempt = {
   combo: number;
   hits: number;
   fc: boolean;
+  fcPlus?: boolean;
   perfect: boolean;
   lights: boolean;
 };
@@ -149,7 +170,7 @@ export function attempt(
   rating: number,
   at: number,
 ): Attempt {
-  const { fc, perfect, lights } = outcome(r);
+  const { fc, fcPlus, perfect, lights } = outcome(r);
   return {
     qualifyingPoints:
       r.ns.length >= 30 && r.hits.length === r.total && !r.excess
@@ -164,6 +185,7 @@ export function attempt(
     combo: r.max,
     hits: r.hits.filter((h) => h.part === "head" && h.g < 3).length,
     fc,
+    fcPlus,
     perfect,
     lights,
   };
@@ -182,12 +204,13 @@ export function advanceProgress(
     ),
     id,
     plays: (prior?.plays ?? 0) + 1,
-    clears: (prior?.clears ?? 0) + Number(a.points >= clearScore),
+    clears: (prior?.clears ?? 0) + Number(a.points >= clearScore || a.fc),
     fullCombos: (prior?.fullCombos ?? 0) + Number(a.fc),
     hits: (prior?.hits ?? 0) + a.hits,
     points: Math.max(prior?.points ?? 0, a.points),
     combo: Math.max(prior?.combo ?? 0, a.combo),
     fc: !!prior?.fc || a.fc,
+    fcPlus: !!(prior?.fcPlus ?? prior?.fc) || !!a.fcPlus,
     perfect: !!prior?.perfect || a.perfect,
     lights: !!prior?.lights || a.lights,
   };
@@ -231,12 +254,17 @@ export function chartLabel(level: Difficulty, six: boolean) {
   return levels[level] + (six ? " · 6 KEY" : "");
 }
 export function marks(
-  p: Pick<Attempt, "points" | "fc" | "perfect" | "lights">,
+  p: Pick<Attempt, "points" | "fc" | "fcPlus" | "perfect" | "lights">,
 ) {
   return [
-    p.points >= clearScore ? "CLEAR" : "",
-    p.fc ? "FC" : "",
-    p.perfect ? "ALL AURORA" : "",
+    p.points >= clearScore || p.fc ? "CLEAR" : "",
+    p.perfect
+      ? "AA · ALL AURORA"
+      : (p.fcPlus ?? p.fc)
+        ? "FC+"
+        : p.fc
+          ? "FC"
+          : "",
     p.lights ? "光完成" : "",
   ].filter(Boolean);
 }
