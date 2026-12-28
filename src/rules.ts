@@ -1,5 +1,5 @@
 // The chart, the scheduled light and a performer's input use song milliseconds.
-import { expandSlides, type pathStep, type Step } from "./slides.ts";
+import { expandSlides, pathStep, type Step } from "./slides.ts";
 export type Note = {
   [pathStep]?: Step;
   endLane?: number;
@@ -58,6 +58,15 @@ export function grade(dt: number) {
   const a = Math.abs(dt);
   return a <= 40 ? 0 : a <= 80 ? 1 : a <= 120 ? 2 : 3;
 }
+// A moving finger crosses the near edge of a lane before reaching its center.
+// Preserve the measured delta for feedback and replay; only ease the grade.
+function headGrade(n: Note, dt: number, legacy: boolean) {
+  const step = n[pathStep];
+  if (legacy || !step) return grade(dt);
+  const early = n.time > step.from ? 80 : 0;
+  const error = dt < 0 ? -dt - early : dt;
+  return error <= 80 ? 0 : error <= 140 ? 1 : error <= 200 ? 2 : 3;
+}
 export function covers(n: Note, l: number) {
   return (
     l >= 0 &&
@@ -98,10 +107,10 @@ export type Hit = {
   dt?: number;
   ratio?: number;
 };
-const freeStrays = 2;
+
 // State belongs to a single performance. Only active holds and the current
 // capture window are visited on an input edge.
-function pass(notes: Note[]) {
+function pass(notes: Note[], legacy = false) {
   notes = expandSlides(notes);
   const hits: Hit[] = [],
     held = new Set<string>();
@@ -125,6 +134,7 @@ function pass(notes: Note[]) {
     credited = 0;
   const holds = new Set<State>();
   const total = units(notes),
+    freeStrays = legacy ? 2 : Math.max(2, Math.ceil(total / 25)),
     counts = [0, 0, 0, 0];
   // Only unmatched logical presses inside the playable interval count.
   // Holds may transfer across their width without generating a new head.
@@ -240,11 +250,17 @@ function pass(notes: Note[]) {
         held.add(key);
         if (alias) continue;
         let target: State | undefined;
-        for (let i = cursor; i < ns.length && ns[i].n.time <= at + 200; i++) {
+        for (
+          let i = cursor;
+          i < ns.length && ns[i].n.time <= at + (legacy ? 200 : 280);
+          i++
+        ) {
           const s = ns[i];
           if (s.hit || !covers(s.n, lane)) continue;
-          // An expired strike must not swallow a successful one.
-          if (Math.abs(s.n.time - at) <= 120) {
+          const dt = at - s.n.time;
+          // Early presses outside the successful window leave a retry.
+          if (!legacy && dt < 0 && headGrade(s.n, dt, false) === 3) continue;
+          if (headGrade(s.n, dt, legacy) < 3) {
             target = s;
             break;
           }
@@ -252,7 +268,7 @@ function pass(notes: Note[]) {
         }
         if (target) {
           const dt = at - target.n.time;
-          head(target, at, grade(dt), dt, key);
+          head(target, at, headGrade(target.n, dt, legacy), dt, key);
         } else if (
           at >= first &&
           at <= last &&
@@ -309,6 +325,7 @@ function pass(notes: Note[]) {
     const excess = Math.max(0, strays - freeStrays);
     return {
       strays,
+      freeStrays,
       excess,
       lastStray,
       hits,
@@ -333,9 +350,13 @@ function pass(notes: Note[]) {
 export type Result = ReturnType<ReturnType<typeof pass>["run"]>;
 // The returned arrays are live views for rendering. A backward seek or a late
 // hardware event replays the ordered log, preserving the same scoring rules.
-export function createJudge(notes: Note[], initial: Input[] = []) {
+export function createJudge(
+  notes: Note[],
+  initial: Input[] = [],
+  legacy = false,
+) {
   const events = [...initial].sort((a, b) => a.at - b.at);
-  let run = pass(notes),
+  let run = pass(notes, legacy),
     last = -Infinity,
     dirty = Infinity;
   return {
@@ -348,7 +369,7 @@ export function createJudge(notes: Note[], initial: Input[] = []) {
     at(now: number) {
       if (now < last || dirty !== Infinity) {
         const restored = run.rewind(Math.min(now, dirty));
-        if (restored === undefined) run = pass(notes);
+        if (restored === undefined) run = pass(notes, legacy);
         last = restored ?? -Infinity;
         dirty = Infinity;
       }
@@ -364,8 +385,13 @@ export function createJudge(notes: Note[], initial: Input[] = []) {
     },
   };
 }
-export function score(notes: Note[], log: Input[], now: number) {
-  return pass(notes).run(
+export function score(
+  notes: Note[],
+  log: Input[],
+  now: number,
+  legacy = false,
+) {
+  return pass(notes, legacy).run(
     [...log].sort((a, b) => a.at - b.at),
     now,
   );

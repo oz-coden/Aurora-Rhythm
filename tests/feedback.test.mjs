@@ -43,6 +43,7 @@ for (const name of ["Afterglow", "NightCurrent"]) {
         if (!six) {
           assert.ok(r.basePoints >= 850000);
           const take = {
+            judging: 2,
             at: 1,
             events: log,
             max: r.max,

@@ -64,14 +64,16 @@ export function resultPanel(drill: () => void, again: () => void) {
       "strayInfo",
       "空打ち " +
         r.strays +
-        " 回　" +
+        " 回（" +
+        r.freeStrays +
+        " 回まで許容）　" +
         (r.excess
           ? "過剰入力 " +
             r.excess +
             " 回で −" +
             fmt(r.basePoints - r.points) +
             " 点。FC・ALL AURORA・光完成・段位の対象外です。"
-          : "2回までは減点なし。"),
+          : "減点なし。"),
     );
     set("resultKind", kind);
     set("resultTitle", title);
