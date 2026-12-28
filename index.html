@@ -60,7 +60,7 @@
 <div id="grades">
 <div><i></i>AURORA<b>0</b></div><div><i></i>GREAT<b>0</b></div><div><i></i>GOOD<b>0</b></div><div><i></i>MISS<b>0</b></div>
 </div>
-<div id="record" title="始点がGOOD以上の数。光完成には保持もGOOD以上、EXTRAなしが必要です。">Aurora 始点 <span id="got">0 / 8</span></div>
+<div id="record" title="始点がGOOD以上の数。光完成には保持もGOOD以上が必要です。">Aurora 始点 <span id="got">0 / 8</span></div>
 <div id="stones"></div>
 <div class="bestline"><div><small id="bestCaption">BEST</small> <small id="bestRank"></small> <strong id="best">—</strong></div><button id="replays" class="outline" disabled>リプレイ</button></div>
 <button id="showResults" hidden class="outline" aria-haspopup="dialog"></button>
@@ -106,7 +106,7 @@
 <div class="trainer" aria-hidden="true"><div id="trainingLane"><i id="trainingNote"></i></div><b id="lessonTarget"></b></div>
 <button id="trainerKey"></button>
 <p id="lessonReply" role="status"></p>
-<p>FAST は早め、SLOW は遅め。空打ちは判定25個につき1回（切り上げ、最低2回）まで減点なし。ゲージの白い目印が70万点のクリアラインです。</p>
+<p>FAST は早め、SLOW は遅め。空打ちでの減点はありません。ゲージの白い目印が70万点のクリアラインです。</p>
 <div class="actions"><button id="lessonReset" class="outline">やり直す</button><button id="lessonNext" class="primary">次へ</button></div>
 </dialog>
 <dialog id="results" class="sheet" aria-labelledby="resultTitle">
@@ -114,6 +114,10 @@
 <div class="heroScore"><strong id="resultRank"></strong><div><strong id="resultPoints"></strong><small id="resultCombo"></small></div></div>
 <div id="resultMarks" class="labels"></div><p id="lightInfo" hidden></p><p id="strayInfo" hidden></p>
 <div id="gradeCounts"></div>
+<div id="performanceMetrics"></div>
+<details class="metricGuide"><summary>3つの指標の見方</summary>
+<p>タイミング精度は成功した判定の平均得点率、ノーツ取得率は全判定のうち GOOD 以上の割合です。長押しは始点と保持を別々に数えます。</p>
+<p>入力正確率は判定のある時間帯の打鍵のうち、ノーツを取れた割合です。間奏などの空打ちは除きます。入力正確率はスコアや達成マークに影響しません。対象がない場合は「—」と表示します。</p></details>
 <div class="densityTitle timingHead"><span id="fastTotal"></span><span id="centerTotal"></span><span id="slowTotal"></span></div>
 <div id="timingBins"></div>
 <p id="resultMean"></p>
@@ -125,10 +129,10 @@
 <div class="topline"><div><div class="kicker">PLAY RECORDS</div><h3 id="progressHeading">クリア状況・段位・実績</h3></div><button id="progressClose" aria-label="閉じる">×</button></div>
 <div class="choices" id="progressTabs"><button id="tabSong" aria-pressed="true">この曲</button><button id="tabMedals" aria-pressed="false">段位・実績</button><button id="tabHistory" aria-pressed="false">演奏履歴</button></div>
 <section id="songSection"><h4 id="progressSong"></h4><div id="chartRows"></div><p>推定 Lv. と最高得点、達成済みの印を譜面別に表示します。通常と6鍵は別集計です。</p>
-<details><summary>ランクとクリア条件</summary><p>D は50万点未満。C は50万点、B は70万点、A は85万点、S は93万点、SS は97万点、SSS は99万点から。B 以上で CLEAR です。</p><p>FC はすべて GREAT 以上、ALL AURORA はすべて AURORA。過剰入力で減点されると FC・ALL AURORA・光完成は付きません。「光完成」は両端の全ノーツを長押しも含めて GOOD 以上で取ると達成できます。</p></details></section>
+<details><summary>ランクとクリア条件</summary><p>D は50万点未満。C は50万点、B は70万点、A は85万点、S は93万点、SS は97万点、SSS は99万点から。B 以上または FC で CLEAR です。</p><p>FC はすべて GOOD 以上、FC+ はすべて GREAT 以上、AA（ALL AURORA）はすべて AURORA です。「光完成」は両端の全ノーツを長押しも含めて GOOD 以上で取ると達成できます。</p></details></section>
 <section id="medalsSection" hidden>
 <div class="dan"><div class="kicker" id="danMode"></div><strong id="danTitle"></strong><p id="danNext"></p>
-<details><summary>段位認定の条件</summary><p>30ノーツ以上の異なる譜面で、過剰入力の減点なしで規定ランク以上を達成すると自動認定。難易度別に1回ずつ数えます。通常と6鍵は別認定です。</p><div id="danList"></div></details></div><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
+<details><summary>段位認定の条件</summary><p>30ノーツ以上の異なる譜面で、規定ランク以上を達成すると自動認定。難易度別に1回ずつ数えます。通常と6鍵は別認定です。</p><div id="danList"></div></details></div><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
 <p>持ち込み曲も対象です。手動の通し演奏だけを集計し、練習・お手本・リプレイは除きます。成功打鍵は GOOD 以上の始点です。</p></section>
 <section id="historySection" hidden><div class="tool"><strong id="ratingMode"></strong><p id="ratingVerdict"></p><div id="ratingStats"></div><small>手動の通し演奏のみ。異なる譜面が2件以上、合計5回以上あるLv.同士を比較。個人の得手不得手も含みます。</small></div><p>演奏した譜面を最終プレイ順に表示します。曲を開き直すには「選曲」で同じ音源と譜面を選びます。</p><div id="historyRows"></div></section>
 <p id="progressStatus" role="status"></p>

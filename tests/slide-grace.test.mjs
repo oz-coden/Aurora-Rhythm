@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { auto, score, createJudge } from "../src/rules.ts";
 import { validTake, playNotes } from "../src/performance.ts";
 import { PlaybackSession } from "../src/session.ts";
-import { outcome } from "../src/results.ts";
+import { outcome, accuracy } from "../src/results.ts";
 const tap = { type: "Tap", duration: 0, lane: 1, time: 1000, width: 1 };
 const slide = { ...tap, type: "Slide", endLane: 3, duration: 600 };
 function press(key, at) {
@@ -60,7 +60,7 @@ test("Grace scales with scored units and replays retain their original judging",
   ];
   const end = 32000;
   for (const legacy of [false, true]) {
-    const r = score(notes, events, end, legacy);
+    const r = score(notes, events, end, legacy ? 1 : 2);
     assert.equal(r.freeStrays, legacy ? 2 : 4);
     assert.equal(outcome(r).perfect, !legacy);
     const take = {
@@ -79,12 +79,12 @@ test("Grace scales with scored units and replays retain their original judging",
     session.advance(end);
     assert.equal(session.result.points, r.points);
   }
-  const r = score(notes, [...events, ...press("KeyF", 1900)], end);
+  const r = score(notes, [...events, ...press("KeyF", 1900)], end, 2);
   assert.equal(r.excess, 1);
   assert.equal(r.counts[3], 0);
   assert.equal(outcome(r).fc, false);
 });
-test("Full-key mashing at every target still fails on all bundled multilane arrangements", () => {
+test("Full-key mashing lowers input accuracy without score deductions on all bundled multilane arrangements", () => {
   for (const title of [
     "Afterglow",
     "NightCurrent",
@@ -102,7 +102,9 @@ test("Full-key mashing at every target still fails on all bundled multilane arra
           keys.flatMap((k) => press(k, t)),
         );
         const r = score(notes, events, c.chartEndTime + 450);
-        assert.ok(r.points < 700000, title + " " + level + " " + r.points);
+        assert.ok(accuracy(r).input < 0.5);
+        assert.equal(r.excess, 0);
+        assert.equal(r.points, r.basePoints);
       }
   }
 });

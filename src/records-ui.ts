@@ -2,6 +2,7 @@ import { $, button, selected, set } from "./ui.ts";
 import { compareLevels } from "./rating-check.ts";
 import { levelText, estimateLevel } from "./rating.ts";
 import {
+  accuracy,
   certification,
   chartLabel,
   distribution,
@@ -55,11 +56,17 @@ export function resultPanel(drill: () => void, again: () => void) {
       "lightInfo",
       `Aurora 始点 ${struck} / ${heads}` +
         (holds ? `　保持 ${sustained} / ${holds}` : "") +
-        (o.lights
-          ? ""
-          : "　光完成には始点・保持がすべてGOOD以上で、過剰入力がないことが必要です。"),
+        (o.lights ? "" : "　光完成にはすべての始点・保持がGOOD以上必要です。"),
     );
-    $("strayInfo").hidden = !r.strays;
+    const metrics = accuracy(r);
+    const percent = (v: number | null) =>
+      v === null ? "—" : (100 * v).toFixed(2) + "%";
+    $("performanceMetrics").replaceChildren(
+      stat("タイミング精度", percent(metrics.timing)),
+      stat("ノーツ取得率", percent(metrics.coverage)),
+      stat("入力正確率", percent(metrics.input)),
+    );
+    $("strayInfo").hidden = r.judging === 3;
     set(
       "strayInfo",
       "空打ち " +
@@ -157,11 +164,13 @@ export function resultPanel(drill: () => void, again: () => void) {
         "　·　" +
         (o.perfect
           ? "ALL AURORA"
-          : o.fc
-            ? "FULL COMBO"
-            : o.clear
-              ? "CLEAR"
-              : "リザルト") +
+          : o.fcPlus
+            ? "FULL COMBO+"
+            : o.fc
+              ? "FULL COMBO"
+              : o.clear
+                ? "CLEAR"
+                : "リザルト") +
         "　分析 ›",
     );
     button("showResults").hidden = false;
@@ -363,7 +372,7 @@ export function progressPanel(host: {
           );
         const bar = tag("progress") as HTMLProgressElement;
         bar.max = clearScore;
-        bar.value = p?.points ?? 0;
+        bar.value = p?.clears ? clearScore : (p?.points ?? 0);
         row.append(bar);
         selected(row, current === level);
         row.onclick = () => {

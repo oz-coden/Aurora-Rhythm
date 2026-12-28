@@ -22,7 +22,10 @@ const count = (n: number, max = Number.MAX_SAFE_INTEGER) =>
 function valid(t: Take) {
   return (
     t &&
-    (t.judging === undefined || t.judging === 2) &&
+    (t.judging === undefined ||
+      t.judging === 2 ||
+      t.judging === 3 ||
+      t.judging === 1) &&
     count(t.at) &&
     count(t.points, 1000000) &&
     count(t.max) &&
@@ -68,6 +71,7 @@ function validate(data: Data) {
       typeof p.level !== "string" ||
       !Object.hasOwn(levels, p.level) ||
       !count(p.rating, 20) ||
+      (p.fcPlus !== undefined && typeof p.fcPlus !== "boolean") ||
       ![p.six, p.fc, p.perfect, p.lights].every(
         (v) => typeof v === "boolean",
       ) ||

@@ -18,7 +18,12 @@ import {
   type Progress,
 } from "./results.ts";
 import { getRecords, saveTake, progressRows } from "./storage.ts";
-import type { Chart, Input, Result } from "./rules.ts";
+import {
+  currentJudging,
+  type Chart,
+  type Input,
+  type Result,
+} from "./rules.ts";
 
 export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   const el = (id: string) => document.getElementById(id)!;
@@ -44,6 +49,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
   }
   let meta: { title: string; level: Difficulty; six: boolean; rating: number };
   const fmt = (n: number) => n.toLocaleString("en-US");
+  let activeKey = "";
   let version = 0,
     locked = true,
     records: Records | undefined;
@@ -55,7 +61,11 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     el("best").textContent = records ? fmt(records.best.points) : "—";
     el("bestRank").textContent = records
       ? rankFor(records.best.points) +
-        (records.best.points >= clearScore ? " · CLEAR" : "")
+        (records.best.points >= clearScore ||
+        recent.get(activeKey)?.fc ||
+        local.get(activeKey)?.fc
+          ? " · CLEAR"
+          : "")
       : "";
   }
   function select(
@@ -81,6 +91,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         hint("記録を保存できません。");
         return;
       }
+      activeKey = k;
       let data = memory.get(k),
         persistent = !data;
       if (!data) {
@@ -144,7 +155,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         return;
       }
       const take: Take = {
-        judging: 2,
+        judging: currentJudging,
         at: Date.now(),
         events,
         points: r.points,
@@ -186,6 +197,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         local.set(k, advanceProgress(k, local.get(k) ?? recent.get(k), chart));
       }
       if (id !== version) return;
+      activeKey = k;
       records = data;
       el("bestCaption").textContent = data.best === take ? "NEW BEST" : "BEST";
       hint(memory.has(k) ? "記録はこのタブ内のみです。" : "");
