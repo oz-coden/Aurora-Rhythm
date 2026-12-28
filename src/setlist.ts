@@ -299,6 +299,13 @@ export function setlist(host: {
   audioFile.onchange = () => {
     if (audioFile.files?.length) audioChoice.value = "";
   };
+  for (const link of all(".trackLinks button")) {
+    link.onclick = () => {
+      const target = $(link.getAttribute("aria-controls")!);
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "start" });
+    };
+  }
   let loading = false;
   $("openTrack").onclick = () => {
     form.reset();
@@ -314,7 +321,13 @@ export function setlist(host: {
     set("libraryStatus", "");
     void listLibrary().then(listDrafts);
     trackDialog.showModal();
-    trackDialog.scrollTop = 0;
+    $("trackBody").scrollTop = 0;
+    const { key } = host.get();
+    for (const card of all("#setlist .song"))
+      card.setAttribute(
+        "aria-current",
+        String(card.id === (key === "afterglow" ? "resetSample" : key)),
+      );
     if (!artReady) {
       for (const [i, canvas] of Array.from(
         document.querySelectorAll<HTMLCanvasElement>(".song canvas"),
@@ -423,6 +436,7 @@ export function setlist(host: {
         );
     } catch (e) {
       set("openHint", "読み込めません。" + (e as Error).message);
+      $("openHint").scrollIntoView({ block: "nearest" });
     } finally {
       if (buffer && buffer !== host.get().audio) buffer.release();
       for (const item of controls) item.disabled = false;

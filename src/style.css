@@ -176,9 +176,6 @@ nav button,
   padding: 7px 14px;
   border-radius: 9px;
 }
-nav button {
-  min-width: 94px;
-}
 button[aria-pressed="true"] {
   background: #bddbfa25;
   color: #fff;
@@ -526,6 +523,50 @@ footer {
   position: relative;
   margin-top: 8px;
 }
+#demoSeek {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: ew-resize;
+}
+#timeline:has(#demoSeek:focus-visible) {
+  outline: 2px solid var(--mint);
+}
+#pausePanel h3 {
+  font-size: 24px;
+}
+#pausePanel p {
+  margin-block: 10px;
+  overflow-wrap: anywhere;
+}
+#pauseSong {
+  max-height: 3.6em;
+  overflow-y: auto;
+}
+#pausePanel .track-head {
+  justify-content: center;
+  font: 600 16px var(--mono);
+}
+#pausePosition {
+  color: var(--mint);
+}
+#pauseSeek {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+#pauseSlider {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+}
+#pausePanel .actions button {
+  white-space: normal;
+  padding-inline: 5px;
+}
 #wave {
   width: 100%;
   height: 100%;
@@ -797,6 +838,10 @@ pre {
     justify-content: end;
     font-size: 12px;
   }
+  .left .forplay,
+  body:not(.editing) .left .actions {
+    grid-column: 1 / -1;
+  }
   .left .choices,
   .cueName,
   .actions {
@@ -816,7 +861,7 @@ pre {
     min-height: 0;
   }
   .highway {
-    max-width: min(480px, 58svh);
+    max-width: min(480px, max(264px, 58svh));
     align-self: center;
   }
   #keycaps button {
@@ -1387,12 +1432,53 @@ body.cinema {
 #tracks {
   width: min(685px, 96vw);
 }
-#levelChoices {
-  max-width: 350px;
-  margin-top: 17px;
+#tracks[open],
+#results[open] {
+  display: flex;
+  flex-direction: column;
+}
+.sheetBody {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  margin-inline: -6px;
+}
+.trackLinks {
+  display: flex;
+  gap: 5px;
+  margin: 12px 0 8px;
+}
+.trackLinks button {
+  flex: 1;
+  font-size: 13px;
+  padding: 9px 2px;
+  background: #a3ceff0e;
+  color: #d8e9fa;
+  border: 1px solid var(--edge);
+}
+.trackLinks button:last-child {
+  color: var(--mint);
+  border-color: #83f9da66;
+}
+#trackOptions {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 12px;
 }
 #levelHint {
-  margin: 7px 0 12px;
+  grid-column: 1 / -1;
+  min-height: 1.8em;
+}
+#trackBody [tabindex] {
+  scroll-margin-top: 10px;
+}
+#tracks .song[aria-current="true"] {
+  border-color: var(--mint);
+  box-shadow: inset 0 0 0 1px var(--mint);
+}
+.song[aria-current="true"] .cardLevel::before {
+  content: "選択中　";
 }
 #setlist {
   display: grid;
@@ -1529,9 +1615,25 @@ body.cinema {
 #tap:active {
   background: white;
 }
-#skyEdit,
+#openTrack,
+#live {
+  color: var(--mint);
+  background: #62f3ce18;
+}
 #openTrack {
-  color: #a7f7e8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+@media (max-width: 360px) {
+  #openTrack svg {
+    display: none;
+  }
+  header nav button {
+    padding-inline: 2px;
+    font-size: 11px;
+  }
 }
 #backdrop {
   width: min(775px, 96vw);
@@ -1748,9 +1850,6 @@ body.cinema {
   padding: 8px 2px;
   letter-spacing: 0.025em;
 }
-#levelChoices {
-  max-width: 410px;
-}
 .difficulty :is(#veryHard, [data-level="veryHard"]) {
   flex: 1.58;
 }
@@ -1936,6 +2035,20 @@ body.cinema {
   }
 }
 @media (max-width: 360px) {
+  #setlist {
+    grid-template-columns: 1fr;
+  }
+  #setlist .song strong {
+    margin-top: 10px;
+  }
+  #trackOptions {
+    grid-template-columns: 1fr;
+  }
+  #tracks #sixTracks {
+    justify-self: start;
+    margin-top: 5px;
+    padding: 5px;
+  }
   #openRating {
     font-size: 10px;
     padding-inline: 0;
@@ -2005,6 +2118,7 @@ body.seeThrough:before {
 }
 .playTools button {
   flex: 1;
+  padding-inline: 6px;
   background: #0c1c34a1;
 }
 .playTools button[aria-pressed="true"],
@@ -2031,17 +2145,6 @@ body.seeThrough:before {
 #bestRank {
   color: var(--mint);
   font-size: 10px;
-}
-#tracks #levelChoices {
-  margin-right: 112px;
-}
-#tracks #sixTracks {
-  position: absolute;
-  top: 77px;
-  right: 24px;
-}
-#levelHint {
-  min-height: 1.8em;
 }
 .left .difficulty {
   margin-top: clamp(12px, 2.4vh, 25px);
@@ -2346,11 +2449,24 @@ body.seeThrough:before {
   .left .difficulty {
     margin-top: 0;
   }
+  .left .forplay {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 5px;
+  }
+  .left .difficulty {
+    grid-column: 1 / -1;
+  }
+  .left #openRating {
+    gap: 3px;
+  }
   .playTools {
     margin: 1px 0 0;
     gap: 4px;
   }
   .playTools button {
+    min-width: 4.8em;
     font-size: 11px;
     padding: 6px 3px;
   }
@@ -2364,13 +2480,16 @@ body.seeThrough:before {
   }
 }
 @media (max-width: 560px) {
-  #tracks #sixTracks {
-    position: static;
-    padding: 6px 10px;
-    margin: 0 0 10px;
+  .trackLinks button {
+    font-size: 11px;
+    padding-inline: 1px;
   }
-  #tracks #levelChoices {
-    margin-right: 0;
+  #trackOptions {
+    column-gap: 6px;
+  }
+  #tracks #sixTracks {
+    font-size: 11px;
+    padding: 9px 5px;
   }
   #tracks #levelHint {
     margin: 6px 0;
@@ -2421,8 +2540,41 @@ body.seeThrough:before {
 #fxLabel {
   font-weight: 400;
 }
-#tracks #sixTracks {
-  top: 90px;
+#results .actions {
+  border-top: 1px solid var(--edge);
+  padding-top: 12px;
+  margin-top: 6px;
+}
+#results .actions button {
+  min-height: 42px;
+  padding-inline: 4px;
+}
+#results #resultTrack {
+  flex: 0.65;
+}
+#laneDetails {
+  color: var(--soft);
+  font-size: 13px;
+}
+#laneDetails summary {
+  cursor: pointer;
+  padding: 6px 0;
+}
+#resultTitle {
+  max-height: 4.8em;
+  overflow: auto;
+}
+@media (max-height: 480px) {
+  #results .kicker,
+  #tracks .kicker {
+    display: none;
+  }
+  #resultTitle {
+    max-height: 1.6em;
+  }
+  .trackLinks {
+    margin-block: 4px;
+  }
 }
 #results small,
 #progressPanel small {
@@ -2882,6 +3034,10 @@ body.focusPlay {
 }
 
 /* Keep tempo changes clear of the rating at narrow card widths. */
+#setlist .song {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 #setlist .song span {
   font-size: 12px;
   letter-spacing: 0;

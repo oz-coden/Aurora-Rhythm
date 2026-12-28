@@ -9,6 +9,7 @@ import { TimeMapping } from "@simpludify/time";
 import { playNotes, performanceKey } from "../src/performance.ts";
 import {
   rankFor,
+  nextRank,
   outcome,
   distribution,
   advanceProgress,
@@ -30,6 +31,14 @@ const hit = (at, key = "KeyS") => [
   { key, at, down: true },
   { key, at: at + 35, down: false },
 ];
+test("rank targets advance at the threshold and stop at SSS", () => {
+  assert.deepEqual(nextRank(817797), { rank: "A", remaining: 32203 });
+  assert.deepEqual(nextRank(850000), { rank: "S", remaining: 80000 });
+  assert.deepEqual(nextRank(989999), { rank: "SSS", remaining: 1 });
+  assert.equal(nextRank(990000), undefined);
+  assert.equal(nextRank(1000000), undefined);
+});
+
 test("ranks use inclusive thresholds, and a clear is independent of lighting", () => {
   for (const [i, points] of [
     0, 500000, 700000, 850000, 930000, 970000, 990000,

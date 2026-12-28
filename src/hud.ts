@@ -12,6 +12,7 @@ type Readout = Pick<
   | "result"
   | "ends"
   | "playing"
+  | "resumeIn"
   | "demo"
   | "training"
   | "replay"
@@ -113,6 +114,9 @@ export function judgmentDisplay(
         : summary.rank + "　·　") +
       r.points.toLocaleString("en-US") +
       " PTS";
+  } else if (!still && session.resumeIn > 0) {
+    msg = String(Math.ceil(session.resumeIn / 1000));
+    sub = "RESUME";
   } else if (!still && time < session.start) {
     msg = String(
       Math.ceil((session.start - time) / (1000 * (session.drill?.rate ?? 1))),

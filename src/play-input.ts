@@ -171,7 +171,7 @@ export function applyControls(
     "aria-label",
     "演奏面。" +
       (options.six ? "中央6鍵" : labels[0] + " で両端を演奏") +
-      "。Esc で中断。",
+      "。Esc で一時停止。",
   );
 }
 
