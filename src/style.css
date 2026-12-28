@@ -666,7 +666,8 @@ dialog .option {
   padding: 12px 0;
   border-block: 1px solid var(--edge);
 }
-#offset {
+#offset,
+#songOffset {
   width: 80px;
   background: #142742;
   padding: 4px 8px;
@@ -2998,20 +2999,37 @@ body.focusPlay {
   .lineOptions label:first-child {grid-column: 1 / -1;}
 }
 
+#shareDialog,
 #chartInfo {
   width: min(440px, 94vw);
 }
+#shareTitle,
 #infoForm input,
 #librarySource {
   width: 100%;
   margin-bottom: 10px;
   box-sizing: border-box;
 }
+#shareForm p,
 #infoForm p {
   color: var(--soft);
   font-size: 12px;
   line-height: 1.6;
 }
+#shareForm #shareStatus,
 #infoForm #infoStatus {
   color: #ffe4a9;
+}
+
+#shareForm p, #audioSummary, #songStatus {
+  overflow-wrap: anywhere;
+}
+#audioSync .row {
+  margin-top: 10px;
+}
+#audioSync button {
+  padding: 7px 11px;
+}
+#dialog #songStatus {
+  color: var(--mint);
 }

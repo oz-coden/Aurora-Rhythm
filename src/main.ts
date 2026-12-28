@@ -1,3 +1,4 @@
+import { songAudio } from "./song-audio.ts";
 import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
 import { controls, setupControls, keyLabel } from "./controls.ts";
@@ -27,7 +28,7 @@ import { Game } from "@simpludify/web";
 import { playScene } from "./play-scene.ts";
 import { performanceLights } from "./light.ts";
 import { type Chart, type Cue } from "./rules.ts";
-import { Transport, waveform, type Track } from "./transport.ts";
+import { Transport, waveform, chartWave, type Track } from "./transport.ts";
 import { playPreferences } from "./play-preferences.ts";
 import { playStage } from "./play-stage.ts";
 import { syncPlayView } from "./play-view.ts";
@@ -397,27 +398,26 @@ const current = () => ({
   ...layoutOf(sheet.chart, level),
   auroraCues: cues,
 });
-function saveChart() {
-  let text: string;
-  try {
-    text = serializeChart(sheet.chart);
-  } catch (e) {
-    return (e as Error).message;
-  }
-  const file = new Blob([text], { type: "application/json" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(file);
-  a.download =
-    (sheet.chart.metadata.title
-      .replace(/[^\p{L}\p{N}_. -]/gu, "_")
-      .slice(0, 100) || "Untitled") + ".arc";
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 15000);
-  songs.exported();
-  return a.download + " を書き出しました。音源は含みません。";
-}
+const selectedTrack = () => ({
+  chart: sheet.chart,
+  audio,
+  key: songKey,
+  name: songName,
+  level,
+});
+let peaks = PEAKS;
+const sound = songAudio(selectedTrack, (ms) => {
+  transport.songOffset = ms;
+  wave = chartWave(
+    peaks,
+    audio ? audio.value!.duration * 1000 : SAMPLE.chartEndTime,
+    duration,
+    ms,
+  );
+  if (ready) timeline();
+});
+sound.select();
+const saveChart = () => sound.save(songs.exported);
 const editor = chartEditor({
   get: current,
   metadata(fields) {
@@ -439,6 +439,7 @@ const editor = chartEditor({
   wave: () => wave,
   transport,
   export: saveChart,
+  share: sound.share,
   timingHistory: () => sheet.timingStatus,
   timing(edit) {
     if (typeof edit !== "string")
@@ -512,13 +513,7 @@ $("skyEdit").onclick = () => {
 };
 
 const songs = setlist({
-  get: () => ({
-    chart: sheet.chart,
-    audio,
-    key: songKey,
-    name: songName,
-    level,
-  }),
+  get: selectedTrack,
   transport,
   notice,
   edit: () => editor.open(),
@@ -527,22 +522,23 @@ const songs = setlist({
   toggleSix: bindings.toggle,
   auroraKey: () => names()[0],
   apply({ chart: c, audio: buffer, key, name, level: next }, keepMode) {
-    const nextWave = buffer
-      ? waveform(buffer.value!, c.chartEndTime)
-      : PEAKS.slice(
-          0,
-          Math.ceil((PEAKS.length * c.chartEndTime) / SAMPLE.chartEndTime),
-        );
+    const nextWave =
+      buffer === audio
+        ? peaks
+        : buffer
+          ? waveform(buffer.value!, buffer.value!.duration * 1000)
+          : PEAKS;
     const nextMap = timelineMap(c.timingPoints);
     transport.select(buffer);
     audio = buffer;
     sheet = new ChartDocument(c);
     duration = c.chartEndTime;
-    wave = nextWave;
+    peaks = nextWave;
     map = nextMap;
     edit = keepMode && edit;
     songKey = key;
     songName = name;
+    sound.select();
     difficulty(next, true, keepMode);
     idle(
       playable.length

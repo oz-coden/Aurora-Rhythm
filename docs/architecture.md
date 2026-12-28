@@ -64,6 +64,10 @@ flowchart TD
   E --> A[arrangement]
   A --> C[chart]
   S --> F[track-files]
+  S --> O[song-audio]
+  M --> O
+  O --> X[sharing]
+  X --> C
   S --> W[draft-save]
   W --> C
   F --> C
@@ -87,6 +91,8 @@ flowchart TD
 | 移行用バックアップ | JSON | 設定と演奏記録を含む。音源、譜面、下書きは別途保管する |
 
 IndexedDB の `audio` は音源のハッシュをキーとし、`charts` は音源と譜面の組み合わせを識別する。`charts` の `song` インデックスで参照を数え、最後の譜面と音源を同じトランザクションで削除する。曲名や作者の変更はライブラリでは別の版になるが、演奏記録の識別子には影響しない。
+
+[sharing.ts](../src/sharing.ts) が共有項目の選択と音源の照合を行い、[song-audio.ts](../src/song-audio.ts) が書き出し、照合結果の表示、音源別補正の保存を受け持つ。補正値は音源の SHA-256 をキーに localStorage に保存する。収録曲のハッシュはビルド時に計算する。
 
 [下書き保存](../src/draft-save.ts) では、古い書き込みの完了通知が新しい編集に「保存済み」と表示されないよう、更新番号を照合する。保存処理そのものは [storage.ts](../src/storage.ts) から受け取る。
 
