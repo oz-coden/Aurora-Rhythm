@@ -130,6 +130,7 @@ npm run test:browser
 | --- | --- |
 | [src](src) | 演奏、描画、譜面編集、音声再生 |
 | [assets](assets) | 収録音源、譜面、波形 |
+| [docs/architecture.md](docs/architecture.md) | モジュールの依存関係、演奏と編集の流れ、保存データの境界 |
 | [docs/game.md](docs/game.md) | 操作・判定・譜面仕様と互換範囲 |
 | [docs/simpludify.md](docs/simpludify.md) | エンジンとゲームの分担、再生位置の換算と入力時刻の検証 |
 | [legacy/unity](legacy/unity) | Unity 6000.3.9f1 版のプロジェクト。Unity Hub ではこのディレクトリを開きます |

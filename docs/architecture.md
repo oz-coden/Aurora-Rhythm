@@ -1,0 +1,102 @@
+# Aurora Rhythm の構成
+
+[main.ts](../src/main.ts) がブラウザ上でゲームを組み立て、曲の選択、編集、演奏の切り替えを調整する。[build.mjs](../build.mjs) は収録曲と譜面、スタイル、ゲームコードを一つの HTML にまとめる。持ち込みファイルの処理と記録の保存は端末内で完結する。
+
+## モジュールの依存方向
+
+矢印は実行時に左のモジュールが右を直接読み込むことを示す。拡張子と一部の依存先は省略した。
+
+```mermaid
+flowchart TD
+  M[main] --> C[play-scene]
+  M --> S[session]
+  M --> V[play-stage]
+  M --> U[play-view]
+  C --> I[play-input]
+  I --> R[rules]
+  S --> R
+  S --> P[performance]
+  P --> R
+  R --> L[slides]
+  V --> B[board]
+  V --> H[hud]
+  V --> K[sky]
+  B --> R
+  H --> T[results]
+  U --> A[play-status]
+  A --> T
+  T --> P
+```
+
+[play-scene.ts](../src/play-scene.ts) は現在のセッションをコールバックで取得し、描画面や音声再生器を引数で受け取る。例えば入力処理はセッションの `input` を呼ぶが、`session.ts` への参照は型だけで済む。関数の呼び出し方向と import の方向が異なる箇所がある。
+
+## 選曲から演奏終了まで
+
+```mermaid
+flowchart TD
+  Select[選曲・譜面検証] --> Layout[難易度と6鍵設定を適用]
+  Layout --> Part[全曲または区間を選択]
+  Part --> Prepare[演奏セッションを作り再生を予約]
+  Prepare --> Input[入力時刻を曲中の位置に換算]
+  Input --> Judge[入力を反映して判定を進める]
+  Judge --> End{終端に到達}
+  End -->|継続| Draw[レーン・光・得点を描画]
+  Draw --> Input
+  End -->|手動の通し演奏| Save[成績とリプレイを記録]
+  End -->|反復練習| Part
+  End -->|その他| Done[結果表示または編集へ戻る]
+```
+
+- [setlist.ts](../src/setlist.ts) が選曲画面を制御し、[track-files.ts](../src/track-files.ts) が音源と譜面を準備する。譜面だけを開く場合は現在の音源を再利用する。
+- [performance.ts](../src/performance.ts) が難易度と鍵数に合わせてノーツを選ぶ。[session.ts](../src/session.ts) が区間と演奏種別を管理し、[rules.ts](../src/rules.ts) が入力を判定する。お手本とリプレイでは入力列をあらかじめ渡す。
+- [transport.ts](../src/transport.ts) が入力時刻を曲中のミリ秒へ換算する。セッションは再生速度に合わせて入力補正を適用する。[判定ライン](../src/judgment-line.ts) の高さは描画とタッチ範囲に使う。詳細は [Simpludify との分担](simpludify.md) を参照。
+- [play-stage.ts](../src/play-stage.ts) はフレームごとに判定結果を読み、盤面と背景、得点を描く。[play-view.ts](../src/play-view.ts) は画面の切り替え時にボタンや案内を更新する。[play-status.ts](../src/play-status.ts) は表示条件と練習候補を DOM に触れずに計算する。
+- 通し演奏の完了時に [replays.ts](../src/replays.ts) が記録を更新する。練習や中断は自己ベストを更新しない。曲の切り替えや中断でセッションが変わった場合、古い非同期の再生開始通知は破棄する。
+
+## 編集と保存
+
+```mermaid
+flowchart TD
+  M[main] --> E[editor]
+  M --> D[document]
+  M --> S[setlist]
+  M --> R[replays]
+  E --> A[arrangement]
+  A --> C[chart]
+  S --> F[track-files]
+  S --> W[draft-save]
+  W --> C
+  F --> C
+  D --> P[performance]
+  D --> H["@simpludify/history"]
+  R --> P
+  R --> DB[storage]
+  S --> DB
+```
+
+この図も直接の import を示す。編集の確定はエディタから渡されるコールバックを通じて行う。[ChartDocument](../src/document.ts) が基本配置、VERY HARD、背景、テンポの履歴を管理する。光の編集は配置ごとの履歴に含める。編集と試奏には選択中の配置を渡し、保存時には全配置を含む譜面を使う。
+
+| データ | 保存先 | 主な扱い |
+| --- | --- | --- |
+| 配布する譜面 | `.arc` | 音源本体を含まない。新規作成時は音源ファイル名をメタデータに記録する |
+| 下書き | IndexedDB | 曲の識別子と譜面を保存。復元直後の編集は新しい下書きを作る |
+| マイライブラリ | IndexedDB | 音源と譜面を一組で保存。同じ音源を使う別の版にも音源が含まれる |
+| 成績・リプレイ | IndexedDB | 音源、演奏対象の配置、難易度、鍵数などから記録を識別する |
+| 音量・補正・キー設定など | localStorage | [play-preferences.ts](../src/play-preferences.ts) と [controls.ts](../src/controls.ts) で設定する |
+| 移行用バックアップ | JSON | 設定と演奏記録を含む。音源、譜面、下書きは別途保管する |
+
+[下書き保存](../src/draft-save.ts) では、古い書き込みの完了通知が新しい編集に「保存済み」と表示されないよう、更新番号を照合する。保存処理そのものは [storage.ts](../src/storage.ts) から受け取る。
+
+## 変更時の確認
+
+`main.ts` には現在の曲、選択中の難易度、編集中の光、セッションの切り替えが集まる。難易度を変更したときは、編集対象の配置、演奏ノーツ、記録の識別子が同じ選択を指すことを確認する。描画だけを変更する場合は判定器を進めず、確定した状態を読む。
+
+リポジトリのルートで依存関係を再集計できる。
+
+```sh
+npm ci
+node scripts/dependencies.mjs
+node --test tests/architecture.test.mjs
+```
+
+一覧は `src` 内の相対 import を集計する。変換後に残る依存と、型などのためにだけ書かれた依存を分け、同じ組み合わせは一度だけ数える。外部パッケージ、DOM の ID、コールバック、保存形式を介した結び付きは含まない。テストでは実行時の循環と、判定・譜面処理などの中核から外側のモジュールへの依存を検査する。
