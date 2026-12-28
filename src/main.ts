@@ -21,15 +21,9 @@ import { $, all, clock, button, field, selected, set } from "./ui.ts";
 import { updateLayout } from "./performance.ts";
 import { chartEditor } from "./editor.ts";
 import { timelineMap } from "./timing.ts";
-import {
-  Game,
-  Action,
-  type ActionController,
-  type ActionSource,
-  defineActions,
-  KeyCode,
-} from "@simpludify/web";
-import { covers, keys, type Chart, type Cue } from "./rules.ts";
+import { Game, type ActionController, KeyCode } from "@simpludify/web";
+import { bindPointers, pad } from "./play-input.ts";
+import { keys, type Chart, type Cue } from "./rules.ts";
 import { colors, forms, skyTrack } from "./light.ts";
 import { Sky, scheduled, type Pulse } from "./sky.ts";
 import { Transport, waveform, type Track } from "./transport.ts";
@@ -59,46 +53,10 @@ let session = new PlaybackSession({
   stop: duration,
 });
 let cueByTime = new Map<number, Cue>();
-const pad = defineActions({
-  Space: Action.button(),
-  KeyS: Action.button(),
-  KeyD: Action.button(),
-  KeyF: Action.button(),
-  KeyJ: Action.button(),
-  KeyK: Action.button(),
-  KeyL: Action.button(),
-  Escape: Action.button(),
-});
 let player: ActionController<typeof pad>;
-const fingers = new Map<
-  number,
-  {
-    source: ActionSource<typeof pad>;
-    lockedUntil: number;
-    stamp: number;
-    key: (typeof pad)[keyof typeof pad];
-  }
->();
-// Pin a struck long note to its original key, even if a finger drifts.
-function holdUntil(lane: number, at: number) {
-  const notes = session.result.ns;
-  let low = 0,
-    high = notes.length;
-  while (low < high) {
-    const mid = (low + high) >>> 1;
-    if (notes[mid].n.time < at - 120) low = mid + 1;
-    else high = mid;
-  }
-  for (let i = low; i < notes.length && notes[i].n.time <= at + 120; i++) {
-    const { n, hit } = notes[i];
-    if (!hit && covers(n, lane))
-      return n.type === "Long" ? n.time + n.duration : -Infinity;
-  }
-  return -Infinity;
-}
+let resetPointers: (() => void) | undefined;
 function resetPlayer() {
-  for (const { source } of fingers.values()) source.dispose();
-  fingers.clear();
+  resetPointers?.();
   if (player) player.keyboardEnabled = false;
   game.engine.input.clear();
 }
@@ -1021,89 +979,14 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
   });
   player.keyboardEnabled = false;
   applyControls();
-  for (const b of caps) {
-    const key = pad[b.dataset.key as keyof typeof pad];
-    b.addEventListener(
-      "pointerdown",
-      (e) => {
-        if (
-          !session.playing ||
-          session.demo ||
-          session.replay ||
-          fingers.has(e.pointerId)
-        )
-          return;
-        e.preventDefault();
-        b.setPointerCapture(e.pointerId);
-        const source = player.createSource(scene);
-        const at = transport.time(e.timeStamp / 1000) - session.correction;
-        const lockedUntil = holdUntil(keys[key.name], at);
-        fingers.set(e.pointerId, {
-          source,
-          key,
-          lockedUntil,
-          stamp: e.timeStamp,
-        });
-        source.set(key, true, e.timeStamp / 1000);
-      },
-      { signal },
-    );
-    b.addEventListener(
-      "pointermove",
-      (e) => {
-        const finger = fingers.get(e.pointerId);
-        if (!finger || !session.playing) return;
-        const over = document
-          .elementFromPoint(e.clientX, e.clientY)
-          ?.closest("button");
-        if (!over || !caps.includes(over)) return;
-        const at = transport.time(e.timeStamp / 1000) - session.correction;
-        if (at < finger.lockedUntil) return;
-        const next = pad[over.dataset.key as keyof typeof pad];
-        const start = keys[finger.key.name],
-          end = keys[next.name];
-        if (start === end) {
-          finger.stamp = e.timeStamp;
-          return;
-        }
-        // Touch delivery may combine movements across several keys. Reconstruct
-        // only crossed central lanes, never the two mirrored Space buttons.
-        const steps = start && end ? Math.abs(end - start) : 1;
-        // A transfer after a hold must never backdate its release into the hold.
-        const before = Number.isFinite(finger.lockedUntil)
-          ? e.timeStamp
-          : finger.stamp;
-        for (let i = 1; i <= steps; i++) {
-          const stamp = before + ((e.timeStamp - before) * i) / steps;
-          const key =
-            i === steps
-              ? next
-              : pad[
-                  caps[start + Math.sign(end - start) * i].dataset
-                    .key as keyof typeof pad
-                ];
-          const time = transport.time(stamp / 1000) - session.correction;
-          finger.source.set(finger.key, false, stamp / 1000);
-          finger.source.set(key, true, stamp / 1000);
-          finger.key = key;
-          finger.stamp = stamp;
-          finger.lockedUntil = holdUntil(keys[key.name], time);
-          if (time < finger.lockedUntil) break;
-        }
-      },
-      { signal },
-    );
-    function release(e: PointerEvent) {
-      const finger = fingers.get(e.pointerId);
-      if (!finger) return;
-      finger.source.set(finger.key, false, e.timeStamp / 1000);
-      finger.source.dispose();
-      fingers.delete(e.pointerId);
-    }
-    b.addEventListener("pointerup", release, { signal });
-    b.addEventListener("pointercancel", release, { signal });
-    b.addEventListener("lostpointercapture", release, { signal });
-  }
+  resetPointers = bindPointers(
+    scene,
+    player,
+    caps,
+    signal,
+    () => session,
+    (seconds) => transport.time(seconds),
+  );
   draw = highway(scene, caps);
   setupFullscreen(game.element, signal, timeline);
   window.addEventListener("blur", interrupt, { signal });
