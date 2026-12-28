@@ -58,6 +58,7 @@ export class Sky {
   private w = 0;
   private h = 0;
   private last = -1;
+  private glow = 0;
   private curtain = layer(10, 240);
   private canvas: HTMLCanvasElement;
   private embedded: boolean;
@@ -148,10 +149,16 @@ export class Sky {
     pulses: Pulse[],
     calm: boolean,
     force = false,
+    power = 0,
   ) {
     const current = performance.now();
     if (!force && this.last >= 0 && current - this.last < (calm ? 70 : 32))
       return;
+    // Ease brightness over time so a broken combo never flashes the screen.
+    const elapsed = Math.max(0, current - this.last);
+    this.glow = calm
+      ? 0
+      : power + (this.glow - power) * Math.exp(-elapsed / 450);
     this.last = current;
     const { ctx: c, w, h } = this,
       sec = calm ? 1 : t * 0.001;
@@ -178,7 +185,7 @@ export class Sky {
       curtain.clearRect(0, 0, 10, 240);
       curtain.fillStyle = g;
       curtain.fillRect(0, 0, 10, 240);
-      const dim = calm ? 0.33 : 1,
+      const dim = calm ? 0.33 : 1 + this.glow * 0.65,
         step = w > 900 ? 2 : 1;
       for (let x = 0; x < w; x += step) {
         const u = x / w;
@@ -193,13 +200,16 @@ export class Sky {
         const len =
           h *
           (0.34 +
+            this.glow * 0.12 +
             0.115 * Math.cos(d * 2) +
             0.134 * random(x + 112 * n) +
             0.06 * Math.sin(x * 0.085 + sec));
-        c.globalAlpha =
+        c.globalAlpha = Math.min(
+          1,
           dim *
-          (0.46 + 0.22 * Math.sin(d * 1.7) + 0.17 * random(x + 713)) *
-          (n ? 0.63 : 1);
+            (0.46 + 0.22 * Math.sin(d * 1.7) + 0.17 * random(x + 713)) *
+            (n ? 0.63 : 1),
+        );
         c.drawImage(curtain.canvas, x, y - 0.855 * len, step, len);
       }
     }

@@ -4,6 +4,12 @@ import {
   laneHeight,
   type LineSettings,
 } from "./judgment-line.ts";
+import {
+  defaultAppearance,
+  validAppearance,
+  type Appearance,
+} from "./appearance.ts";
+import { setupAppearance } from "./appearance-controls.ts";
 import { KeyCode } from "@simpludify/web";
 import { $, button, field, selected, set } from "./ui.ts";
 
@@ -19,6 +25,8 @@ const defaults: KeyCode[] = [
 const key = "aurora.controls.1";
 export type Controls = LineSettings & {
   six: boolean;
+  mirror: boolean;
+  appearance: Appearance;
   speed: number;
   alpha: number;
   codes: KeyCode[];
@@ -77,6 +85,9 @@ export function validControls(
   return !!(
     v &&
     validLine(v) &&
+    typeof v.mirror === "boolean" &&
+    v.appearance &&
+    validAppearance(v.appearance) &&
     typeof v.six === "boolean" &&
     Number.isInteger(v.speed) &&
     v.speed! >= 50 &&
@@ -92,12 +103,18 @@ export function validControls(
 }
 export function controls(): Controls {
   try {
-    const v = JSON.parse(localStorage.getItem(key) ?? "null");
+    const v = {
+      mirror: false,
+      appearance: { ...defaultAppearance },
+      ...JSON.parse(localStorage.getItem(key) ?? "null"),
+    };
     if (validControls(v)) return { ...defaultLine, ...v };
   } catch {}
   return {
     ...defaultLine,
     six: false,
+    mirror: false,
+    appearance: { ...defaultAppearance },
     speed: 100,
     alpha: 0,
     codes: [...defaults],
@@ -112,6 +129,7 @@ export function setupControls(
     alpha = field("alpha"),
     gap = field("lineGap"),
     weight = $<HTMLSelectElement>("lineWeight"),
+    mirror = field("mirror"),
     six = field("sixPref");
   const keys = defaults.map((_, i) => {
     const b = document.createElement("button");
@@ -140,6 +158,8 @@ export function setupControls(
     $("keycaps").style.setProperty("--gap-ratio", String(fraction));
     set("speedValue", (c.speed / 100).toFixed(2) + "×");
     set("alphaValue", c.alpha + "%");
+    mirror.checked = c.mirror;
+    $("flash").style.setProperty("--gap", 100 * fraction + "%");
     six.checked = c.six;
     selected($("six"), c.six);
     selected($("sixTracks"), c.six);
@@ -178,6 +198,11 @@ export function setupControls(
     c.six = !c.six;
     commit(true);
   }
+  setupAppearance(c.appearance, commit);
+  mirror.onchange = () => {
+    c.mirror = mirror.checked;
+    commit(true);
+  };
   six.onchange = toggle;
   button("six").onclick = toggle;
   speed.oninput = () => {

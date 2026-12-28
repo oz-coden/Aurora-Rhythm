@@ -43,7 +43,13 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     for (const [id, p] of local) entries.set(id, p);
     return [...entries.values()].sort((a, b) => b.at - a.at);
   }
-  let meta: { title: string; level: Difficulty; six: boolean; rating: number };
+  let meta: {
+    title: string;
+    level: Difficulty;
+    six: boolean;
+    mirror: boolean;
+    rating: number;
+  };
   const fmt = (n: number) => n.toLocaleString("en-US");
   let activeKey = "";
   let version = 0,
@@ -70,17 +76,18 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     level: Difficulty,
     six: boolean,
     rating: number,
+    mirror: boolean,
   ) {
-    meta = { title: chart.metadata.title, level, six, rating };
+    meta = { title: chart.metadata.title, level, six, rating, mirror };
     const id = ++version;
-    title = chart.metadata.title + "　·　" + chartLabel(level, six);
+    title = chart.metadata.title + "　·　" + chartLabel(level, six, mirror);
     records = undefined;
     hint("");
     el("bestCaption").textContent = "BEST";
-    const ns = playNotes(chart, level, six);
+    const ns = playNotes(chart, level, six, mirror);
     check = (t) => validTake(t, ns, chart.chartEndTime + judgmentTail);
     update();
-    key = performanceKey(song, chart, level, six).catch(() => "");
+    key = performanceKey(song, chart, level, six, mirror).catch(() => "");
     void key.then(async (k) => {
       if (version !== id || !ns.length) return;
       if (!k) {
@@ -164,6 +171,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         meta.six,
         meta.rating,
         take.at,
+        meta.mirror,
       );
       const id = ++version;
       const prev = records,
@@ -173,7 +181,8 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         if (id === version) hint("記録を保存できません。");
         return;
       }
-      let data: Records;
+      let data: Records, previousBest: number | undefined;
+      let progress: Progress;
       try {
         const saved = await saveTake(
           k,
@@ -184,13 +193,18 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
           local.get(k) ?? recent.get(k),
         );
         data = saved.records;
-        recent.set(k, saved.progress);
+        previousBest = saved.previousBest;
+        progress = saved.progress;
+        recent.set(k, progress);
         local.delete(k);
         memory.delete(k);
       } catch {
-        data = collect(memory.get(k) ?? prev, take);
+        const previous = memory.get(k) ?? prev;
+        previousBest = previous?.best.points;
+        data = collect(previous, take);
         memory.set(k, data);
-        local.set(k, advanceProgress(k, local.get(k) ?? recent.get(k), chart));
+        progress = advanceProgress(k, local.get(k) ?? recent.get(k), chart);
+        local.set(k, progress);
       }
       if (id !== version) return;
       activeKey = k;
@@ -198,6 +212,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
       el("bestCaption").textContent = data.best === take ? "NEW BEST" : "BEST";
       hint(memory.has(k) ? "記録はこのタブ内のみです。" : "");
       update();
+      return { previousBest, scores: progress.scores };
     },
   };
 }

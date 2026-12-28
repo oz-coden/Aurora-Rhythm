@@ -1,5 +1,16 @@
 import type { Note } from "./rules.ts";
 
+// Reflect the occupied interval, including the far end of a slide.
+export function mirrorNote(n: Note): Note {
+  return n.lane === 0
+    ? n
+    : {
+        ...n,
+        lane: 8 - n.width - n.lane,
+        ...(n.type === "Slide" ? { endLane: 7 - n.endLane! } : {}),
+      };
+}
+
 // Keep authoring gestures intact on disk. Expand only after difficulty selection.
 // A symbol keeps runtime links out of JSON and distinct from imported metadata.
 export const pathStep = Symbol("slide");

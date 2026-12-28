@@ -2552,11 +2552,11 @@ body.seeThrough:before {
 #results #resultTrack {
   flex: 0.65;
 }
-#laneDetails {
+#results details {
   color: var(--soft);
   font-size: 13px;
 }
-#laneDetails summary {
+#results details summary {
   cursor: pointer;
   padding: 6px 0;
 }
@@ -3123,16 +3123,40 @@ body.focusPlay {
   left: calc(var(--column) * 2 + 2px);
   bottom: calc(var(--gap) + 20px);
   width: calc(var(--column) - 6px);
-  height: 5px;
-  background: #8af7f3;
-  box-shadow: 0 0 6px #8af7f366;
+  height: calc(7px * var(--note-scale));
+  color: var(--left);
+  background: currentColor;
+  box-shadow: 0 0 6px color-mix(in srgb,currentColor 40%, transparent);
 }
 #linePreview em {
   left: calc(var(--column) * 4 + 2px);
   bottom: calc(var(--gap) + 42px);
-  background: #ffcf81;
-  height: 12px;
+  color: var(--right);
 }
+#linePreview[data-shape="frame"] :is(b,em) {
+  background: #091328;
+  border: 2px solid currentColor;
+}
+#linePreview[data-shape="diamond"] :is(b,em) {
+  width: calc(12px * var(--note-scale));
+  height: calc(12px * var(--note-scale));
+  transform: translate(-50%,50%) rotate(45deg);
+  left: calc(var(--column) * 2.5);
+}
+#linePreview[data-shape="diamond"] em {
+  left: calc(var(--column) * 4.5);
+}
+#linePreview span {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%,-50%);
+  font: bold 11px var(--mono);
+  color: #96ddff;
+  text-shadow: 0 1px 4px #010715;
+}
+#linePreview[data-position="upper"] span {top: 15%;}
+#linePreview[data-position="line"] span {top: calc(100% - var(--gap) - 12px);}
 .lineOptions {
   display: grid;
   grid-template-columns: minmax(0,1fr) auto auto;
@@ -3247,3 +3271,105 @@ body.focusPlay {
   #detailWave { height: 36px; }
   .scrub { margin-left: 44px; }
 }
+
+/* Play options and score details */
+#mirrorBadge {
+  color: var(--mint);
+  border: 1px solid #83f9da66;
+  background: #12373e;
+  padding: 2px 6px;
+  border-radius: 5px;
+  font: bold 11px var(--mono);
+}
+#appearance {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--edge);
+  background: #050e2044;
+}
+#appearance summary {
+  cursor: pointer;
+  color: var(--mint);
+  font-size: 13px;
+}
+.appearanceGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.appearanceGrid select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+}
+#noteColors input[type="color"] {
+  height: 36px;
+  width: 50px;
+  padding: 2px;
+}
+#flash:not([data-position="center"]):has(#dt:is(.FAST,.SLOW)) {
+  inset: 0;
+}
+#flash:not([data-position="center"]):has(#dt:is(.FAST,.SLOW)) #judge {
+  position: absolute;
+  inset: min(46%, calc(95% - var(--gap) - 60px)) 0 auto;
+}
+#flash:not([data-position="center"]) #dt:is(.FAST,.SLOW) {
+  position: absolute;
+  left: 0;
+  right: 0;
+  font-weight: 800;
+}
+#flash[data-position="upper"] #dt:is(.FAST,.SLOW) {
+  top: 16%;
+}
+#flash[data-position="line"] #dt:is(.FAST,.SLOW) {
+  bottom: calc(var(--gap) + 5%);
+}
+#bestDelta {
+  display: block;
+  color: var(--mint);
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+#results details {
+  border-top: 1px solid var(--edge);
+  padding: 4px 0;
+}
+#patternRows {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 1fr 1.2fr;
+  font-size: 12px;
+  align-items: center;
+  text-align: center;
+  row-gap: 6px;
+  margin: 8px 0;
+}
+#patternRows span:nth-child(5n+1) {text-align: left;}
+#patternRows span:nth-child(-n+5) {font-size: 10px; color: #9bb9d1;}
+#patternRows button {
+  font: bold 11px var(--mono);
+  padding: 9px 2px;
+  border-radius: 7px;
+  color: var(--mint);
+  background: #83f9da14;
+}
+.trendLabels {
+  display: flex;
+  justify-content: space-between;
+  font: 13px var(--mono);
+  margin: 10px 0 6px;
+}
+.trendLabels b {color: var(--mint);}
+#scorePlot {
+  display: block;
+  background: linear-gradient(#0f2b3d,#071528);
+  border-radius: 9px;
+  width: 100%;
+  margin-bottom: 5px;
+}
+#scorePlot polyline {fill: none; stroke: var(--mint); stroke-width: 1.8;}
+#scorePlot circle {fill: #b7fff2; stroke: #133749;}
+#scorePlot circle:last-child {fill: #ffe89b;}

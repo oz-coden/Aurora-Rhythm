@@ -1,4 +1,5 @@
 import { $, button, selected, set } from "./ui.ts";
+import { showPatterns } from "./result-details.ts";
 import { compareLevels } from "./rating-check.ts";
 import { levelText, estimateLevel } from "./rating.ts";
 import {
@@ -35,7 +36,10 @@ function stat(name: string, value: string) {
   el.append(tag("small", name), tag("b", value));
   return el;
 }
-export function resultPanel(drill: () => void, again: () => void) {
+export function resultPanel(
+  drill: (center?: number) => void,
+  again: () => void,
+) {
   const dialog = $<HTMLDialogElement>("results");
   button("showResults").onclick = () => {
     dialog.showModal();
@@ -62,6 +66,11 @@ export function resultPanel(drill: () => void, again: () => void) {
     rate: number,
     repeatSection: boolean,
   ) => {
+    $("bestDelta").hidden = $("scoreHistory").hidden = true;
+    showPatterns(r, (time) => {
+      dialog.close();
+      drill(time);
+    });
     set("resultAgain", repeatSection ? "同じ区間を再練習" : "もう一度演奏");
     for (const detail of dialog.querySelectorAll("details"))
       detail.open = false;
@@ -184,7 +193,13 @@ export function resultPanel(drill: () => void, again: () => void) {
 }
 
 export function progressPanel(host: {
-  get: () => { chart: Chart; key: string; six: boolean; level: Difficulty };
+  get: () => {
+    chart: Chart;
+    key: string;
+    six: boolean;
+    mirror: boolean;
+    level: Difficulty;
+  };
   summaries: () => Promise<Progress[]>;
   select: (level: Difficulty) => void;
 }) {
@@ -210,11 +225,9 @@ export function progressPanel(host: {
   let sequence = 0;
   button("progressOpen").onclick = async () => {
     const seq = ++sequence,
-      { chart, key, six, level: current } = host.get();
-    set(
-      "progressSong",
-      chart.metadata.title + (six ? "　/　6鍵" : "　/　通常"),
-    );
+      { chart, key, six, mirror, level: current } = host.get();
+    const modeName = (six ? "6鍵" : "通常") + (mirror ? " · MIRROR" : "");
+    set("progressSong", chart.metadata.title + "　/　" + modeName);
     tab(0);
     set("progressStatus", "記録を確認中…");
     for (const id of [
@@ -233,8 +246,11 @@ export function progressPanel(host: {
     try {
       const rows = await host.summaries();
       if (seq !== sequence || !dialog.open) return;
-      const fit = compareLevels(rows, six);
-      set("ratingMode", (six ? "6鍵" : "通常") + " · 推定Lv.と実績");
+      const modeRows = rows.filter(
+        (p) => p.level === "solo" || !!p.mirror === mirror,
+      );
+      const fit = compareLevels(modeRows, six);
+      set("ratingMode", modeName + " · 推定Lv.と実績");
       set(
         "ratingVerdict",
         fit.pairs === 0
@@ -268,8 +284,8 @@ export function progressPanel(host: {
           return row;
         }),
       );
-      const dan = certification(rows, six);
-      set("danMode", six ? "6 KEY　/　段位認定" : "通常　/　段位認定");
+      const dan = certification(modeRows, six);
+      set("danMode", modeName + "　/　段位認定");
       set("danTitle", dan.title);
       const rule = (c: (typeof dan.steps)[number]) =>
         c.name +
@@ -330,7 +346,7 @@ export function progressPanel(host: {
               "　·　" +
               mode +
               "　" +
-              chartLabel(p.level, false) +
+              chartLabel(p.level, false, p.mirror) +
               "　Lv. " +
               p.rating +
               "　·　" +
@@ -349,7 +365,7 @@ export function progressPanel(host: {
         if (resolveDifficulty(chart, level, six) !== level) continue;
         const notes = playNotes(chart, level, six);
         if (!notes.length) continue;
-        const id = await performanceKey(key, chart, level, six);
+        const id = await performanceKey(key, chart, level, six, mirror);
         if (seq !== sequence || !dialog.open) return;
         const p = rows.find((r) => r.id === id);
         if (p?.clears) cleared++;
@@ -386,7 +402,8 @@ export function progressPanel(host: {
       set(
         "progressSong",
         chart.metadata.title +
-          (six ? "　/　6鍵" : "　/　通常") +
+          "　/　" +
+          modeName +
           "　·　" +
           cleared +
           " / " +

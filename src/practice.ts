@@ -52,7 +52,7 @@ export function setupPractice(
     refresh();
   }
   const around = (center: number) => choose(center - 1800, center + 1800);
-  function open(preset: "all" | "peak" | "weak" = "all") {
+  function open(preset: "all" | "peak" | "weak" | number = "all") {
     const v = get();
     const r = estimateLevel(v.notes);
     if (!r) return;
@@ -76,7 +76,8 @@ export function setupPractice(
         return b;
       }),
     );
-    if (preset === "weak" && weak !== undefined) around(weak);
+    if (typeof preset === "number") around(preset);
+    else if (preset === "weak" && weak !== undefined) around(weak);
     else if (preset === "peak") around(peak);
     else if (!same) choose(0, duration);
     else refresh();

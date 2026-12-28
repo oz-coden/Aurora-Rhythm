@@ -22,6 +22,8 @@ flowchart TD
   V --> H[hud]
   V --> K[sky]
   B --> R
+  B --> N[appearance]
+  N --> L
   H --> T[results]
   U --> A[play-status]
   A --> T
@@ -30,11 +32,13 @@ flowchart TD
 
 [play-scene.ts](../src/play-scene.ts) は現在のセッションをコールバックで取得し、描画面や音声再生器を引数で受け取る。例えば入力処理はセッションの `input` を呼ぶが、`session.ts` への参照は型だけで済む。関数の呼び出し方向と import の方向が異なる箇所がある。
 
+[appearance.ts](../src/appearance.ts) がノーツの見た目と設定値の検証を扱う。描画時にだけ色や形を適用し、判定データと譜面の内容を保つ。[results.ts](../src/results.ts) が配置ごとの判定を集計し、[result-details.ts](../src/result-details.ts) が練習へのリンクとスコア推移を描画する。
+
 ## 選曲から演奏終了まで
 
 ```mermaid
 flowchart TD
-  Select[選曲・譜面検証] --> Layout[難易度と6鍵設定を適用]
+  Select[選曲・譜面検証] --> Layout[難易度・鍵数・ミラー設定を適用]
   Layout --> Part[全曲または区間を選択]
   Part --> Prepare[演奏セッションを作り再生を予約]
   Prepare --> Input[入力時刻を曲中の位置に換算]
@@ -48,7 +52,7 @@ flowchart TD
 ```
 
 - [setlist.ts](../src/setlist.ts) が選曲画面を制御し、[track-files.ts](../src/track-files.ts) が音源と譜面を準備する。音源にはファイルかライブラリの保存済み音源を指定できる。どちらも指定せず譜面だけを開く場合は現在の音源を再利用する。
-- [performance.ts](../src/performance.ts) が難易度と鍵数に合わせてノーツを選ぶ。[session.ts](../src/session.ts) が区間と演奏種別を管理し、[rules.ts](../src/rules.ts) が入力を判定する。お手本とリプレイでは入力列をあらかじめ渡す。
+- [performance.ts](../src/performance.ts) が難易度・鍵数に合わせてノーツを選び、ミラーを適用する。[session.ts](../src/session.ts) が区間と演奏種別を管理し、[rules.ts](../src/rules.ts) が入力を判定する。お手本とリプレイでは入力列をあらかじめ渡す。
 - [transport.ts](../src/transport.ts) が入力時刻を曲中のミリ秒へ換算する。セッションは再生速度に合わせて入力補正を適用する。[判定ライン](../src/judgment-line.ts) の高さは描画とタッチ範囲に使う。詳細は [Simpludify との分担](simpludify.md) を参照。
 - [play-stage.ts](../src/play-stage.ts) はフレームごとに判定結果を読み、盤面と背景、得点を描く。[play-view.ts](../src/play-view.ts) は画面の切り替え時にボタンや案内を更新する。[play-status.ts](../src/play-status.ts) は表示条件と練習候補を DOM に触れずに計算する。
 - 通し演奏の完了時に [replays.ts](../src/replays.ts) が記録を更新する。練習や中断は自己ベストを更新しない。曲の切り替えや中断でセッションが変わった場合、古い非同期の再生開始通知は破棄する。

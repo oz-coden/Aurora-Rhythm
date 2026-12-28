@@ -3,6 +3,7 @@ import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
 import { controls, setupControls, keyLabel } from "./controls.ts";
 import { centerLanes } from "./fullscreen.ts";
+import { showComparison } from "./result-details.ts";
 import { resultPanel, progressPanel } from "./records-ui.ts";
 import { setupPractice } from "./practice.ts";
 import { feedback } from "./feedback.ts";
@@ -40,7 +41,8 @@ let songKey = "afterglow",
   songName = "Afterglow.mp3";
 const options = controls();
 const names = () => options.codes.map(keyLabel);
-const mode = () => chartLabel(level, options.six);
+const mirrored = () => options.mirror && level !== "solo";
+const mode = () => chartLabel(level, options.six, mirrored());
 let level: Difficulty = "full";
 
 function immersive(on: boolean) {
@@ -105,11 +107,17 @@ const practiceWindow = setupPractice(
   (plan) => void run({ kind: "practice", plan }),
 );
 const showResults = resultPanel(
-  () => practiceWindow(weak === undefined ? "peak" : "weak"),
+  (center) => practiceWindow(center ?? (weak === undefined ? "peak" : "weak")),
   () => void run(session.retrySection ?? { kind: "manual" }),
 );
 progressPanel({
-  get: () => ({ chart: sheet.chart, key: songKey, six: options.six, level }),
+  get: () => ({
+    chart: sheet.chart,
+    key: songKey,
+    six: options.six,
+    mirror: options.mirror,
+    level,
+  }),
   summaries: records.summaries,
   select: (next) => {
     difficulty(next);
@@ -133,7 +141,12 @@ const bindings = setupControls(options, (changed) => {
 });
 let playable = sheet.chart.notes;
 function rebuild(request?: Request, offset = 0) {
-  const part = selection(playable, duration, request ?? { kind: "manual" });
+  // Editor trials follow the authored lanes, even when play is mirrored.
+  const notes =
+    request?.kind === "editor" && mirrored()
+      ? playNotes(sheet.chart, level, options.six)
+      : playable;
+  const part = selection(notes, duration, request ?? { kind: "manual" });
   if (!part) return false;
   const lightsForPlay = performanceLights(current(), part.chosen);
   stage.prepare(lightsForPlay);
@@ -369,13 +382,20 @@ function difficulty(next: Difficulty, fresh = false, keepMode = false) {
     lights.reset(cues, duration);
   }
 
-  playable = playNotes(sheet.chart, level, options.six);
+  playable = playNotes(sheet.chart, level, options.six, mirrored());
   const rating = showLevel(
     playable,
     sheet.chart.metadata.title + "　·　" + mode(),
     duration,
   );
-  records.select(songKey, sheet.chart, level, options.six, rating ?? 0);
+  records.select(
+    songKey,
+    sheet.chart,
+    level,
+    options.six,
+    rating ?? 0,
+    mirrored(),
+  );
 }
 for (const l of Object.keys(levels) as Difficulty[])
   $(l).onclick = () => {
@@ -584,7 +604,14 @@ const scene = playScene(game, options, transport, stage, {
       return;
     }
     const completed = session.advance(transport.time());
-    if (completed) void records.save(completed.events, completed.result);
+    if (completed) {
+      const finished = session;
+      void records
+        .save(completed.events, completed.result)
+        .then((comparison) => {
+          if (finished === session && comparison) showComparison(comparison);
+        });
+    }
     if (session.ends) return finish();
     if (!session.demo && !session.replay)
       sounds.judgments(session.result.hits, session.time - session.correction);
