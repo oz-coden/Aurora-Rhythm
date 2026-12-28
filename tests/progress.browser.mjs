@@ -51,9 +51,14 @@ try {
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     window.clips = [];
+    window.feedback = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
       const ok = start.apply(this, args),
         [anchor, offset, duration] = args;
+      if (this.buffer.duration < 0.1) {
+        window.feedback.push(Math.round(this.buffer.duration * 1000));
+        return ok;
+      }
       window.clips.push({
         hz: this.buffer.sampleRate,
         anchor,
@@ -98,12 +103,34 @@ try {
   });
   await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await done();
+  await click("learn");
+  await fit("lesson");
+  assert.equal(await text("trainerKey"), "F");
+  await page.evaluate(() => {
+    const n = document.querySelector("#trainingNote");
+
+    // Use the displayed trajectory to send a deterministic key timestamp.
+    const wake =
+      document.timeline.currentTime + (parseFloat(n.style.bottom) - 16) * 20;
+    const e = new KeyboardEvent("keydown", { code: "KeyF", bubbles: true });
+    Object.defineProperty(e, "timeStamp", { value: wake });
+    document.querySelector("#trainerKey").dispatchEvent(e);
+  });
+  await wait("lessonReply", "成功");
+  await click("lessonNext");
+  assert.equal(await text("trainerKey"), "J");
+  await click("lessonNext");
+  assert.equal(await text("trainerKey"), "SPACE");
+  await click("lessonNext");
+  assert.ok(await q("lesson").isHidden());
   await click("solo");
   await click("six");
   assert.ok(await q("solo").isDisabled());
   assert.equal(await text("length"), "29 NOTES");
   assert.equal(await page.locator("#keycaps button:visible").count(), 6);
   await click("settings");
+  await range("strike", 48);
+  await range("verdict", 21);
   await range("speed", 145);
   await range("alpha", 70);
   await page.locator("#bindings button").nth(1).click();
@@ -117,6 +144,8 @@ try {
     "A",
   );
   await click("settings");
+  assert.equal(await q("strike").inputValue(), "48");
+  assert.equal(await q("verdict").inputValue(), "21");
   assert.equal(await q("speed").inputValue(), "145");
   assert.equal(await q("alpha").inputValue(), "70");
   await click("close");
@@ -150,9 +179,27 @@ try {
         ["KeyF", 1423],
       ]),
   );
+  await page.evaluate(() => {
+    window.sides = new Set();
+    const dt = document.querySelector("#dt");
+    new MutationObserver(() => window.sides.add(dt.className)).observe(dt, {
+      attributes: true,
+    });
+  });
   await click("go");
   await ready();
+  assert.ok(await q("meter").isVisible());
   await done();
+  assert.ok(await q("meter").isHidden());
+  assert.match(await text("meterLabel"), /CLEAR/);
+  assert.deepEqual(
+    await page.evaluate(() => Array.from(window.sides).filter(Boolean).sort()),
+    ["FAST", "SLOW"],
+  );
+  const audio = await page.evaluate(() => window.feedback);
+  // Synthetic edges are delivered in one batch. Judgments follow song time.
+  assert.equal(audio.filter((n) => n === 22).length, 1);
+  assert.equal(audio.filter((n) => n === 68).length, 3);
   await page.waitForSelector("#replays:enabled");
   console.log(
     "manual result",
@@ -178,6 +225,7 @@ try {
   assert.doesNotMatch(await text("chartRows"), /ALL AURORA/);
   await click("tabMedals");
   await wait("totalStats", "成功打鍵3");
+  assert.equal(await text("danTitle"), "未認定");
   assert.match(await text("totalStats"), /通し演奏1/);
   await click("progressClose");
   await click("six");
@@ -269,6 +317,7 @@ try {
   await wait("chartRows", "光完成");
   await click("tabMedals");
   assert.match(await text("totalStats"), /通し演奏2/);
+  assert.equal(await text("danTitle"), "二段");
   console.log("Older identical latest and best migrate once PASS");
   assert.deepEqual(errors, []);
   console.log(

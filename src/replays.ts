@@ -4,7 +4,7 @@ import {
   judgmentTail,
   inputLimit,
   performanceKey,
-  validTake,
+  currentTake,
   type Difficulty,
   type Records,
   type Take,
@@ -54,7 +54,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     records: Records | undefined;
   let key = Promise.resolve(""),
     title = "";
-  let check: (t: Take) => boolean;
+  let check: (t: Take) => Take | undefined;
   function update() {
     button.disabled = locked || !records;
     el("best").textContent = records ? fmt(records.best.points) : "—";
@@ -77,7 +77,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
     hint("");
     el("bestCaption").textContent = "BEST";
     const ns = playNotes(chart, level, six);
-    check = (t) => validTake(t, ns, chart.chartEndTime + judgmentTail);
+    check = (t) => currentTake(t, ns, chart.chartEndTime + judgmentTail);
     update();
     key = performanceKey(song, chart, level, six).catch(() => "");
     void key.then(async (k) => {
@@ -102,10 +102,14 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
       if (version !== id) return;
       if (!persistent) hint("記録はこのタブ内のみです。");
       if (data) {
-        if (!check(data.best) || !check(data.latest)) {
+        const best = check(data.best),
+          latest = check(data.latest);
+        if (!best || !latest) {
           hint("記録を検証できませんでした。");
           return;
         }
+        if (best !== data.best || latest !== data.latest)
+          hint("旧記録を再採点しました。過去の達成履歴は残ります。");
         // Older builds retained only a best and a latest take. Recover those
         // verified performances once, without inferring earlier play counts.
         if (legacy) {
@@ -118,13 +122,12 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
               rating,
               t.at,
             );
-          let p = advanceProgress(k, undefined, from(data.best));
-          if (data.latest.at !== data.best.at)
-            p = advanceProgress(k, p, from(data.latest));
+          let p = advanceProgress(k, undefined, from(best));
+          if (latest.at !== best.at) p = advanceProgress(k, p, from(latest));
           recent.set(k, p);
           void saveLegacyProgress(p).catch(() => {});
         }
-        records = data;
+        records = collect({ best, latest }, latest);
         update();
       }
     });
@@ -169,6 +172,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         return;
       }
       const take: Take = {
+        rules: 2,
         at: Date.now(),
         events,
         points: r.points,

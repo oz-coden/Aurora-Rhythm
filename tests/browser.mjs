@@ -56,6 +56,7 @@ import fs from "node:fs";
       };
       const original = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
+        if (this.buffer.duration < 0.1) return original.apply(this, args);
         window.schedule = {
           clock: this.context,
           anchor: args[0],

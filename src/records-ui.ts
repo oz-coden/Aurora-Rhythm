@@ -1,6 +1,7 @@
 import { $, button, selected, set } from "./ui.ts";
 import { levelText, estimateLevel } from "./rating.ts";
 import {
+  certification,
   chartLabel,
   distribution,
   marks,
@@ -46,6 +47,20 @@ export function resultPanel(drill: () => void, again: () => void) {
   ) => {
     const o = outcome(r),
       d = distribution(r, rate);
+    $("strayInfo").hidden = !r.strays;
+    set(
+      "strayInfo",
+      "空打ち " +
+        r.strays +
+        " 回　" +
+        (r.excess
+          ? "過剰入力 " +
+            r.excess +
+            " 回で −" +
+            fmt(r.basePoints - r.points) +
+            " 点。FC・ALL AURORA・光完成・段位の対象外です。"
+          : "2回までは減点なし。"),
+    );
     set("resultKind", kind);
     set("resultTitle", title);
     set("resultRank", o.rank);
@@ -174,6 +189,10 @@ export function progressPanel(host: {
     tab(0);
     set("progressStatus", "記録を確認中…");
     for (const id of [
+      "danTitle",
+      "danList",
+      "danNext",
+      "danMode",
       "chartRows",
       "totalStats",
       "medalGrid",
@@ -185,6 +204,27 @@ export function progressPanel(host: {
     try {
       const rows = await host.summaries();
       if (seq !== sequence || !dialog.open) return;
+      const dan = certification(rows, six);
+      set("danMode", six ? "6 KEY　/　段位認定" : "通常　/　段位認定");
+      set("danTitle", dan.title);
+      const rule = (c: (typeof dan.steps)[number]) =>
+        c.name +
+        "　Lv. " +
+        c.level +
+        " 以上で " +
+        rankFor(c.score) +
+        " 以上　" +
+        Math.min(c.cleared, c.count) +
+        " / " +
+        c.count +
+        " 譜面";
+      set(
+        "danNext",
+        dan.next ? "次は " + rule(dan.next) : "すべての段位を達成しました。",
+      );
+      $("danList").replaceChildren(
+        ...dan.steps.map((c) => tag("p", (c.passed ? "✓ " : "") + rule(c))),
+      );
       const s = totals(rows),
         goals = milestones(s);
       $("totalStats").replaceChildren(

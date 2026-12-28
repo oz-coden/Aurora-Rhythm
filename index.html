@@ -31,7 +31,7 @@
 <div class="forplay">
 <div class="choices difficulty" aria-label="難易度"><button id="solo" aria-pressed="false">EASY</button><button id="normal" aria-pressed="false">NORMAL</button><button id="full" aria-pressed="true">HARD</button><button id="veryHard" aria-pressed="false">VERY HARD</button></div>
 <button id="openRating" hidden aria-haspopup="dialog"><strong id="levelNumber"></strong><span>難所を見る <b>›</b></span></button>
-<div class="playTools"><button id="six" aria-pressed="false" title="Aurora レーンを外す">6鍵のみ</button><button id="practice" aria-haspopup="dialog">区間練習</button></div>
+<div class="playTools"><button id="six" aria-pressed="false" title="Aurora レーンを外す">6鍵のみ</button><button id="learn" aria-haspopup="dialog">遊び方</button><button id="practice" aria-haspopup="dialog">区間練習</button></div>
 <p id="guide">中央は S D F と J K L。両端が同時に来たら Space を1回。金色の帯は長押し。</p>
 </div>
 <div class="foredit">
@@ -44,6 +44,7 @@
 </section>
 <section class="highway" aria-label="演奏レーン">
 <div id="board">
+<div id="meter" hidden><div class="trackBar"><i id="meterFill"></i></div><b id="meterLabel"></b></div>
 <div id="flash" aria-hidden="true"><strong id="judge"></strong><span id="dt"></span></div>
 <div id="count"><strong></strong><span></span></div>
 </div>
@@ -63,7 +64,7 @@
 <div id="stones"></div>
 <div class="bestline"><div><small id="bestCaption">BEST</small> <small id="bestRank"></small> <strong id="best">—</strong></div><button id="replays" class="outline" disabled>リプレイ</button></div>
 <button id="showResults" hidden class="outline" aria-haspopup="dialog"></button>
-<button id="progressOpen" aria-haspopup="dialog"><span>クリア状況・実績</span><span aria-hidden="true">›</span></button>
+<button id="progressOpen" aria-haspopup="dialog"><span>クリア状況・段位・実績</span><span aria-hidden="true">›</span></button>
 <div id="recordHint" role="status"></div>
 </div>
 <div class="foredit">
@@ -99,10 +100,19 @@
 <p>低速にすると音程も下がります。長押しは始点と終点を含めます。練習は記録に残りません。Esc で中断できます。</p>
 <div class="actions"><button id="drillStart" class="primary">練習を始める</button></div>
 </dialog>
+<dialog id="lesson" class="sheet" aria-labelledby="lessonTitle">
+<div class="topline"><div><div class="kicker" id="lessonIndex"></div><h3 id="lessonTitle"></h3></div><button id="leaveLesson" aria-label="閉じる">×</button></div>
+<p id="lessonGuide"></p>
+<div class="trainer" aria-hidden="true"><div id="trainingLane"><i id="trainingNote"></i></div><b id="lessonTarget"></b></div>
+<button id="trainerKey"></button>
+<p id="lessonReply" role="status"></p>
+<p>FAST は早め、SLOW は遅め。余分な打鍵は3回目から減点。ゲージの白い目印が70万点のクリアラインです。</p>
+<div class="actions"><button id="lessonReset" class="outline">やり直す</button><button id="lessonNext" class="primary">次へ</button></div>
+</dialog>
 <dialog id="results" class="sheet" aria-labelledby="resultTitle">
 <div class="topline"><div><div class="kicker" id="resultKind">RESULT</div><h3 id="resultTitle"></h3></div><button id="resultClose" aria-label="閉じる">×</button></div>
 <div class="heroScore"><strong id="resultRank"></strong><div><strong id="resultPoints"></strong><small id="resultCombo"></small></div></div>
-<div id="resultMarks" class="labels"></div>
+<div id="resultMarks" class="labels"></div><p id="strayInfo" hidden></p>
 <div id="gradeCounts"></div>
 <div class="densityTitle timingHead"><span id="fastTotal"></span><span id="centerTotal"></span><span id="slowTotal"></span></div>
 <div id="timingBins"></div>
@@ -112,11 +122,13 @@
 <div class="actions"><button class="outline" id="resultDrill">区間を選んで練習</button><button id="resultAgain" class="primary">もう一度演奏</button></div>
 </dialog>
 <dialog id="progressPanel" class="sheet" aria-labelledby="progressHeading">
-<div class="topline"><div><div class="kicker">PLAY RECORDS</div><h3 id="progressHeading">クリア状況・実績</h3></div><button id="progressClose" aria-label="閉じる">×</button></div>
-<div class="choices" id="progressTabs"><button id="tabSong" aria-pressed="true">この曲</button><button id="tabMedals" aria-pressed="false">共通実績</button><button id="tabHistory" aria-pressed="false">演奏履歴</button></div>
+<div class="topline"><div><div class="kicker">PLAY RECORDS</div><h3 id="progressHeading">クリア状況・段位・実績</h3></div><button id="progressClose" aria-label="閉じる">×</button></div>
+<div class="choices" id="progressTabs"><button id="tabSong" aria-pressed="true">この曲</button><button id="tabMedals" aria-pressed="false">段位・実績</button><button id="tabHistory" aria-pressed="false">演奏履歴</button></div>
 <section id="songSection"><h4 id="progressSong"></h4><div id="chartRows"></div><p>推定 Lv. と最高得点、達成済みの印を譜面別に表示します。通常と6鍵は別集計です。</p>
-<details><summary>ランクとクリア条件</summary><p>D は50万点未満。C は50万点、B は70万点、A は85万点、S は93万点、SS は97万点、SSS は99万点から。B 以上で CLEAR です。</p><p>FC はすべて GREAT 以上、ALL AURORA はすべて AURORA。「光完成」は両端の全ノーツを長押しも含めて GOOD 以上で取ると達成できます。</p></details></section>
-<section id="medalsSection" hidden><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
+<details><summary>ランクとクリア条件</summary><p>D は50万点未満。C は50万点、B は70万点、A は85万点、S は93万点、SS は97万点、SSS は99万点から。B 以上で CLEAR です。</p><p>FC はすべて GREAT 以上、ALL AURORA はすべて AURORA。過剰入力で減点されると FC・ALL AURORA・光完成は付きません。「光完成」は両端の全ノーツを長押しも含めて GOOD 以上で取ると達成できます。</p></details></section>
+<section id="medalsSection" hidden>
+<div class="dan"><div class="kicker" id="danMode"></div><strong id="danTitle"></strong><p id="danNext"></p>
+<details><summary>段位認定の条件</summary><p>30ノーツ以上の異なる譜面で、過剰入力の減点なしで規定ランク以上を達成すると自動認定。難易度別に1回ずつ数えます。通常と6鍵は別認定です。</p><div id="danList"></div></details></div><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
 <p>持ち込み曲も対象です。手動の通し演奏だけを集計し、練習・お手本・リプレイは除きます。成功打鍵は GOOD 以上の始点です。</p></section>
 <section id="historySection" hidden><p>演奏した譜面を最終プレイ順に表示します。曲を開き直すには「選曲」で同じ音源と譜面を選びます。</p><div id="historyRows"></div></section>
 <p id="progressStatus" role="status"></p>
@@ -156,6 +168,9 @@
 <div class="row bindHead"><h4>キー配置</h4><button id="resetKeys" class="outline">初期配置に戻す</button></div>
 <div id="bindings"></div><p id="bindHint" role="status"></p>
 </div>
+<h4>効果音</h4>
+<div class="sliderPair"><label>打鍵音 <output id="strikeLevel"></output><input type="range" id="strike" min="0" max="100" value="38"></label><label>判定音 <output id="verdictLevel"></output><input type="range" id="verdict" min="0" max="100" value="30"></label></div>
+<p>0% で個別に消音できます。右上の音量は楽曲と効果音の両方に適用されます。</p>
 <h4>タイミング調整</h4>
 <p>12拍の音に合わせて Space または「タップ」を押してください。最初の2拍は練習です。補正には押し方の癖も含まれます。</p>
 <div class="calibration">

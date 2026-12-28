@@ -5,6 +5,8 @@ export type Settings = {
   offset: number;
   calm: boolean;
   effects: boolean;
+  strike?: number;
+  verdict?: number;
 };
 const prefKey = "aurora.settings.1";
 export function loadSettings(defaults: Settings): Settings {
@@ -182,7 +184,7 @@ export function progressRows() {
 export function saveTake(
   id: string,
   take: Take,
-  check: (entry: Take) => boolean,
+  check: (entry: Take) => Take | undefined,
   attempt: Attempt,
   retained?: Records,
   retainedProgress?: Progress,
@@ -195,7 +197,10 @@ export function saveTake(
     (s, answer) => {
       const r = s.get(id);
       r.onsuccess = () => {
-        const dbBest = check(r.result?.best) ? r.result : undefined;
+        const best = check(r.result?.best),
+          lastTake = check(r.result?.latest);
+        let dbBest = best && collect(undefined, best);
+        if (lastTake) dbBest = collect(dbBest, lastTake);
         const prior = retained ? collect(dbBest, retained.best) : dbBest;
         const records = collect(prior, take);
         s.put(records, id);

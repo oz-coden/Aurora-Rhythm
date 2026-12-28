@@ -16,20 +16,23 @@ export const rankFor = (points: number) =>
 
 export function outcome(r: Result) {
   const complete = r.total > 0 && r.hits.length === r.total;
-  const fc = complete && r.max === r.total;
-  const perfect = complete && r.counts[0] === r.total;
+  const fc = complete && !r.excess && r.max === r.total;
+  const perfect = complete && !r.excess && r.counts[0] === r.total;
   const gates = r.hits.filter((h) => r.ns[h.id].n.lane === 0);
   return {
     rank: rankFor(r.points),
     clear: complete && r.points >= clearScore,
     fc,
     perfect,
-    lights: complete && gates.length > 0 && gates.every((h) => h.g < 3),
+    lights:
+      complete && !r.excess && gates.length > 0 && gates.every((h) => h.g < 3),
   };
 }
 
-// Each measured onset belongs to one bin. Unplayed notes and hold grades
-// have no timing sample. Keep misses in the lane breakdown.
+export function timingSide(dt: number) {
+  return dt < -5 ? "FAST" : dt > 5 ? "SLOW" : "";
+}
+// Unplayed notes and hold grades have no timing sample. Keep misses in the lane breakdown.
 export function distribution(r: Result, rate = 1) {
   const bins = [0, 0, 0, 0, 0, 0, 0];
   const lanes = Array.from({ length: 7 }, (_, lane) => ({
@@ -62,11 +65,12 @@ export function distribution(r: Result, rate = 1) {
     const a = Math.abs(dt),
       dir = dt < 0 ? -1 : 1;
     bins[3 + dir * (a <= 5 ? 0 : a <= 40 ? 1 : a <= 80 ? 2 : 3)]++;
-    if (dt < -5) {
+    const side = timingSide(dt);
+    if (side === "FAST") {
       fast++;
       row.fast++;
     }
-    if (dt > 5) {
+    if (side === "SLOW") {
       slow++;
       row.slow++;
     }
@@ -96,6 +100,7 @@ export function distribution(r: Result, rate = 1) {
 }
 
 export type Attempt = {
+  qualifyingPoints?: number;
   title: string;
   level: Difficulty;
   six: boolean;
@@ -124,6 +129,10 @@ export function attempt(
 ): Attempt {
   const { fc, perfect, lights } = outcome(r);
   return {
+    qualifyingPoints:
+      r.ns.length >= 30 && r.hits.length === r.total && !r.excess
+        ? r.points
+        : 0,
     title,
     level,
     six,
@@ -145,6 +154,10 @@ export function advanceProgress(
 ): Progress {
   return {
     ...a,
+    qualifyingPoints: Math.max(
+      prior?.qualifyingPoints ?? 0,
+      a.qualifyingPoints ?? 0,
+    ),
     id,
     plays: (prior?.plays ?? 0) + 1,
     clears: (prior?.clears ?? 0) + Number(a.points >= clearScore),
@@ -204,4 +217,29 @@ export function marks(
     p.perfect ? "ALL AURORA" : "",
     p.lights ? "光完成" : "",
   ].filter(Boolean);
+}
+
+// One row per chart identity. Only verified full performances can supply
+// qualifying scores; older aggregate marks alone cannot identify excessive inputs.
+export const courses = [
+  { name: "初段", level: 1, score: clearScore, count: 1 },
+  { name: "二段", level: 4, score: 850000, count: 1 },
+  { name: "三段", level: 6, score: 850000, count: 2 },
+  { name: "四段", level: 8, score: 930000, count: 2 },
+  { name: "五段", level: 10, score: 930000, count: 2 },
+  { name: "皆伝", level: 13, score: 970000, count: 2 },
+];
+export function certification(rows: Progress[], six: boolean) {
+  const eligible = rows.filter((p) => p.six === six);
+  const steps = courses.map((c) => {
+    const cleared = eligible.filter(
+      (p) => p.rating >= c.level && (p.qualifyingPoints ?? 0) >= c.score,
+    ).length;
+    return { ...c, cleared, passed: cleared >= c.count };
+  });
+  return {
+    steps,
+    title: steps.findLast((s) => s.passed)?.name ?? "未認定",
+    next: steps.find((s) => !s.passed),
+  };
 }

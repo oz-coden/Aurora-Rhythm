@@ -2,7 +2,9 @@ import { assigned, controls, setupControls, keyLabel } from "./controls.ts";
 import { setupFullscreen, centerLanes, syncStage } from "./fullscreen.ts";
 import { resultPanel, progressPanel } from "./records-ui.ts";
 import { setupPractice, segment, type Drill } from "./practice.ts";
-import { outcome, chartLabel } from "./results.ts";
+import { feedback, timingText, mixSettings } from "./feedback.ts";
+import { tutorial } from "./tutorial.ts";
+import { outcome, chartLabel, clearScore, timingSide } from "./results.ts";
 import { analysis } from "./analysis.ts";
 import { backdrop } from "./backdrop.ts";
 import { calibrate } from "./calibrate.ts";
@@ -116,6 +118,10 @@ const prefs = loadSettings({
   offset: 0,
   volume: +gain.value,
 });
+const sounds = feedback(game);
+mixSettings("strike", prefs.strike, settings);
+mixSettings("verdict", prefs.verdict, settings);
+tutorial(options, sounds);
 calm.checked = prefs.calm;
 fx.checked = prefs.effects;
 gain.value = String(prefs.volume);
@@ -128,6 +134,8 @@ function settings() {
   offsetField.value = String(offset);
   const ok = saveSettings({
     volume: +gain.value,
+    strike: +field("strike").value,
+    verdict: +field("verdict").value,
     offset,
     calm: calm.checked,
     effects: fx.checked,
@@ -394,6 +402,7 @@ function sync() {
     "veryHard",
     "openRating",
     "six",
+    "learn",
     "practice",
     "progressOpen",
     "prev",
@@ -545,6 +554,18 @@ function idle(message = "") {
 let previousScore: Result,
   weak = 0;
 function renderScore(r: Result) {
+  $("meter").hidden = !playing || edit;
+  if (playing && !edit) {
+    const pct = r.points / 10000;
+    $("meterFill").style.width = pct + "%";
+    $("meter").classList.toggle("reached", r.points >= clearScore);
+    set(
+      "meterLabel",
+      (r.points >= clearScore ? "CLEAR " : "") +
+        (Math.floor(pct * 10) / 10).toFixed(1) +
+        "%",
+    );
+  }
   set("score", String(r.points).padStart(7, "0"));
   set("combo", String(ends ? r.max : r.combo));
   set("comboLabel", ends ? "MAX COMBO" : "COMBO");
@@ -587,6 +608,8 @@ function paint(time: number, still = false) {
   const chartMs = still ? viewTime : time;
   const r = judge.at(still ? -2000 : time - correction);
   previousScore = r;
+  if (playing && !demo && !replay && !still)
+    sounds.judgments(r.hits, time - correction);
   const tint = tintAt(still && edit ? cue().time + 800 : chartMs);
   document.documentElement.style.setProperty("--hot", tint);
   const pulses: Pulse[] = still ? [] : scheduled(base.background, chartMs);
@@ -635,6 +658,7 @@ function paint(time: number, still = false) {
   set("position", clock(at));
   if (replay) set("cinemaTime", clock(at) + " / " + clock(duration));
   const last = r.hits.at(-1);
+  let side = "";
   let msg = "",
     sub = "";
   if (ends) {
@@ -659,6 +683,14 @@ function paint(time: number, still = false) {
   } else if (!still && time < start) {
     msg = String(Math.ceil((start - time) / (1000 * (drill?.rate ?? 1))));
     sub = training || edit ? "PREVIEW" : "READY";
+  } else if (
+    !still &&
+    r.excess &&
+    time - correction - r.lastStray < 260 &&
+    r.lastStray >= (last?.at ?? -Infinity)
+  ) {
+    msg = "EXTRA";
+    sub = "過剰入力 × " + r.excess;
   } else if (!still && last && time - correction - last.at < 340) {
     msg = label[last.g];
     sub =
@@ -666,13 +698,21 @@ function paint(time: number, still = false) {
         ? last.part === "hold"
           ? "HOLD"
           : ""
-        : (last.dt > 0 ? "+" : "") +
-          Math.round(last.dt / (drill?.rate ?? 1)) +
-          " ms";
+        : last.g === 3
+          ? ""
+          : timingText(last.dt / (drill?.rate ?? 1));
+    if (last.dt !== undefined && last.g < 3)
+      side = timingSide(last.dt / (drill?.rate ?? 1));
   }
   set("judge", msg);
   set("dt", sub);
-  $("judge").style.color = last && !ends ? pressColor[last.g] : "#a2ffe4";
+  $("dt").className = side;
+  $("judge").style.color =
+    msg === "EXTRA"
+      ? pressColor[3]
+      : last && !ends
+        ? pressColor[last.g]
+        : "#a2ffe4";
 }
 function finish() {
   immersive(false);
@@ -826,6 +866,7 @@ async function run(
       return;
     }
     t = start - lead * (plan?.rate ?? 1);
+    if (!demo && !replay) sounds.prepare();
     playing = true;
     player.keyboardEnabled = true;
     busy = false;
@@ -861,6 +902,7 @@ function interrupt() {
   if (playing || busy) idle("画面が非アクティブになったので中断しました。");
 }
 function readControls() {
+  let tapped = false;
   for (const edge of player.events) {
     const key = edge.action.name;
     if (key === "Escape") {
@@ -881,9 +923,12 @@ function readControls() {
     if (at >= start - 200 && at < end) {
       const input = { key, at, down: edge.down };
       if (!training && tape.length <= inputLimit) tape.push(input);
+      if (edge.down) tapped = true;
       judge.add(input);
     }
   }
+  // A chord delivered in one update has a single attack.
+  if (tapped) sounds.tap();
 }
 $("exitCinema").onclick = () => idle("鑑賞を終了しました。");
 const dialog = $<HTMLDialogElement>("dialog");
@@ -1175,6 +1220,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
     },
     { signal },
   );
+  onDispose(() => sounds.dispose());
   onDispose(() => transport.dispose());
   onUpdate(() => {
     if (!ready) return;
