@@ -1,4 +1,3 @@
-import { pathStep, type Step } from "./slides.ts";
 import { scoreDisplay, judgmentDisplay } from "./hud.ts";
 import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
@@ -30,7 +29,7 @@ import {
   defineActions,
   KeyCode,
 } from "@simpludify/web";
-import { keys, type Chart, type Cue } from "./rules.ts";
+import { covers, keys, type Chart, type Cue } from "./rules.ts";
 import { colors, forms, skyTrack } from "./light.ts";
 import { Sky, scheduled, type Pulse } from "./sky.ts";
 import { Transport, waveform, type Track } from "./transport.ts";
@@ -75,22 +74,27 @@ const fingers = new Map<
   number,
   {
     source: ActionSource<typeof pad>;
-    slide?: Step;
+    lockedUntil: number;
+    stamp: number;
     key: (typeof pad)[keyof typeof pad];
   }
 >();
-function slideAt(notes: typeof session.result.ns, lane: number, time: number) {
+// Pin a struck long note to its original key, even if a finger drifts.
+function holdUntil(lane: number, at: number) {
+  const notes = session.result.ns;
   let low = 0,
     high = notes.length;
   while (low < high) {
     const mid = (low + high) >>> 1;
-    if (notes[mid].n.time < time - 200) low = mid + 1;
+    if (notes[mid].n.time < at - 120) low = mid + 1;
     else high = mid;
   }
-  for (let i = low; i < notes.length && notes[i].n.time <= time + 200; i++) {
-    const n = notes[i].n;
-    if (n.lane === lane) return n[pathStep];
+  for (let i = low; i < notes.length && notes[i].n.time <= at + 120; i++) {
+    const { n, hit } = notes[i];
+    if (!hit && covers(n, lane))
+      return n.type === "Long" ? n.time + n.duration : -Infinity;
   }
+  return -Infinity;
 }
 function resetPlayer() {
   for (const { source } of fingers.values()) source.dispose();
@@ -1033,8 +1037,13 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
         b.setPointerCapture(e.pointerId);
         const source = player.createSource(scene);
         const at = transport.time(e.timeStamp / 1000) - session.correction;
-        const slide = slideAt(session.result.ns, keys[key.name], at);
-        fingers.set(e.pointerId, { source, key, slide });
+        const lockedUntil = holdUntil(keys[key.name], at);
+        fingers.set(e.pointerId, {
+          source,
+          key,
+          lockedUntil,
+          stamp: e.timeStamp,
+        });
         source.set(key, true, e.timeStamp / 1000);
       },
       { signal },
@@ -1043,30 +1052,44 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
       "pointermove",
       (e) => {
         const finger = fingers.get(e.pointerId);
-        if (!finger?.slide || !session.playing) return;
+        if (!finger || !session.playing) return;
         const over = document
           .elementFromPoint(e.clientX, e.clientY)
           ?.closest("button");
         if (!over || !caps.includes(over)) return;
-        const next = pad[over.dataset.key as keyof typeof pad];
-        if (
-          keys[next.name] - keys[finger.key.name] !== finger.slide.direction ||
-          !keys[next.name]
-        )
-          return;
         const at = transport.time(e.timeStamp / 1000) - session.correction;
-        if (at > finger.slide.to + 200) return;
-        const step = slideAt(session.result.ns, keys[next.name], at);
-        if (
-          !step ||
-          step.from !== finger.slide.from ||
-          step.to !== finger.slide.to
-        )
+        if (at < finger.lockedUntil) return;
+        const next = pad[over.dataset.key as keyof typeof pad];
+        const start = keys[finger.key.name],
+          end = keys[next.name];
+        if (start === end) {
+          finger.stamp = e.timeStamp;
           return;
-        finger.slide = step;
-        finger.source.set(finger.key, false, e.timeStamp / 1000);
-        finger.source.set(next, true, e.timeStamp / 1000);
-        finger.key = next;
+        }
+        // Touch delivery may combine movements across several keys. Reconstruct
+        // only crossed central lanes, never the two mirrored Space buttons.
+        const steps = start && end ? Math.abs(end - start) : 1;
+        // A transfer after a hold must never backdate its release into the hold.
+        const before = Number.isFinite(finger.lockedUntil)
+          ? e.timeStamp
+          : finger.stamp;
+        for (let i = 1; i <= steps; i++) {
+          const stamp = before + ((e.timeStamp - before) * i) / steps;
+          const key =
+            i === steps
+              ? next
+              : pad[
+                  caps[start + Math.sign(end - start) * i].dataset
+                    .key as keyof typeof pad
+                ];
+          const time = transport.time(stamp / 1000) - session.correction;
+          finger.source.set(finger.key, false, stamp / 1000);
+          finger.source.set(key, true, stamp / 1000);
+          finger.key = key;
+          finger.stamp = stamp;
+          finger.lockedUntil = holdUntil(keys[key.name], time);
+          if (time < finger.lockedUntil) break;
+        }
       },
       { signal },
     );

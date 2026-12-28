@@ -44,6 +44,10 @@ try {
     chartEndTime: 12000,
     notes: [
       { time: 5000, lane: 1, type: "Slide", duration: 900, endLane: 3 },
+      { time: 6500, lane: 5, type: "Tap" },
+      { time: 6900, lane: 4, type: "Tap" },
+      { time: 7300, lane: 5, type: "Tap" },
+      { time: 8000, lane: 6, type: "Slide", duration: 400, endLane: 4 },
       { time: 700, lane: 0, type: "Tap" },
       { time: 1800, lane: 1, type: "Tap" },
       { time: 1800, lane: 4, type: "Tap" },
@@ -166,14 +170,35 @@ try {
     for (const lane of [2, 3]) {
       await device.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        timestamp: (anchor + 5000 + 450 * (lane - 1)) / 1000,
+        timestamp: (anchor + 5000 + 450 * (lane - 1) - 145) / 1000,
         touchPoints: [{ ...points[lane], id: points[1].id }],
       });
     }
     await touch(6000);
+    // Ordinary taps can be joined in either direction without lifting.
+    await touch(6500, 5);
+    for (const [time, lane] of [
+      [6900, 4],
+      [7300, 5],
+    ]) {
+      await device.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        timestamp: (anchor + time) / 1000,
+        touchPoints: [{ ...points[lane], id: points[5].id }],
+      });
+    }
+    await touch(7400);
+    // One event crosses two keys. The intermediate step must not disappear.
+    await touch(8000, 6);
+    await device.send("Input.dispatchTouchEvent", {
+      type: "touchMove",
+      timestamp: (anchor + 8400) / 1000,
+      touchPoints: [{ ...points[4], id: points[6].id }],
+    });
+    await touch(8500);
     await page.waitForSelector("#demo:enabled");
     assert.equal(await page.locator("#score").textContent(), "1000000");
-    assert.equal(await page.locator("#combo").textContent(), six ? "7" : "8");
+    assert.equal(await page.locator("#combo").textContent(), six ? "13" : "14");
     assert.equal(await page.locator("body.widePlay").count(), 0);
     if (mode !== "landscape") await tap("fullscreen");
     await page.waitForSelector('#fullscreen[aria-pressed="false"]');

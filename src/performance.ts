@@ -94,6 +94,7 @@ export function performanceKey(
   return digest(new TextEncoder().encode(id).buffer);
 }
 export type Take = {
+  judging?: 2;
   at: number;
   points: number;
   max: number;
@@ -131,7 +132,7 @@ export function validTake(t: Take, notes: Note[], end: number) {
     )
   )
     return false;
-  const r = score(notes, t.events, end);
+  const r = score(notes, t.events, end, t.judging === undefined);
   return r.points === t.points && r.max === t.max;
 }
 

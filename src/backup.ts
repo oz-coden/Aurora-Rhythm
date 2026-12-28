@@ -22,6 +22,7 @@ const count = (n: number, max = Number.MAX_SAFE_INTEGER) =>
 function valid(t: Take) {
   return (
     t &&
+    (t.judging === undefined || t.judging === 2) &&
     count(t.at) &&
     count(t.points, 1000000) &&
     count(t.max) &&

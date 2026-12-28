@@ -144,6 +144,7 @@ export function replays(host: { play: (take: Take, cinema: boolean) => void }) {
         return;
       }
       const take: Take = {
+        judging: 2,
         at: Date.now(),
         events,
         points: r.points,
