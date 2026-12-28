@@ -5,6 +5,8 @@ import {
   defineActions,
   type Scene,
 } from "@simpludify/web";
+import { assigned, keyLabel, type Controls } from "./controls.ts";
+import { $ } from "./ui.ts";
 import { covers, keys } from "./rules.ts";
 import type { PlaybackSession } from "./session.ts";
 
@@ -142,4 +144,63 @@ export function bindPointers(
     for (const { source } of fingers.values()) source.dispose();
     fingers.clear();
   };
+}
+
+export function applyControls(
+  player: ActionController<typeof pad>,
+  options: Controls,
+  caps: HTMLElement[],
+  element: HTMLElement,
+) {
+  const labels = options.codes.map(keyLabel);
+  caps.forEach((cap, i) => {
+    const lane = i === 7 ? 0 : i;
+    cap.textContent = labels[lane];
+    cap.title = options.codes[lane];
+    cap.hidden = options.six && lane === 0;
+    cap.classList.toggle("compact", labels[lane].length > 2);
+  });
+  for (const [i, k] of (
+    ["Space", "KeyS", "KeyD", "KeyF", "KeyJ", "KeyK", "KeyL"] as const
+  ).entries())
+    player.rebind(pad[k], { keys: assigned(options, i) });
+  document.body.classList.toggle("six", options.six);
+  document.body.classList.toggle("seeThrough", options.alpha > 0);
+  $("board").style.setProperty("--lane-fill", String(1 - options.alpha / 100));
+  element.setAttribute(
+    "aria-label",
+    "演奏面。" +
+      (options.six ? "中央6鍵" : labels[0] + " で両端を演奏") +
+      "。Esc で中断。",
+  );
+}
+
+export function readControls(
+  player: ActionController<typeof pad>,
+  session: PlaybackSession,
+  timeAt: (seconds?: number) => number,
+  solo: boolean,
+  six: boolean,
+) {
+  let tapped = false;
+  for (const edge of player.events) {
+    const key = edge.action.name;
+    if (key === "Escape") {
+      if (edge.down) {
+        return "interrupt";
+      }
+      continue;
+    }
+    if (
+      session.demo ||
+      session.replay ||
+      (solo && keys[key] !== 0) ||
+      (six && keys[key] === 0)
+    )
+      continue;
+    if (session.input(key, edge.down, timeAt(edge.time)) && edge.down)
+      tapped = true;
+  }
+  // A chord delivered in one update has a single attack.
+  return tapped ? "tap" : "none";
 }

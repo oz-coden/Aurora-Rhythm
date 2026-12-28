@@ -1,4 +1,4 @@
-import type { Cue, BackgroundPoint, Chart } from "./rules.ts";
+import type { Note, Cue, BackgroundPoint, Chart } from "./rules.ts";
 export const colors = [
   "#50f5d1",
   "#64efff",
@@ -75,4 +75,14 @@ export function skyTrack(chart: Chart) {
     }
     return sample(lo - 1, ms);
   };
+}
+
+// A session and its visual effects use the same selected layout. Keep
+// authored notes intact when applying the color of each Aurora cue.
+export function performanceLights(chart: Chart, chosen: Note[]) {
+  const cueByTime = new Map(chart.auroraCues.map((c) => [c.time, c]));
+  const notes = chosen.map((n) =>
+    n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color },
+  );
+  return { chart, notes, tintAt: skyTrack(chart), cueByTime };
 }
