@@ -169,6 +169,16 @@
 <label class="option" for="sixPref">6鍵のみで演奏 <input id="sixPref" type="checkbox"></label>
 <p>両端の Aurora を外し、中央の6鍵だけを判定します。スコアとクリア状況は通常と別に記録します。</p>
 <div class="sliderPair"><label>ノーツ速度 <output id="speedValue"></output><input type="range" id="speed" min="50" max="300" step="5" value="100"></label><label>レーンの透明度 <output id="alphaValue"></output><input type="range" id="alpha" min="0" max="100" step="5" value="0"></label></div>
+<section class="linePanel" aria-labelledby="lineHeading">
+<div class="row bindHead"><h4 id="lineHeading">判定ライン</h4><button class="outline" id="lineReset">標準に戻す</button></div>
+<div id="linePreview" aria-hidden="true"><div><i></i><b></b><em></em></div></div>
+<div class="lineOptions">
+<label>下端からの高さ <output id="gapValue" for="lineGap"></output><input type="range" id="lineGap" min="6" max="240" step="6" value="60"></label>
+<label>太さ<select id="lineWeight"><option value="3">細め</option><option value="6" selected>標準</option><option value="10">太め</option></select></label>
+<button id="lineEdge" class="outline">ボタン直上</button>
+</div>
+<p>白い線に合わせてノーツと拍線も上下します。音と判定のタイミングは変わりません。</p>
+</section>
 <div class="row bindHead"><h4>キー配置</h4><button id="resetKeys" class="outline">初期配置に戻す</button></div>
 <div id="bindings"></div><p id="bindHint" role="status"></p>
 </div>

@@ -129,6 +129,8 @@ try {
   await click("progressClose");
   console.log("Slide autoplay, personal level statistics PASS");
   await click("settings");
+  await click("lineEdge");
+  await q("lineWeight").selectOption("10");
   await fill("offset", 37);
   await q("offset").blur();
   await p.locator("#dialog summary").filter({ hasText: "データ移行" }).click();
@@ -153,6 +155,8 @@ try {
   ]);
   await other.waitForSelector("#demo:enabled");
   assert.equal(await other.locator("#offset").inputValue(), "37");
+  assert.equal(await other.locator("#lineGap").inputValue(), "6");
+  assert.equal(await other.locator("#lineWeight").inputValue(), "10");
   await other.click("#openTrack");
   await other.locator("#audioFile").setInputFiles("assets/Afterglow.mp3");
   await other.locator("#chartFile").setInputFiles(file("restored.arc", arc));

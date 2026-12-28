@@ -79,6 +79,17 @@ try {
           Promise.reject(new DOMException("Fullscreen disabled"));
       });
     }
+    if (mode !== "portrait") {
+      await tap("settings");
+      if (six) await page.locator("#lineGap").press("End");
+      else await tap("lineEdge");
+      await page.selectOption("#lineWeight", "10");
+      assert.equal(
+        await page.locator("#lineGap").inputValue(),
+        six ? "240" : "6",
+      );
+      await tap("close");
+    }
     if (mode !== "landscape") {
       await tap("fullscreen");
       await page.waitForSelector('#fullscreen[aria-pressed="true"]');
@@ -109,7 +120,9 @@ try {
       const board = rect("#board"),
         row = rect("#keycaps");
       if (board.bottom > row.top + 1) throw Error("Lanes cover key faces");
-      const hitY = board.top + (board.height * 660) / 720;
+      const hitY =
+        board.bottom -
+        (board.height * Number(document.querySelector("#lineGap").value)) / 720;
       if (
         wide &&
         (board.width < innerWidth * 0.9 || board.height < innerHeight * 0.63)

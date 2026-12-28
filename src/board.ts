@@ -1,3 +1,9 @@
+import {
+  defaultLine,
+  lineY,
+  laneHeight,
+  type LineSettings,
+} from "./judgment-line.ts";
 import { pathStep } from "./slides.ts";
 import type { TimelineMap } from "./timing.ts";
 import { Actor, Renderable, Transform, type Scene } from "@simpludify/web";
@@ -32,7 +38,7 @@ function box(
   return { pos, v };
 }
 export function highway(scene: Scene, caps: HTMLElement[]) {
-  const y0 = 660;
+  const initialY = lineY(defaultLine.lineGap);
   const rect = (
     ...args: Parameters<typeof box> extends [Scene, ...infer R] ? R : never
   ) => box(scene, ...args);
@@ -62,13 +68,16 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     outer: ReturnType<typeof rect>[] = [];
   for (let i = 0; i < 8; i++) {
     const x = 40 + i * 80;
-    diamonds.push(rect(x, y0 + 26, 8, 8, 0xc5e1fc, 4, 0.75, Math.PI / 4));
+    diamonds.push(rect(x, initialY + 26, 8, 8, 0xc5e1fc, 4, 0.75, Math.PI / 4));
     if (i === 0 || i === 7)
-      outer.push(rect(x, y0 + 26, 18, 18, 0x84fbe4, 4, 0.24, Math.PI / 4));
+      outer.push(
+        rect(x, initialY + 26, 18, 18, 0x84fbe4, 4, 0.24, Math.PI / 4),
+      );
   }
-  rect(320, y0, 640, 22, 0x97fff1, 4, 0.09);
-  rect(320, y0, 640, 8, 0x78ffdb, 4, 0.26);
-  rect(320, y0, 640, 3, 0xedfffb, 4);
+  const halo = rect(320, initialY, 640, 32, 0x6bffeb, 4, 0.18);
+  const rim = rect(320, initialY, 640, 16, 0x54ffde, 4, 0.62);
+  const outline = rect(320, initialY, 640, 10, 0x041429, 4);
+  const core = rect(320, initialY, 640, 6, 0xffffff, 4);
   const slot = () => ({
     body: rect(0, 0, 70, 1, 0xffce83, 5, 0.46),
     tail: rect(0, 0, 70, 6, 0xffdf91, 6),
@@ -82,7 +91,7 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
   const lineItem = () => rect(320, 0, 488, 2, 0xaffbe4, 5, 0.4);
   const line = Array.from({ length: 3 }, lineItem);
   const burst = Array.from({ length: 8 }, (_, i) =>
-    rect(40 + i * 80, y0, 18, 18, 0xa9ffec, 10, 0, Math.PI / 4),
+    rect(40 + i * 80, initialY, 18, 18, 0xa9ffec, 10, 0, Math.PI / 4),
   );
   return (
     r: Result,
@@ -91,8 +100,15 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     solo: boolean,
     calm: boolean,
     map: TimelineMap,
-    controls: { six: boolean; speed: number; alpha: number },
+    controls: LineSettings & { six: boolean; speed: number; alpha: number },
   ) => {
+    const y0 = lineY(controls.lineGap);
+    const markerY = y0 + 26;
+    for (const bar of [halo, rim, outline, core]) bar.pos.y = y0;
+    core.v.height = controls.lineWeight;
+    outline.v.height = controls.lineWeight + 4;
+    rim.v.height = controls.lineWeight + 10;
+    halo.v.height = controls.lineWeight + 26;
     const six = controls.six,
       speed = (0.34 * controls.speed) / 100,
       size = 640 / (six ? 6 : 8),
@@ -102,11 +118,17 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
       b.pos.x = (i + 1 - edge) * size;
       b.v.visible = !six || (i > 0 && i < 6);
     });
-    for (const b of [...sides, ...outer]) b.v.visible = !six;
+    for (const b of sides) b.v.visible = !six;
+    for (const b of outer) {
+      b.pos.y = markerY;
+      b.v.visible = !six && markerY <= laneHeight - 14;
+    }
     sides.forEach((p) => (p.v.color = rgb(tint)));
     caps.forEach((b, i) => {
       const x = (i + 0.5 - edge) * size;
-      diamonds[i].v.visible = !six || (i > 0 && i < 7);
+      diamonds[i].pos.y = markerY;
+      diamonds[i].v.visible =
+        markerY <= laneHeight - 6 && (!six || (i > 0 && i < 7));
       diamonds[i].pos.x = active[i].pos.x = burst[i].pos.x = x;
       active[i].v.width = size - 2;
       const down = [...r.held].some((k) => keys[k] === (i === 7 ? 0 : i));
@@ -117,7 +139,10 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     const now = map.distance(t);
     const yAt = (time: number) => y0 - (map.distance(time) - now) * speed;
     let lines = 0;
-    for (const beat of map.beats(t - 242 / speed, t + 2810 / speed)) {
+    for (const beat of map.beats(
+      t - (controls.lineGap * 4) / speed,
+      t + (y0 * 4) / speed,
+    )) {
       const y = yAt(beat);
       if (y > 720) continue;
       if (y < 0) break;

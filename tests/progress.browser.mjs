@@ -137,6 +137,8 @@ try {
   await range("verdict", 21);
   await range("speed", 145);
   await range("alpha", 70);
+  await range("lineGap", 180);
+  await q("lineWeight").selectOption("10");
   await page.locator("#bindings button").nth(1).click();
   await page.keyboard.press("a");
   await click("close");
@@ -151,6 +153,11 @@ try {
   assert.equal(await q("strike").inputValue(), "48");
   assert.equal(await q("verdict").inputValue(), "21");
   assert.equal(await q("speed").inputValue(), "145");
+  assert.equal(await q("lineGap").inputValue(), "180");
+  assert.equal(await q("lineWeight").inputValue(), "10");
+  await click("lineReset");
+  assert.equal(await q("lineGap").inputValue(), "60");
+  assert.equal(await q("lineWeight").inputValue(), "6");
   assert.equal(await q("alpha").inputValue(), "70");
   await click("close");
   await click("openTrack");
