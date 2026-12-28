@@ -165,12 +165,14 @@ npm test
 npm run build
 ```
 
-生成された `dist/index.html` を直接開きます。GitHub Actions ではテストを通過した HTML を `Aurora-Rhythm-web` として保存します。公開版は [Play](https://github.com/oz-coden/play.oz-coden.com) で管理します。ブラウザテストでは同じファイルを Chromium で実行します。
+生成された `dist/index.html` を直接開きます。ブラウザテストでは同じファイルを Chromium で実行します。
 
 ```sh
 npx playwright install chromium --only-shell
 npm run test:browser
 ```
+
+GitHub Actions ではブラウザテストを演奏（`play`）、編集（`editor`）、記録（`records`）の3組に分け、別々のランナーで並列実行します。手元では `npm run test:browser` で全組を順に実行し、`npm run test:browser:play` のように組を指定することもできます。すべての検査に成功すると、ビルドした HTML を `Aurora-Rhythm-web` として保存します。公開版は [Play](https://github.com/oz-coden/play.oz-coden.com) で管理します。
 
 既存の Chromium を使う場合は環境変数 `CHROMIUM_BIN` に実行ファイルを指定します。テストでは音源の再生、手動入力、試奏、編集の保存・再読込、譜面の読み込みと演出、判定補正、リプレイ、下書きの復元、外部通信の有無を確認します。
 
