@@ -2,6 +2,18 @@ import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
 const chart = read("assets/Afterglow.arc");
+const tracks = [
+  ["night", "NightCurrent", "#e489ff"],
+  ["prism", "PrismDrift", "#5cecff"],
+  ["fracture", "TimeFracture", "#ff857e"],
+  ["overdrive", "AuroraOverdrive", "#ffbc55"],
+].map(([key, name, color]) => ({
+  key,
+  color,
+  name: name + ".mp3",
+  chart: JSON.parse(read("assets/" + name + ".arc")),
+  audio: readFileSync("assets/" + name + ".mp3").toString("base64"),
+}));
 const result = await build({
   entryPoints: ["src/main.ts"],
   bundle: true,
@@ -14,10 +26,7 @@ const result = await build({
   legalComments: "eof",
   define: {
     SAMPLE: chart,
-    SECOND: read("assets/NightCurrent.arc"),
-    SECOND_AUDIO: JSON.stringify(
-      readFileSync("assets/NightCurrent.mp3").toString("base64"),
-    ),
+    TRACKS: JSON.stringify(tracks),
     MUSIC: JSON.stringify(
       readFileSync("assets/Afterglow.mp3").toString("base64"),
     ),

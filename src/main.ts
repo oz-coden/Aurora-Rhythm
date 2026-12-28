@@ -17,7 +17,7 @@ import { playNotes, layoutOf, levels, type Difficulty } from "./performance.ts";
 import { replays } from "./replays.ts";
 import { loadSettings, saveSettings } from "./storage.ts";
 import { serializeChart } from "./chart.ts";
-import { setlist } from "./setlist.ts";
+import { setlist, originalNumber } from "./setlist.ts";
 import { $, all, clock, button, field, selected, set } from "./ui.ts";
 import { updateLayout } from "./performance.ts";
 import { chartEditor } from "./editor.ts";
@@ -467,11 +467,9 @@ function sync() {
               : solo
                 ? "AURORA ONLY"
                 : mode() + " PLAY"
-        : songKey === "night"
-          ? "ORIGINAL TRACK  /  02"
-          : audio
-            ? "LOCAL TRACK"
-            : "ORIGINAL TRACK  /  01",
+        : originalNumber(songKey)
+          ? "ORIGINAL TRACK  /  " + originalNumber(songKey)
+          : "LOCAL TRACK",
   );
   set(
     "trackText",

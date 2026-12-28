@@ -16,7 +16,21 @@ import {
 import type { Transport, Track } from "./transport.ts";
 import { $, all, clock, field, selected, set, button } from "./ui.ts";
 
-declare const SAMPLE: Chart, SECOND: Chart, SECOND_AUDIO: string;
+declare const SAMPLE: Chart,
+  TRACKS: {
+    key: string;
+    name: string;
+    color: string;
+    chart: Chart;
+    audio: string;
+  }[];
+const catalog = TRACKS;
+const bundled = (key: string) => catalog.find((t) => t.key === key);
+export function originalNumber(key: string) {
+  if (key === "afterglow") return "01";
+  const i = catalog.findIndex((t) => t.key === key);
+  return i < 0 ? undefined : String(i + 2).padStart(2, "0");
+}
 type Selection = {
   chart: Chart;
   audio?: Track;
@@ -73,6 +87,33 @@ export function setlist(host: {
     }
   }
 
+  for (const { key, chart } of catalog) {
+    const card = document.createElement("button");
+    card.id = key;
+    card.className = "song";
+    const tempo = document.createElement("span");
+    const changes = chart.timingPoints
+      .map((p) => p.bpm)
+      .filter((b, i, a) => b !== a[i - 1]);
+    tempo.textContent =
+      originalNumber(key) + "　/　" + changes.join("→") + " BPM";
+    const title = document.createElement("strong");
+    title.textContent = chart.metadata.title;
+    const details = document.createElement("small"),
+      rating = document.createElement("b");
+    details.id = key + "Info";
+    rating.id = key + "Level";
+    rating.className = "cardLevel";
+    card.append(
+      document.createElement("canvas"),
+      tempo,
+      title,
+      details,
+      rating,
+    );
+    card.onclick = () => void openFiles(key);
+    $("setlist").append(card);
+  }
   let desired: Difficulty = "full",
     artReady = false,
     listing = 0;
@@ -97,7 +138,9 @@ export function setlist(host: {
     );
     for (const [chart, id, lv] of [
       [SAMPLE, "sampleInfo", "sampleLevel"],
-      [SECOND, "nightInfo", "nightLevel"],
+      ...catalog.map(
+        ({ chart, key }) => [chart, key + "Info", key + "Level"] as const,
+      ),
     ] as const) {
       const notes = playNotes(chart, desired, six);
       set(lv, "推定 " + levelText(estimateLevel(notes)));
@@ -210,7 +253,7 @@ export function setlist(host: {
           open = document.createElement("button"),
           remove = document.createElement("button");
         const info = document.createElement("small");
-        const local = d.song !== "afterglow" && d.song !== "night";
+        const local = d.song !== "afterglow" && !bundled(d.song);
         info.textContent =
           new Date(d.updated).toLocaleString("ja-JP") +
           (local
@@ -278,8 +321,8 @@ export function setlist(host: {
         document.querySelectorAll<HTMLCanvasElement>(".song canvas"),
       ).entries()) {
         new Sky(canvas, true).paint(
-          i ? 5800 : 3200,
-          i ? "#e489ff" : "#54ffcd",
+          3200 + i * 2600,
+          catalog[i - 1]?.color ?? "#54ffcd",
           [],
           false,
           true,
@@ -314,10 +357,7 @@ export function setlist(host: {
     draftId = "";
     draftStatus("");
   }
-  async function openFiles(
-    source?: "afterglow" | "night" | DraftInfo,
-    library = false,
-  ) {
+  async function openFiles(source?: string | DraftInfo, library = false) {
     if (loading) return;
     const { key: songKey, name: songName, audio } = host.get();
     let song = audioFile.files?.[0],
@@ -346,11 +386,12 @@ export function setlist(host: {
         key = await digest(await song.arrayBuffer());
       } else if (key === songKey) {
         buffer = audio;
-      } else if (key === "night") {
-        const bytes = Uint8Array.from(atob(SECOND_AUDIO), (x) =>
+      } else if (bundled(key)) {
+        const track = bundled(key)!;
+        const bytes = Uint8Array.from(atob(track.audio), (x) =>
           x.charCodeAt(0),
         );
-        name = "NightCurrent.mp3";
+        name = track.name;
         buffer = await transport.decode(
           new File([bytes], name, { type: "audio/mpeg" }),
         );
@@ -380,7 +421,7 @@ export function setlist(host: {
         ? Math.round(buffer.value!.duration * 1000)
         : SAMPLE.chartEndTime;
       if (draft) chart = parseChart(draft.chart, len);
-      else if (source) chart = source === "night" ? SECOND : SAMPLE;
+      else if (source) chart = bundled(key)?.chart ?? SAMPLE;
       else
         chart = file
           ? await read(file, len)
@@ -390,7 +431,7 @@ export function setlist(host: {
         return;
       }
       const local =
-        key === "afterglow" || key === "night"
+        key === "afterglow" || bundled(key)
           ? undefined
           : !source && song
             ? song
@@ -444,7 +485,6 @@ export function setlist(host: {
     void openFiles();
   };
   $("resetSample").onclick = () => void openFiles("afterglow");
-  $("night").onclick = () => void openFiles("night");
   $("load").onclick = () => field("file").click();
   field("file").onchange = async () => {
     const file = field("file").files?.[0];
