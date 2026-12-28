@@ -23,9 +23,9 @@ export function acceptAudio(selection: Selected) {
     confirm(
       "「" +
         selection.chart.metadata.title +
-        "」と選択した音源を確認してください。\n" +
+        "」\n" +
         result.message +
-        "\n別の形式や冒頭の無音の違いでも一致しない場合があります。設定で音源別の補正ができます。\nこの音源で開きますか？",
+        "\nこの音源で開きますか？",
     )
   );
 }
@@ -64,7 +64,7 @@ export function songAudio(get: () => Selected, apply: (ms: number) => void) {
       ms = 0;
     input.value = String(ms);
     apply(ms);
-    set("songStatus", "同じ音源の譜面で共有し、このブラウザに保存します。");
+    set("songStatus", "");
   }
   function change(value: number) {
     const ms = Math.max(
@@ -75,14 +75,14 @@ export function songAudio(get: () => Selected, apply: (ms: number) => void) {
     const key = storageKey();
     apply(ms);
     memory.set(key, ms);
-    let status = "このブラウザに保存しました。";
+    let status = "";
     try {
       if (ms) localStorage.setItem(key, String(ms));
       else localStorage.removeItem(key);
     } catch {
       status = "保存できないため、このタブでのみ有効です。";
     }
-    set("songStatus", (ms > 0 ? "+" : "") + ms + " ms　" + status);
+    set("songStatus", status);
   }
   input.onchange = () => change(+input.value);
   $("earlier").onclick = () => change(+input.value - 10);

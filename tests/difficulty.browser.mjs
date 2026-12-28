@@ -72,12 +72,14 @@ try {
   await click("openRating");
   await fit("analysis");
   await click("closeRating");
+  await click("openEditors");
   await click("chartEdit");
   await fit("editor");
   await click("editRating");
   assert.equal(await q("seek").inputValue(), "23792");
   await click("editorClose");
   await click("openTrack");
+  await click("fileTracksTab");
   await fit("tracks");
   await page.setViewportSize({ width: 1060, height: 755 });
   await q("chartFile").setInputFiles({
@@ -95,6 +97,7 @@ try {
   await page.waitForSelector("#tracks", { state: "hidden" });
   assert.ok(await q("veryHard").isDisabled());
   assert.equal(await q("full").getAttribute("aria-pressed"), "true");
+  await click("openEditors");
   await click("chartEdit");
   await click("newVeryHard");
   assert.match(await text("editMode"), /VERY HARD/);
@@ -117,6 +120,7 @@ try {
   await click("full");
   assert.equal(await text("length"), "1 NOTES");
   await click("openTrack");
+  await click("draftTracksTab");
   await page.locator("[data-level=veryHard]").click();
   await page
     .locator("#drafts button")
@@ -126,6 +130,7 @@ try {
   await page.waitForSelector("#tracks", { state: "hidden" });
   assert.equal(await text("length"), "2 NOTES");
   assert.equal(await q("veryHard").getAttribute("aria-pressed"), "true");
+  await click("openEditors");
   await click("edit");
   await q("strength").evaluate((e) => {
     e.value = "29";
@@ -134,10 +139,12 @@ try {
   });
   await click("live");
   await click("full");
+  await click("openEditors");
   await click("edit");
   assert.equal(await q("strength").inputValue(), "72");
   await click("live");
   await click("veryHard");
+  await click("openEditors");
   await click("edit");
   assert.equal(await q("strength").inputValue(), "29");
   assert.deepEqual(errors, []);

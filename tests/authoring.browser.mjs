@@ -25,6 +25,7 @@ try {
     return JSON.parse(readFileSync(await d.path(), "utf8"));
   };
   await p.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
+  await click("openEditors");
   await click("chartEdit");
   await p.click("#timingTools summary");
   await click("detectBpm");
@@ -54,6 +55,7 @@ try {
   await p.click("#timingTools summary");
   await click("editorClose");
   await click("openTrack");
+  await click("fileTracksTab");
   const notes = [
     { time: 109, type: "Tap", lane: 0 },
     { time: 510, type: "Tap", lane: 2 },
@@ -70,6 +72,7 @@ try {
     ),
   });
   await click("importTrack");
+  await click("openEditors");
   await click("chartEdit");
   await q("zoom").selectOption("1000");
   assert.equal(await q("rangeLabel").innerText(), "0.000 – 1.000 s");

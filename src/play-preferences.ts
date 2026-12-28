@@ -3,7 +3,7 @@ import { mixSettings } from "./feedback.ts";
 import { calibrate } from "./calibrate.ts";
 import { setupBackup } from "./backup.ts";
 import { loadSettings, saveSettings } from "./storage.ts";
-import { $, field, set } from "./ui.ts";
+import { $, field, panelSwitch, set } from "./ui.ts";
 
 export function playPreferences(
   game: Game,
@@ -46,12 +46,7 @@ export function playPreferences(
       calm: calm.checked,
       effects: fx.checked,
     });
-    set(
-      "prefStatus",
-      ok
-        ? "設定はこのブラウザに保存されます。"
-        : "設定はこのタブ内のみ有効です。",
-    );
+    set("prefStatus", ok ? "" : "設定はこのタブ内のみ有効です。");
   }
   offsetField.onchange = settings;
   const dialog = $<HTMLDialogElement>("dialog");
@@ -59,10 +54,11 @@ export function playPreferences(
   dialog.addEventListener("close", settings);
   $("settings").onclick = () => {
     settings();
+    resetSettings();
     dialog.showModal();
   };
   $("close").onclick = () => dialog.close();
-  calibrate(
+  const cancelCalibration = calibrate(
     game,
     dialog,
     () => +gain.value / 100,
@@ -71,6 +67,9 @@ export function playPreferences(
       settings();
     },
   );
+  const resetSettings = panelSwitch("settingsSwitch", (panel) => {
+    if (panel !== "soundPrefs") cancelCalibration();
+  });
   gain.oninput = () => {
     on.volume(+gain.value / 100);
     settings();

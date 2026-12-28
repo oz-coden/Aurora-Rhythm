@@ -38,6 +38,7 @@ try {
   await p.goto(url);
   await ready();
   await click("openTrack");
+  await click("fileTracksTab");
   await q("audioFile").setInputFiles("assets/Afterglow.mp3");
   await q("chartFile").setInputFiles(
     file("custom.arc", {
@@ -52,10 +53,12 @@ try {
   await p.reload();
   await ready();
   await click("openTrack");
+  await click("savedTracksTab");
   await p.locator("#library button").first().click();
   await p.waitForSelector("#tracks", { state: "hidden" });
   assert.equal(await q("title").innerText(), "Glide");
   console.log("Local library reopens audio and chart offline PASS");
+  await click("openEditors");
   await click("chartEdit");
   await fill("when", 600);
   await q("lane").selectOption({ index: 1 });
@@ -108,6 +111,7 @@ try {
     "Editor range, slide, independent timing history and export PASS",
   );
   await click("openTrack");
+  await click("savedTracksTab");
   await click("keepSong");
   await p.waitForFunction(
     () => document.querySelectorAll("#library>div").length === 2,
@@ -129,11 +133,13 @@ try {
   await click("progressClose");
   console.log("Slide autoplay, personal level statistics PASS");
   await click("settings");
+  await click("viewPrefsTab");
   await click("lineEdge");
   await q("lineWeight").selectOption("10");
+  await click("soundPrefsTab");
   await fill("offset", 37);
   await q("offset").blur();
-  await p.locator("#dialog summary").filter({ hasText: "データ移行" }).click();
+  await click("dataPrefsTab");
   const backup = await download("backupOut");
   assert.equal(backup.data.rows.length, 1);
   assert.equal(backup.data.settings.offset, 37);
@@ -149,6 +155,7 @@ try {
   await other.goto(url);
   await other.waitForSelector("#demo:enabled");
   await other.click("#settings");
+  await other.click("#dataPrefsTab");
   await Promise.all([
     other.waitForEvent("load"),
     other.locator("#backupFile").setInputFiles(file("saved.json", backup)),
@@ -158,6 +165,7 @@ try {
   assert.equal(await other.locator("#lineGap").inputValue(), "6");
   assert.equal(await other.locator("#lineWeight").inputValue(), "10");
   await other.click("#openTrack");
+  await other.click("#fileTracksTab");
   await other.locator("#audioFile").setInputFiles("assets/Afterglow.mp3");
   await other.locator("#chartFile").setInputFiles(file("restored.arc", arc));
   await other.click("#importTrack");

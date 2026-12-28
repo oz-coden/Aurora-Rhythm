@@ -163,7 +163,6 @@ export function setupControls(
     six.checked = c.six;
     selected($("six"), c.six);
     selected($("sixTracks"), c.six);
-    set("sixTracks", c.six ? "6鍵のみ　ON" : "6鍵のみ　OFF");
     keys.forEach((b, i) => {
       b.textContent = i === waiting ? "…" : keyLabel(c.codes[i]);
       b.title = (i ? "レーン " + i : "Aurora") + "　" + c.codes[i];
@@ -174,14 +173,10 @@ export function setupControls(
     set(
       "bindHint",
       waiting >= 0
-        ? "割り当てるキーを押してください。重複時は交換、Esc で取消。"
-        : (c.six
-            ? "左から中央6鍵を変更できます。"
-            : "左端は Aurora、続く6個は中央の鍵です。") +
-            " ボタンを選び、使いたいキーを押します。" +
-            (!c.six && c.codes[0] === "Space"
-              ? "未割り当ての Shift も使えます。"
-              : ""),
+        ? "キーを入力。重複時は交換、Esc で取消。"
+        : !c.six && c.codes[0] === "Space"
+          ? "両端には未割り当ての Shift も使えます。"
+          : "",
     );
   }
   function commit(mode = false) {

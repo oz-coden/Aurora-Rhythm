@@ -77,6 +77,7 @@ try {
   await p.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await playable();
   await click("settings");
+  await click("soundPrefsTab");
   await click("calibrate");
   await p.waitForSelector("#tap:enabled");
   await p.waitForFunction(() => document.getElementById("calCount").value >= 2);
@@ -90,6 +91,7 @@ try {
   await click("useOffset");
   assert.ok(Math.abs(Number(await q("offset").inputValue()) - 65) < 12);
   await fill("offset", 112);
+  await click("viewPrefsTab");
   await q("calm").check();
   await click("close");
   await q("volume").evaluate((e) => {
@@ -114,6 +116,7 @@ try {
   await click("full");
   assert.equal(await text("length"), "83 NOTES");
   await click("openTrack");
+  await click("fileTracksTab");
   const chart = {
     metadata: { title: "Drill", baseBpm: 144 },
     notes: [{ time: 500, lane: 0, type: "Tap" }],
@@ -152,6 +155,7 @@ try {
   assert.equal(await text("score"), "0000000");
   assert.equal(await text("best"), "1,000,000");
   await click("settings");
+  await click("soundPrefsTab");
   await fill("offset", -140);
   await click("close");
   await click("replays");
@@ -174,6 +178,7 @@ try {
     "Second track, arrangements, latest vs best and offset-independent replay PASS",
   );
 
+  await click("openEditors");
   await click("skyEdit");
   await fill("skyTime", 120);
   await fill("skyFade", 300);
@@ -210,9 +215,11 @@ try {
   await p.reload();
   await playable();
   await click("openTrack");
+  await click("draftTracksTab");
   await p.locator("#drafts button").first().click();
   await until("title", "Drill");
   await until("best", "1,000,000");
+  await click("openEditors");
   await click("skyEdit");
   assert.equal(await p.locator("#skyPoints button").count(), 2);
   await p.locator("#skyPoints button").first().click();
@@ -221,6 +228,7 @@ try {
   await checkFit("backdrop");
   await click("skyClose");
   await click("openTrack");
+  await click("fileTracksTab");
   await checkFit("tracks");
   console.log(
     "Background editing, undo, preview, .arc, draft restore and replay across reload PASS",
@@ -234,6 +242,7 @@ try {
   });
   await click("importTrack");
   await until("title", "Local test");
+  await click("openEditors");
   await click("skyEdit");
   await fill("skyTime", 0);
   await click("skyPut");
@@ -243,13 +252,15 @@ try {
   await click("resetSample");
   await until("title", "Afterglow");
   await click("openTrack");
+  await click("draftTracksTab");
   const draft = p.locator("#drafts button").filter({ hasText: "Local test" });
-  await q("audioFile").setInputFiles("assets/NightCurrent.mp3");
+  await q("draftAudio").setInputFiles("assets/NightCurrent.mp3");
   await draft.click();
   await until("openHint", "音源が異なります");
-  await q("audioFile").setInputFiles("assets/Afterglow.mp3");
+  await q("draftAudio").setInputFiles("assets/Afterglow.mp3");
   await draft.click();
   await until("title", "Local test");
+  await click("openEditors");
   await click("skyEdit");
   assert.equal(await p.locator("#skyPoints button").count(), 1);
   assert.deepEqual(errors, []);
@@ -271,6 +282,7 @@ try {
   await until("prefStatus", "このタブ内");
   await click("close");
   await click("openTrack");
+  await click("fileTracksTab");
   await until("drafts", "自動保存を利用できません");
   await chartInput(chart);
   await click("importTrack");
@@ -286,6 +298,7 @@ try {
   await p.waitForSelector("body.cinema #exitCinema:visible");
   await p.keyboard.press("Escape");
   await finished();
+  await click("openEditors");
   await click("skyEdit");
   await click("skyPut");
   await p.waitForSelector("#backdrop .draftState:text('自動保存不可')");

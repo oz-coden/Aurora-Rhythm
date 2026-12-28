@@ -44,6 +44,7 @@ try {
   await ready();
   await click("settings");
   await q("mirror").check();
+  await click("viewPrefsTab");
   await p.click("#appearance summary");
   for (const [id, option] of [
     ["noteShape", "diamond"],
@@ -67,6 +68,7 @@ try {
   assert.equal(await q("reactive").isChecked(), false);
   await click("close");
   await click("openTrack");
+  await click("fileTracksTab");
   await q("chartFile").setInputFiles({
     name: "mirror.arc",
     mimeType: "application/json",

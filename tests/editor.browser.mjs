@@ -45,6 +45,7 @@ try {
   await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await playable();
   await click("openTrack");
+  await click("fileTracksTab");
   await q("#audioFile").setInputFiles({
     name: "bad.mp3",
     mimeType: "audio/mpeg",
@@ -104,12 +105,14 @@ try {
   await page.waitForSelector("#editor[open]");
   await click("editorClose");
   await click("openTrack");
+  await click("fileTracksTab");
   await setFile("saved.arc", JSON.stringify(saved));
   await click("importTrack");
   await playable();
   await check("#length", "2 NOTES");
   await check("#got", "0 / 1");
   await click("openTrack");
+  await click("fileTracksTab");
   await q("#chartFile").setInputFiles("legacy/unity/test_chart.arc");
   await click("importTrack");
   await page.waitForFunction(
@@ -135,6 +138,7 @@ try {
     chartEndTime: 2000,
   };
   await click("openTrack");
+  await click("fileTracksTab");
   await setFile("tail.arc", JSON.stringify(data));
   await click("importTrack");
   await page.waitForFunction(
@@ -150,6 +154,7 @@ try {
   await click("openTrack");
   await click("resetSample");
   await check("#title", "Afterglow");
+  await click("openEditors");
   await click("chartEdit");
   const before = await grid();
   await q("#when").fill("50");
@@ -168,20 +173,24 @@ try {
     assert.equal(await grid(), count);
   }
   await click("editorClose");
+  await click("openEditors");
   await click("skyEdit");
   await q("#skyTime").fill("123");
   await click("skyPut");
   await click("skyClose");
   await click("veryHard");
   await click("full");
+  await click("openEditors");
   await click("chartEdit");
   await click("noteUndo");
   assert.equal(await grid(), before);
   assert.ok((await exported()).background.some((p) => p.time === 123));
   await click("editorClose");
+  await click("openEditors");
   await click("skyEdit");
   await click("skyUndo");
   await click("skyClose");
+  await click("openEditors");
   await click("chartEdit");
   await click("noteRedo");
   assert.equal(await grid(), before + 1);
@@ -190,6 +199,7 @@ try {
   console.log("Audition cancellation and cross-editor histories PASS");
 
   await click("openTrack");
+  await click("fileTracksTab");
   await setFile(
     "trial.arc",
     JSON.stringify({
@@ -205,6 +215,7 @@ try {
   await page.waitForFunction(
     () => document.querySelector("#title").textContent === "Boundary",
   );
+  await click("openEditors");
   await click("chartEdit");
   await check("#rangeLabel", "0.000 – 4.000 s");
   await click("try");
@@ -216,6 +227,7 @@ try {
   console.log("Extended trial excludes unrelated taps PASS");
   await click("editorClose");
   await page.setViewportSize({ width: 390, height: 844 });
+  await click("openEditors");
   await click("chartEdit");
   assert.ok(
     await page.evaluate(

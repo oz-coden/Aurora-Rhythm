@@ -29,6 +29,7 @@ try {
   const open = async () => {
     await click("openTrack");
     await p.locator("#tracks[open]").waitFor();
+    await click("fileTracksTab");
   };
   const src = readFileSync("assets/Afterglow.mp3");
   const file = (name) => ({ name, mimeType: "audio/mpeg", buffer: src });
@@ -63,12 +64,14 @@ try {
   );
   await click("importTrack");
   await click("settings");
+  await click("soundPrefsTab");
   await q("songOffset").fill("-210");
   await q("songOffset").press("Tab");
   await click("later");
   assert.equal(await q("songOffset").inputValue(), "-200");
   assert.equal(await q("offset").inputValue(), "0");
   await click("close");
+  await click("openEditors");
   await click("chartEdit");
   await click("shareChart");
   assert.ok(
@@ -101,6 +104,7 @@ try {
   await q("tracks").waitFor({ state: "hidden" });
   assert.equal(prompts.length, 0);
   await click("settings");
+  await click("soundPrefsTab");
   assert.match(await q("audioSummary").innerText(), /一致/);
   assert.equal(await q("songOffset").inputValue(), "-200");
   await click("close");
@@ -132,6 +136,7 @@ try {
   await q("tracks").waitFor({ state: "hidden" });
   assert.equal(prompts.length, 2);
   await click("settings");
+  await click("soundPrefsTab");
   assert.equal(await q("songOffset").inputValue(), "0");
   await click("later");
   assert.equal(await q("songOffset").inputValue(), "10");

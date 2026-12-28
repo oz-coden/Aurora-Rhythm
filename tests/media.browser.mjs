@@ -73,6 +73,7 @@ try {
   await p.goto(url);
   await ready();
   await open();
+  await click("fileTracksTab");
   await p.locator("#levelChoices [data-level=veryHard]").click();
   await q("audioFile").setInputFiles("assets/Afterglow.mp3");
   await chart("Base Aurora", 0);
@@ -86,6 +87,7 @@ try {
   assert.equal(await q("normal").getAttribute("aria-pressed"), "true");
   await click("six");
   await click("veryHard");
+  await click("openEditors");
   await click("chartEdit");
   await click("openChartInfo");
   assert.ok(
@@ -120,6 +122,7 @@ try {
   assert.equal(out.veryHard.notes[0].lane, 1);
   await click("editorClose");
   await open();
+  await click("savedTracksTab");
   await click("keepSong");
   await p.waitForFunction(
     () => document.querySelectorAll("#library>div").length === 2,
@@ -128,6 +131,7 @@ try {
   await p.reload();
   await ready();
   await open();
+  await click("fileTracksTab");
   await q("librarySource").waitFor();
   assert.equal(await q("librarySource").locator("option").count(), 2);
   await q("librarySource").selectOption({ index: 1 });
@@ -140,6 +144,7 @@ try {
   await p.reload();
   await ready();
   await open();
+  await click("savedTracksTab");
   const remove = async (name, n) => {
     await p
       .getByRole("button", {
@@ -163,6 +168,7 @@ try {
   await ready();
   assert.equal(await q("score").innerText(), "1000000");
   await open();
+  await click("savedTracksTab");
   await remove("Moon · Creator · 1.1", 0);
   assert.deepEqual(await counts(), [0, 0, false, 1]);
   assert.deepEqual(errors, []);

@@ -221,7 +221,7 @@ function change(patch: Partial<Cue>, commit = true) {
   sync();
   stage.preview();
   paint(viewTime, true);
-  notice("この場面の光を更新しました。「保存」で譜面を書き出せます。");
+  notice("光を更新しました。");
 }
 function idle(message = "") {
   transport.stop();
@@ -234,14 +234,7 @@ function idle(message = "") {
   document.body.classList.remove("playing");
   rebuild();
   sync();
-  notice(
-    message ||
-      (edit
-        ? "試聴でお手本を再生。スイッチで成功時の光を比較できます。"
-        : matchMedia("(pointer: coarse)").matches
-          ? "画面下のキーをタップ。横向きなら判定線もタップできます。"
-          : "お手本で確認できます。Esc で一時停止。"),
-  );
+  notice(message);
   viewTime = edit ? cue().time - 1040 : 660;
   paint(viewTime, true);
 }
@@ -258,7 +251,7 @@ function finish() {
     return;
   }
   if (edit) {
-    idle("区間が終了しました。色や強さを変えてすぐに試せます。");
+    idle("試聴終了");
     return;
   }
   const r = session.result;
@@ -293,7 +286,7 @@ function finish() {
     return;
   }
   if (session.demo) {
-    notice("お手本が終了しました。「もう一度」で手動演奏できます。");
+    notice("お手本終了");
     return;
   }
   const hint = resultHint(session);
@@ -362,6 +355,16 @@ $("demo").onclick = () => void play(true);
 $("retry").onclick = () =>
   weak !== undefined &&
   void run({ kind: "focus", center: weak, automatic: false });
+const editors = $<HTMLDialogElement>("editors");
+$("openEditors").onclick = () => editors.showModal();
+// Close before the chosen editor opens so focus returns to the launcher.
+editors.addEventListener(
+  "click",
+  (event) => {
+    if ((event.target as Element).closest("button")) editors.close();
+  },
+  true,
+);
 $("live").onclick = () => {
   edit = false;
   idle();
@@ -495,9 +498,7 @@ function layoutChanged() {
   difficulty(level);
   lights.reset(cues, duration);
   idle(
-    c.notes.length
-      ? "配置を更新しました。「選曲」から自動保存を開けます。"
-      : "「譜面を編集」で最初のノーツを配置してください。",
+    c.notes.length ? "" : "「譜面を編集」で最初のノーツを配置してください。",
   );
 }
 $("save").onclick = () => notice(saveChart());
@@ -542,7 +543,6 @@ const songs = setlist({
   canImport: () => !session.playing && !session.busy && edit,
   six: () => options.six,
   toggleSix: bindings.toggle,
-  auroraKey: () => names()[0],
   apply({ chart: c, audio: buffer, key, name, level: next }, keepMode) {
     const nextWave =
       buffer === audio
@@ -565,7 +565,7 @@ const songs = setlist({
     idle(
       playable.length
         ? "譜面を読み込みました。"
-        : "新規譜面です。「譜面を編集」でノーツを配置できます。",
+        : "「編集」からノーツを追加してください。",
     );
   },
 });

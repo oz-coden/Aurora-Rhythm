@@ -110,11 +110,7 @@ export function backdrop(host: {
     stop();
     host.apply(next);
     render(index);
-    help(
-      next
-        ? "変更しました。スライダーで色の移り変わりを確認できます。"
-        : "Space の色と時刻に連動します。",
-    );
+    help(next ? "変更しました。" : "Space の色と時刻に連動します。");
   }
   function history(direction: Direction) {
     stop();
@@ -213,8 +209,8 @@ export function backdrop(host: {
       render(-1, 0);
       help(
         host.calm()
-          ? "設定で背景の動きを抑えています。プレビューには色の変化だけが表示されます。"
-          : "印を選ぶと編集、スライダーを動かすとその時刻に追加できます。",
+          ? "「背景の動きを抑える」が有効です。"
+          : "印で編集、スライダーで時刻を指定。",
       );
     },
   };

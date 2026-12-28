@@ -26,8 +26,6 @@ const input = (id: string) => el<HTMLInputElement>(id);
 const btn = (id: string) => el<HTMLButtonElement>(id);
 const select = (id: string) => el<HTMLSelectElement>(id);
 const label = (ms: number) => (ms / 1000).toFixed(3);
-const help =
-  "波形で時刻を入力。グリッドの空きに追加、ノーツを選んで変更できます。";
 type Host = {
   get: () => Chart;
   metadata: (fields: ChartInfo) => void;
@@ -259,7 +257,7 @@ export function chartEditor(host: Host) {
     if (!host.moveHistory(direction)) return;
     fields();
     draw();
-    hint(help);
+    hint("");
   }
   function place(old?: Note) {
     try {
@@ -290,8 +288,7 @@ export function chartEditor(host: Host) {
           n.time +
           " ms に" +
           (old ? "更新" : "配置") +
-          "しました。" +
-          (!n.lane ? "「光を編集」で色と光を変更できます。" : ""),
+          "しました。",
       );
     } catch (e) {
       hint((e as Error).message);
@@ -319,7 +316,7 @@ export function chartEditor(host: Host) {
   btn("newNote").onclick = () => {
     fields();
     draw();
-    hint(help);
+    hint("");
   };
   btn("noteUndo").onclick = () => history("undo");
   btn("noteRedo").onclick = () => history("redo");
@@ -377,7 +374,7 @@ export function chartEditor(host: Host) {
     draw();
     when.value = String(Math.round(left));
     markTime();
-    hint(help);
+    hint("");
   }
   snap.onchange = draw;
   zoom.onchange = () => {
@@ -550,7 +547,7 @@ export function chartEditor(host: Host) {
     }
     fields();
     draw();
-    hint("VERY HARD を編集中です。HARD の配置と成功時の光は変わりません。");
+    hint("VERY HARD を作成しました。");
   };
   dialog.oncancel = () => stop();
   dialog.onclose = () => {
@@ -588,7 +585,7 @@ export function chartEditor(host: Host) {
     }
     details.close();
     draw();
-    hint("曲・譜面情報を更新しました。「.arc 保存」で書き出せます。");
+    hint("曲・譜面情報を更新しました。");
   };
   btn("try").onclick = () => {
     close();
@@ -642,7 +639,7 @@ export function chartEditor(host: Host) {
       fields();
       draw();
       visibleRange();
-      hint(help);
+      hint("");
     },
   };
 }
