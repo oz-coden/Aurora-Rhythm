@@ -100,7 +100,7 @@ export function distribution(r: Result, rate = 1) {
 }
 
 export type Attempt = {
-  qualifyingPoints?: number;
+  qualifyingPoints: number;
   title: string;
   level: Difficulty;
   six: boolean;
@@ -156,7 +156,7 @@ export function advanceProgress(
     ...a,
     qualifyingPoints: Math.max(
       prior?.qualifyingPoints ?? 0,
-      a.qualifyingPoints ?? 0,
+      a.qualifyingPoints,
     ),
     id,
     plays: (prior?.plays ?? 0) + 1,
@@ -219,8 +219,7 @@ export function marks(
   ].filter(Boolean);
 }
 
-// One row per chart identity. Only verified full performances can supply
-// qualifying scores; older aggregate marks alone cannot identify excessive inputs.
+// Each chart contributes at most one qualifying performance per mode.
 export const courses = [
   { name: "初段", level: 1, score: clearScore, count: 1 },
   { name: "二段", level: 4, score: 850000, count: 1 },
@@ -233,7 +232,7 @@ export function certification(rows: Progress[], six: boolean) {
   const eligible = rows.filter((p) => p.six === six);
   const steps = courses.map((c) => {
     const cleared = eligible.filter(
-      (p) => p.rating >= c.level && (p.qualifyingPoints ?? 0) >= c.score,
+      (p) => p.rating >= c.level && p.qualifyingPoints >= c.score,
     ).length;
     return { ...c, cleared, passed: cleared >= c.count };
   });

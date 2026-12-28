@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { score, auto, createJudge } from "../src/rules.ts";
-import { currentTake, validTake, playNotes } from "../src/performance.ts";
+import { validTake, playNotes } from "../src/performance.ts";
 import {
   advanceProgress,
   attempt,
@@ -42,23 +42,14 @@ for (const name of ["Afterglow", "NightCurrent"]) {
         assert.equal(score(notes, auto(notes), end).points, 1e6);
         if (!six) {
           assert.ok(r.basePoints >= 850000);
-          const legacy = {
+          const take = {
             at: 1,
             events: log,
             max: r.max,
             points: r.basePoints,
           };
-          const fresh = currentTake(legacy, notes, end);
-          assert.equal(fresh.points, r.points);
-          assert.ok(validTake(fresh, notes, end));
-          assert.equal(
-            currentTake({ ...legacy, rules: 2 }, notes, end),
-            undefined,
-          );
-          assert.equal(
-            currentTake({ ...legacy, points: legacy.points - 1 }, notes, end),
-            undefined,
-          );
+          assert.equal(validTake(take, notes, end), false);
+          assert.ok(validTake({ ...take, points: r.points }, notes, end));
         }
       }
   });

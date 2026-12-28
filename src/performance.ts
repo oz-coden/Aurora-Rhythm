@@ -92,7 +92,6 @@ export function performanceKey(
   return digest(new TextEncoder().encode(id).buffer);
 }
 export type Take = {
-  rules?: 2;
   at: number;
   points: number;
   max: number;
@@ -112,13 +111,7 @@ export function collect(previous: Records | undefined, take: Take): Records {
 }
 export const judgmentTail = 450;
 export const inputLimit = 100000;
-// Recompute the two saved takes before comparing them. A pre-penalty
-// score is accepted only if the old formula reproduces it exactly.
-export function currentTake(
-  t: Take,
-  notes: Note[],
-  end: number,
-): Take | undefined {
+export function validTake(t: Take, notes: Note[], end: number) {
   if (
     !t ||
     !Number.isFinite(t.at) ||
@@ -135,16 +128,9 @@ export function currentTake(
         e.at < end,
     )
   )
-    return;
+    return false;
   const r = score(notes, t.events, end);
-  if (r.max !== t.max) return;
-  if (r.points === t.points) return t;
-  if (t.rules === undefined && t.points === r.basePoints)
-    return { ...t, rules: 2, points: r.points };
-}
-export function validTake(t: Take, notes: Note[], end: number) {
-  const verified = currentTake(t, notes, end);
-  return !!verified && verified.points === t.points;
+  return r.points === t.points && r.max === t.max;
 }
 
 const median = (a: number[]) => {

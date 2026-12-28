@@ -140,29 +140,21 @@ export const removeDraft = (id: string) =>
   transaction<void>("drafts", "readwrite", (s) => {
     s.delete(id);
   });
+// Replays and aggregate progress start together when scoring rules change.
+// Drafts and settings are independent of this namespace.
+const scorePrefix = "score-v2:";
+const progressPrefix = scorePrefix + "progress:";
 export function getRecords(id: string) {
   return transaction<{ records?: Records; progress?: Progress }>(
     "takes",
     "readonly",
     (s, answer) => {
-      const r = s.get(id),
+      const r = s.get(scorePrefix + id),
         summary = s.get(progressPrefix + id);
       summary.onsuccess = () =>
         answer({ records: r.result, progress: summary.result });
     },
   );
-}
-// Compact entries share the existing transaction with take data. The prefix
-// has no overlap with hexadecimal replay keys and needs no DB version bump.
-const progressPrefix = "progress:";
-export function saveLegacyProgress(p: Progress) {
-  return transaction<void>("takes", "readwrite", (s) => {
-    const k = progressPrefix + p.id;
-    const get = s.getKey(k);
-    get.onsuccess = () => {
-      if (get.result === undefined) s.add(p, k);
-    };
-  });
 }
 export function progressRows() {
   return transaction<Progress[]>("takes", "readonly", (s, answer) => {
@@ -184,7 +176,7 @@ export function progressRows() {
 export function saveTake(
   id: string,
   take: Take,
-  check: (entry: Take) => Take | undefined,
+  check: (entry: Take) => boolean,
   attempt: Attempt,
   retained?: Records,
   retainedProgress?: Progress,
@@ -195,15 +187,12 @@ export function saveTake(
     "takes",
     "readwrite",
     (s, answer) => {
-      const r = s.get(id);
+      const r = s.get(scorePrefix + id);
       r.onsuccess = () => {
-        const best = check(r.result?.best),
-          lastTake = check(r.result?.latest);
-        let dbBest = best && collect(undefined, best);
-        if (lastTake) dbBest = collect(dbBest, lastTake);
+        const dbBest = check(r.result?.best) ? r.result : undefined;
         const prior = retained ? collect(dbBest, retained.best) : dbBest;
         const records = collect(prior, take);
-        s.put(records, id);
+        s.put(records, scorePrefix + id);
         const progressKey = progressPrefix + id;
         const latest = s.get(progressKey);
         latest.onsuccess = () => {

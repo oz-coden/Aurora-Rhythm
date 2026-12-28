@@ -275,7 +275,7 @@ try {
   await click("settings");
   await fit("dialog");
   await click("close");
-  // Seed a verified, older replay with no aggregate in this isolated browser.
+  // Even a perfect, reproducible old replay and its summary must stay out of new scores.
   const sample = JSON.parse(readFileSync("assets/Afterglow.arc", "utf8"));
   const k = await performanceKey("afterglow", sample, "full");
   const take = {
@@ -291,7 +291,29 @@ try {
         req.onsuccess = () => {
           const db = req.result,
             tx = db.transaction("takes", "readwrite");
-          tx.objectStore("takes").put({ best: take, latest: take }, key);
+          const store = tx.objectStore("takes");
+          store.put({ best: take, latest: take }, key);
+          store.put(
+            {
+              id: key,
+              title: "Old record",
+              six: false,
+              level: "full",
+              rating: 6,
+              at: 1,
+              points: 1e6,
+              qualifyingPoints: 1e6,
+              combo: 59,
+              plays: 99,
+              clears: 99,
+              hits: 999,
+              fullCombos: 99,
+              fc: true,
+              lights: true,
+              perfect: true,
+            },
+            "progress:" + key,
+          );
           tx.oncomplete = () => {
             db.close();
             resolve();
@@ -303,22 +325,24 @@ try {
     [k, take],
   );
   await click("six");
-  await wait("best", "1,000,000");
-  await click("progressOpen");
-  await wait("progressSong", "1 / 4");
-  assert.match(await text("progressSong"), /1 \/ 4/);
-  await click("tabMedals");
-  assert.match(await text("totalStats"), /通し演奏2/);
-  await click("progressClose");
   await page.reload();
   await done();
-  await wait("best", "1,000,000");
   await click("progressOpen");
-  await wait("chartRows", "光完成");
+  await wait("progressSong", "0 / 4");
+  assert.doesNotMatch(await text("chartRows"), /ALL AURORA/);
   await click("tabMedals");
-  assert.match(await text("totalStats"), /通し演奏2/);
-  assert.equal(await text("danTitle"), "二段");
-  console.log("Older identical latest and best migrate once PASS");
+  assert.match(await text("totalStats"), /通し演奏1/);
+  assert.equal(await text("danTitle"), "未認定");
+  await click("tabHistory");
+  assert.match(await text("historyRows"), /Custom chart/);
+  assert.doesNotMatch(await text("historyRows"), /Old record/);
+  await click("progressClose");
+  assert.equal(await text("best"), "—");
+  assert.ok(await q("replays").isDisabled());
+  assert.equal(await q("strike").inputValue(), "48");
+  console.log(
+    "Previous scores and progress isolated, new scores and settings retained PASS",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Half-speed loop, timing, ESC, practice isolation and cross-song history PASS",
