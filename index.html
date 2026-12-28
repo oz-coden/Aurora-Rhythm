@@ -299,6 +299,11 @@
 </div>
 <section id="savedTracks" aria-labelledby="savedTracksTab" hidden>
 <div class="divider"><h3 id="savedHeading">マイライブラリ</h3><button id="keepSong" class="outline">現在の曲を保存</button></div>
+<div class="libraryTools" id="libraryTools" hidden>
+<input type="search" id="libraryQuery" placeholder="曲名・作者・ファイル名" aria-label="譜面を検索">
+<select id="librarySort" aria-label="並べ替え"><option value="recent">新しい順</option><option value="oldest">古い順</option><option value="title">曲名順</option></select>
+<button id="libraryStars" aria-label="お気に入りのみ" title="お気に入りのみ" aria-pressed="false">★</button>
+</div>
 <div id="library"></div><p id="libraryStatus" role="status"></p>
 </section>
 <section id="draftTracks" aria-labelledby="draftTracksTab" hidden>
@@ -351,7 +356,7 @@
 <div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
 <label>表示 <select id="zoom"><option value="1000">1秒</option><option value="2000">2秒</option><option value="4000" selected>4秒</option><option value="8000">8秒</option></select></label>
 <label>グリッド <select id="snap"><option value="1">4分</option><option value="2">8分</option><option value="4" selected>16分</option><option value="3">3連</option><option value="0">自由</option></select></label>
-<button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>
+<button id="liveEntry" aria-haspopup="dialog">リアルタイム入力</button><button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>
 <label class="scrub"><canvas id="overview" aria-hidden="true"></canvas><input type="range" id="seek" min="0" step="1" value="0" aria-label="表示区間の開始時刻"></label>
 <div class="detailStrip"><span>波形</span><div><canvas id="detailWave" aria-label="表示区間の波形。押すと時刻欄に入力します"></canvas><i id="waveMark" hidden></i></div></div>
 <div class="roll"><div id="laneLabels" aria-hidden="true"></div><div id="grid" aria-label="配置グリッド"><i id="playhead" hidden></i><div id="glyphs"></div></div></div>
@@ -380,6 +385,16 @@
 <div class="row editingActions"><button id="noteUndo">元に戻す</button><button id="noteRedo">やり直す</button>
 <button id="remove">削除</button><button id="newNote">選択解除</button>
 <button id="exportChart" class="outline">.arc 保存</button><button id="put" class="primary">追加</button></div>
+</dialog>
+<dialog id="entry" class="sheet" aria-labelledby="entryTitle">
+<div class="topline"><h3 id="entryTitle">リアルタイム入力</h3><b class="kicker" id="entryCount"></b></div>
+<div id="entryTime"></div>
+<canvas id="entryRoll" width="1120" height="360" aria-hidden="true"></canvas>
+<div id="entryKeys"></div>
+<p id="entryStatus" role="status"></p>
+<button id="entryStop" class="outline">停止</button>
+<label id="entryGrid" hidden><input type="checkbox" id="entrySnap"> <span id="entryDivision"></span></label>
+<div id="entryReview" class="actions" hidden><button id="entryCancel">破棄</button><button id="entryRetry" class="outline">録り直す</button><button id="entryApply" class="primary">譜面に追加</button></div>
 </dialog>
 <dialog id="backdrop" class="sheet" aria-labelledby="skyHeading">
 <div class="topline"><div><div class="kicker">SKY TIMELINE</div><h3 id="skyHeading">背景を編集</h3></div><button id="skyClose">完了　×</button></div>

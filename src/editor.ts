@@ -1,3 +1,4 @@
+import { liveEntry } from "./live-entry.ts";
 import { editorAudio } from "./editor-audio.ts";
 import { segment } from "./section.ts";
 import type { Direction } from "./document.ts";
@@ -32,6 +33,8 @@ type Host = {
   advanced: () => boolean;
   six: () => boolean;
   names: () => string[];
+  bindings: () => string[][];
+  correction: () => number;
   duplicate: () => void;
   wave: () => number[];
   timingHistory: () => { canUndo: boolean; canRedo: boolean };
@@ -335,6 +338,19 @@ export function chartEditor(host: Host) {
     cursor.hidden = true;
     btn("listen").textContent = "試聴";
   }
+  const record = liveEntry(host, (chart, first) => {
+    host.apply(chart);
+    move(first - span / 4);
+    visibleRange();
+  });
+  btn("liveEntry").onclick = () => {
+    stop();
+    record(
+      left,
+      snap.selectedOptions[0].text,
+      +snap.value ? snappedTime : undefined,
+    );
+  };
   btn("listen").onclick = async () => {
     if (!cursor.hidden) {
       stop();
@@ -592,7 +608,7 @@ export function chartEditor(host: Host) {
     host.play(left, right());
   };
   window.addEventListener("blur", () => {
-    if (dialog.open) stop();
+    if (dialog.open && !el<HTMLDialogElement>("entry").open) stop();
   });
   window.addEventListener("resize", () => {
     if (dialog.open) {

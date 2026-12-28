@@ -106,6 +106,15 @@ export function alignCues(notes: Note[], existing: Cue[]): Cue[] {
         },
     );
 }
+export function occupies(n: Note, lane: number) {
+  return n.type === "Slide"
+    ? lane >= Math.min(n.lane, n.endLane!) &&
+        lane <= Math.max(n.lane, n.endLane!)
+    : covers(n, lane);
+}
+export function freeAt(n: Note) {
+  return n.time + Math.max(1, n.duration) + (n.type === "Slide" ? 1 : 0);
+}
 export function validateNotes(notes: Note[], end: number) {
   check(notes.length <= maxNotes, "ノーツ数が上限を超えています。");
   const until = new Array<number>(7).fill(-1);
@@ -116,19 +125,12 @@ export function validateNotes(notes: Note[], end: number) {
     if (!n.lane) aurora++;
 
     for (let lane = 0; lane < 7; lane++) {
-      if (n.type === "Slide") {
-        if (
-          lane < Math.min(n.lane, n.endLane!) ||
-          lane > Math.max(n.lane, n.endLane!)
-        )
-          continue;
-      } else if (!covers(n, lane)) continue;
+      if (!occupies(n, lane)) continue;
       check(
         n.time >= until[lane],
         n.time + " ms で " + lanes[lane] + " のノーツが重なっています。",
       );
-      until[lane] =
-        n.time + Math.max(1, n.duration) + (n.type === "Slide" ? 1 : 0);
+      until[lane] = freeAt(n);
     }
   }
   const playable = expandSlides(notes);

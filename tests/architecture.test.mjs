@@ -30,6 +30,8 @@ test("scoring, session, chart and presentation decisions stay independent of UI 
       "section",
       "timing",
       "chart",
+      "arrangement",
+      "recording",
       "light",
       "play-status",
     ].map((n) => n + ".ts"),
