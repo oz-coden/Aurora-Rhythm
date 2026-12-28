@@ -268,9 +268,11 @@
 <div class="topline"><div><div class="kicker" id="editMode">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
 <div class="row gradeTools"><button id="openChartInfo" class="outline">曲・譜面情報</button><button id="shareChart" class="outline">共有用に書き出す</button><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
 <div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
+<label>表示 <select id="zoom"><option value="1000">1秒</option><option value="2000">2秒</option><option value="4000" selected>4秒</option><option value="8000">8秒</option></select></label>
 <label>グリッド <select id="snap"><option value="1">4分</option><option value="2">8分</option><option value="4" selected>16分</option><option value="3">3連</option><option value="0">自由</option></select></label>
 <button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>
 <label class="scrub"><canvas id="overview" aria-hidden="true"></canvas><input type="range" id="seek" min="0" step="1" value="0" aria-label="表示区間の開始時刻"></label>
+<div class="detailStrip"><span>波形</span><div><canvas id="detailWave" aria-label="表示区間の波形。押すと時刻欄に入力します"></canvas><i id="waveMark" hidden></i></div></div>
 <div class="roll"><div id="laneLabels" aria-hidden="true"></div><div id="grid" aria-label="配置グリッド"><i id="playhead" hidden></i><div id="glyphs"></div></div></div>
 <div class="row noteFields">
 <label>時刻 (ms)<input type="number" id="when" min="0" step="1" value="0"></label>
@@ -283,12 +285,14 @@
 </div>
 <details class="tool" id="rangeTools"><summary>範囲編集　<span id="rangeCount"></span></summary>
 <div class="row"><label>開始 ms<input type="number" id="rangeFrom" min="0"></label><label>終了 ms（含まない）<input type="number" id="rangeTo" min="1"></label>
-<button id="visibleRange">表示区間を選択</button><button id="copyRange">コピー</button><button id="mirrorRange">左右反転</button></div>
-<div class="row"><label>貼り付け先 ms<input type="number" id="pasteAt" min="0"></label><button id="pasteRange" disabled>貼り付け</button><small>始点で選択。光もコピー、背景とBPMは維持。</small></div></details>
+<button id="visibleRange">表示区間を選択</button><button id="copyRange">コピー</button><button id="mirrorRange">左右反転</button><button id="quantize">グリッドに揃える</button></div>
+<div class="row"><label>貼り付け先 ms<input type="number" id="pasteAt" min="0"></label><button id="pasteRange" disabled>貼り付け</button><small>範囲内の始点が対象です。グリッドに揃えると光も一緒に移動し、長さは変わりません。</small></div></details>
 <details class="tool" id="timingTools"><summary>テンポとスクロール　<span id="tempoCount"></span></summary>
 <div class="row"><select aria-label="変更点" id="timingList"></select><button id="tempoHere">表示先頭で新規</button></div>
 <div class="row"><label>時刻 ms<input type="number" id="tempoAt" min="0"></label><label>BPM<input id="tempoBpm" type="number" step="any" min="20" max="600"></label><label>速度 ×<input id="tempoSpeed" type="number" step=".05" min=".25" max="4"></label>
 <button id="tempoPut">追加</button><button id="tempoRemove">削除</button><button id="tempoUndo">変更を戻す</button><button id="tempoRedo">やり直す</button></div>
+<div class="row tempoAssist"><button id="detectBpm" disabled>周辺のBPMを推定</button><button id="tapBpm">拍をタップ</button><small>候補を押すと BPM 欄に入力</small></div>
+<div id="tempoResult" role="status"></div>
 <small>全難易度で共通。BPM は拍線とスナップ、速度はノーツの移動に反映。音源の速さや配置時刻は維持します。</small></details>
 <div class="row"><p id="editHint" role="status"></p><span class="draftState" role="status"></span></div>
 <div class="row editingActions"><button id="noteUndo">元に戻す</button><button id="noteRedo">やり直す</button>

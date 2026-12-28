@@ -3033,3 +3033,61 @@ body.focusPlay {
 #dialog #songStatus {
   color: var(--mint);
 }
+
+.detailStrip {
+  display: flex;
+  align-items: center;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: var(--soft);
+}
+.detailStrip span {
+  width: 50px;
+}
+.detailStrip div {
+  flex: 1;
+  position: relative;
+  background: #051329;
+  border-radius: 6px;
+  overflow: hidden;
+}
+#detailWave {
+  display: block;
+  width: 100%;
+  height: 46px;
+  cursor: crosshair;
+}
+#waveMark {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  background: #fff5c4;
+  pointer-events: none;
+}
+#grid i.subdivision {
+  background: #b4ceff15;
+}
+#grid i.beat {
+  background: #a2c8ff55;
+}
+#tempoResult {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--soft);
+  font-size: 12px;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+#tempoResult button {
+  color: var(--mint);
+  padding: 6px 10px;
+}
+#tempoResult button:first-child {
+  background: #63ebcf26;
+}
+@media (max-width: 860px) {
+  .detailStrip span { width: 44px; }
+  #detailWave { height: 36px; }
+  .scrub { margin-left: 44px; }
+}

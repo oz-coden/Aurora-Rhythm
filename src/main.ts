@@ -459,9 +459,9 @@ const editor = chartEditor({
     sheet.edit(level, c, "notes");
     layoutChanged();
   },
-  play(ms) {
+  play(from, to) {
     prepareEditor();
-    void run({ kind: "editor", from: ms });
+    void run({ kind: "editor", from, to });
   },
 });
 function layoutChanged() {

@@ -5,20 +5,14 @@ import { segment, type Drill } from "./section.ts";
 export type Request =
   | { kind: "manual" | "demo" }
   | { kind: "replay"; take: Take; cinema: boolean }
-  | { kind: "editor"; from: number }
+  | { kind: "editor"; from: number; to: number }
   | { kind: "focus"; center: number; automatic: boolean }
   | { kind: "practice"; plan: Drill };
 
 export function selection(notes: Note[], duration: number, request: Request) {
   switch (request.kind) {
     case "editor":
-      return segment(
-        notes,
-        duration,
-        request.from,
-        Math.min(duration, request.from + 4000),
-        false,
-      );
+      return segment(notes, duration, request.from, request.to, false);
     case "focus":
       return segment(
         notes,
