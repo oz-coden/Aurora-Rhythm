@@ -66,7 +66,7 @@ const notices = pkgs
   .map((name) => {
     const f =
       name === "@pixi/colord"
-        ? "colord-LICENSE.md"
+        ? "third-party/colord/LICENSE.md"
         : "node_modules/" + name + "/LICENSE";
     const pkg = JSON.parse(read("node_modules/" + name + "/package.json"));
     const title =
