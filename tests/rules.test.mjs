@@ -7,7 +7,7 @@ import { selection } from "../src/session.ts";
 import { judgmentTail } from "../src/performance.ts";
 import { skyColor, first } from "../src/light.ts";
 const chart = JSON.parse(readFileSync("assets/Afterglow.arc")),
-  legacy = JSON.parse(readFileSync("legacy/unity/test_chart.arc"));
+  lights = parseChart(readFileSync("tests/fixtures/lights.arc", "utf8"), 6000);
 const notes = chart.notes,
   cues = chart.auroraCues;
 const hold = notes.find((n) => n.type === "Long");
@@ -18,7 +18,7 @@ const press = (at, duration = 85, key = "Space") => [
 for (const [part, n] of [
   [notes, 59],
   [notes.filter((n) => n.lane === 0), 8],
-  [legacy.notes, 6],
+  [lights.notes, 6],
 ]) {
   test("one award per part, " + n + " units", () => {
     assert.equal(units(part), n);
@@ -29,9 +29,9 @@ for (const [part, n] of [
     assert.deepEqual(score(part, [], 26000).counts, [0, 0, 0, n]);
   });
 }
-test("legacy Aurora timing and color survive", () => {
-  const a = parseChart(JSON.stringify(legacy), 6000).auroraCues;
-  assert.equal(a[0].color, "#FF4444");
+test("explicit Aurora cues control timing and color", () => {
+  const a = lights.auroraCues;
+  assert.equal(a[0].color, "#ff4444");
   assert.equal(a[1].time, 4000);
   assert.equal(skyColor(a, 5000), "#4444ff");
 });

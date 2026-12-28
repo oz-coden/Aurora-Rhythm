@@ -7,7 +7,7 @@ import {
   type Note,
   type TimingPoint,
 } from "./rules.ts";
-import { forms, first } from "./light.ts";
+import { forms } from "./light.ts";
 
 export const maxSongOffset = 2000;
 export const maxDuration = 600_000;
@@ -72,12 +72,6 @@ function note(v: unknown, i: number, end: number): Note {
         : "#8af7f3";
   check(typeof color === "string" && hex.test(color), err + "色が不正です。");
   check(
-    v.nextBgColor == null ||
-      v.nextBgColor === "" ||
-      (typeof v.nextBgColor === "string" && hex.test(v.nextBgColor)),
-    err + "背景色が不正です。",
-  );
-  check(
     v.requireRelease === undefined || typeof v.requireRelease === "boolean",
     err + "離鍵指定が不正です。",
   );
@@ -100,7 +94,7 @@ export function alignCues(notes: Note[], existing: Cue[]): Cue[] {
       (n) =>
         map.get(n.time) ?? {
           time: n.time,
-          color: (n.nextBgColor || n.color || first).slice(0, 7),
+          color: n.color.slice(0, 7),
           shape: "arch",
           strength: 72,
         },
@@ -233,12 +227,7 @@ export const infoKeys = [
 export type ChartInfo = Pick<Chart["metadata"], (typeof infoKeys)[number]>;
 export function normalize(data: unknown, audioMs: number): Chart {
   check(record(data) && record(data.metadata), "譜面の情報がありません。");
-  check(
-    data.formatVersion === undefined ||
-      data.formatVersion === 1 ||
-      data.formatVersion === 2,
-    "未対応の譜面バージョンです。",
-  );
+  check(data.formatVersion === 2, "formatVersion が 2 の譜面を選んでください。");
   const { title, baseBpm, audioDurationMs, audioSha256 } = data.metadata;
   check(
     audioDurationMs === undefined || int(audioDurationMs, 1, maxDuration),
@@ -260,8 +249,7 @@ export function normalize(data: unknown, audioMs: number): Chart {
   );
   check(num(baseBpm, 20, 600), "BPM は20～600で指定してください。");
   check(int(audioMs, 1, maxDuration), "音源は10分以内にしてください。");
-  const chartEndTime =
-    data.chartEndTime === 0 ? audioMs : (data.chartEndTime ?? audioMs);
+  const chartEndTime = data.chartEndTime ?? audioMs;
   // A shared chart may target a recording with more leading silence.
   // Keep both the reference length and the playable adjustment bounded.
   const limit =
@@ -308,15 +296,13 @@ export function normalize(data: unknown, audioMs: number): Chart {
       timingPoints.every((x, i) => !i || x.time > timingPoints[i - 1].time),
     "タイミング指定の個数・重複を確認してください。",
   );
-  // A new chart must never claim the Unity serializer's original hash.
-  const { hash, ...rest } = data;
   return {
-    ...rest,
+    ...data,
     ...(veryHard ? { veryHard } : {}),
     ...(data.background === undefined
       ? {}
       : { background: backgroundPoints(data.background, chartEndTime) }),
-    formatVersion: 2,
+    formatVersion: data.formatVersion,
     metadata: { ...data.metadata, title: title.trim(), baseBpm },
     chartEndTime,
     timingPoints,
@@ -338,6 +324,7 @@ export function parseChart(text: string, audioMs: number) {
 export function emptyChart(name: string, baseBpm: number, audioMs: number) {
   return normalize(
     {
+      formatVersion: 2,
       metadata: {
         title:
           name

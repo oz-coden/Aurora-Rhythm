@@ -29,31 +29,3 @@ jobs:
           name: Aurora-Rhythm-web
           path: dist/index.html
           if-no-files-found: error
-      - name: Package the tested game for Pages
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: |
-          mkdir "$RUNNER_TEMP/site"
-          cp dist/index.html "$RUNNER_TEMP/site/"
-      - uses: actions/upload-pages-artifact@v5.0.1
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: ${{ runner.temp }}/site
-
-  deploy:
-    needs: test
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy Aurora Rhythm
-        id: deployment
-        uses: actions/deploy-pages@v5.0.1

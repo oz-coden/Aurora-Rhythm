@@ -11,7 +11,10 @@ import { compareLevels } from "../src/rating-check.ts";
 const slide = { type: "Slide", time: 500, lane: 2, endLane: 5, duration: 900 };
 const tap = { type: "Tap", time: 100, lane: 0 };
 const chart = (notes = [tap, slide]) =>
-  normalize({ metadata: { title: "Slide", baseBpm: 120 }, notes }, 5000);
+  normalize(
+    { formatVersion: 2, metadata: { title: "Slide", baseBpm: 120 }, notes },
+    5000,
+  );
 
 test("Slides expand after lane selection and score every checkpoint", () => {
   const c = chart();

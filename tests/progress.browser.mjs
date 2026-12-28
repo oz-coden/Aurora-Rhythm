@@ -169,6 +169,7 @@ try {
   assert.ok(await page.locator('[data-level="solo"]').isDisabled());
   await fit("tracks");
   const chart = {
+    formatVersion: 2,
     metadata: { title: "Custom chart", baseBpm: 120 },
     chartEndTime: 1900,
     notes: [
@@ -399,6 +400,7 @@ try {
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
+        formatVersion: 2,
         metadata: { title: "Hold", baseBpm: 120 },
         chartEndTime: 2000,
         notes: [{ time: 500, type: "Long", lane: 0, duration: 1000 }],

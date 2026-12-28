@@ -10,7 +10,6 @@ export type Note = {
   duration: number;
   color: string;
   requireRelease?: boolean;
-  nextBgColor?: string;
 };
 export type Cue = {
   time: number;

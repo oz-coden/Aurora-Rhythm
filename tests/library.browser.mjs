@@ -42,6 +42,7 @@ try {
   await q("audioFile").setInputFiles("assets/Afterglow.mp3");
   await q("chartFile").setInputFiles(
     file("custom.arc", {
+      formatVersion: 2,
       metadata: { title: "Glide", baseBpm: 120 },
       chartEndTime: 3000,
       notes: [{ type: "Tap", time: 200, lane: 0 }],

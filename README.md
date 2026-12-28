@@ -4,7 +4,7 @@
 
 ## 遊ぶ
 
-[ブラウザで Aurora Rhythm を遊ぶ](https://oz-coden.github.io/Aurora-Rhythm/)
+[ブラウザで Aurora Rhythm を遊ぶ](https://play.oz-coden.com/aurora-rhythm/)
 
 ビルド済みの `index.html` を端末に保存すれば、オフラインでも遊べます。ゲームとオリジナル音源5曲を1ファイルに収めています。全曲の原曲を Sound で生成し、Aurora Overdrive は終盤のテンポを調整しています。
 
@@ -165,14 +165,14 @@ npm test
 npm run build
 ```
 
-生成された `dist/index.html` を直接開きます。ブラウザテストでは同じファイルを Chromium で実行します。
+生成された `dist/index.html` を直接開きます。GitHub Actions ではテストを通過した HTML を `Aurora-Rhythm-web` として保存します。公開版は [Play](https://github.com/oz-coden/play.oz-coden.com) で管理します。ブラウザテストでは同じファイルを Chromium で実行します。
 
 ```sh
 npx playwright install chromium --only-shell
 npm run test:browser
 ```
 
-既存の Chromium を使う場合は環境変数 `CHROMIUM_BIN` に実行ファイルを指定します。テストでは音源の再生、手動入力、試奏、編集の保存・再読込、従来のテスト譜面、判定補正、リプレイ、下書きの復元、外部通信の有無を確認します。
+既存の Chromium を使う場合は環境変数 `CHROMIUM_BIN` に実行ファイルを指定します。テストでは音源の再生、手動入力、試奏、編集の保存・再読込、譜面の読み込みと演出、判定補正、リプレイ、下書きの復元、外部通信の有無を確認します。
 
 ## 構成
 
@@ -181,8 +181,7 @@ npm run test:browser
 | [src](src) | 演奏、描画、譜面編集、音声再生 |
 | [assets](assets) | 収録音源、譜面、波形 |
 | [docs/architecture.md](docs/architecture.md) | モジュールの依存関係、演奏と編集の流れ、保存データの境界 |
-| [docs/game.md](docs/game.md) | 操作・判定・譜面仕様と互換範囲 |
+| [docs/game.md](docs/game.md) | 操作・判定・譜面仕様 |
 | [docs/simpludify.md](docs/simpludify.md) | エンジンとゲームの分担、再生位置の換算と入力時刻の検証 |
-| [legacy/unity](legacy/unity) | Unity 6000.3.9f1 版のプロジェクト。Unity Hub ではこのディレクトリを開きます |
 
 使用ライブラリの表示は「設定」→「データ」から確認できます。`@pixi/colord` のライセンスは [Simpludify の third-party ディレクトリ](https://github.com/oz-coden/Simpludify/blob/ef7e25ee7384874b57643718ea5c6e0fb8cc7c73/third-party/colord/LICENSE.md) にある表示を使用しています。

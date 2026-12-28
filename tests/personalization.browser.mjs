@@ -74,6 +74,7 @@ try {
     mimeType: "application/json",
     buffer: Buffer.from(
       JSON.stringify({
+        formatVersion: 2,
         metadata: { title: "Mirror test", baseBpm: 120 },
         chartEndTime: 2300,
         notes: [

@@ -132,6 +132,7 @@ test("timed releases add load without inflating onset counts", () => {
 test("the optional second layout validates, round trips and keeps scores and cues independent", async () => {
   const base = normalize(
     {
+      formatVersion: 2,
       metadata: { title: "Test", baseBpm: 120 },
       notes: [tap(100, 0), tap(700)],
     },

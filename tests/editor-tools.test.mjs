@@ -40,6 +40,7 @@ const tap = (time, lane = 0) => ({ time, lane, type: "Tap" });
 const chart = (notes) =>
   normalize(
     {
+      formatVersion: 2,
       metadata: { title: "Example", baseBpm: 120 },
       notes,
       timingPoints: [
