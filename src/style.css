@@ -3492,3 +3492,77 @@ body.focusPlay {
 #scorePlot polyline {fill: none; stroke: var(--mint); stroke-width: 1.8;}
 #scorePlot circle {fill: #b7fff2; stroke: #133749;}
 #scorePlot circle:last-child {fill: #ffe89b;}
+
+/* Live chart entry */
+#liveEntry {
+  color: #ffb8cd;
+  background: #ff81a312;
+  border: 1px solid #ff89af4d;
+}
+#liveEntry::before {
+  content: "●";
+  margin-right: 6px;
+  color: #ff719f;
+}
+#entry { width: min(620px, 96vw); }
+#entryTime {
+  font: 600 15px var(--mono);
+  color: var(--mint);
+  margin: 10px 0;
+}
+#entryRoll {
+  display: block;
+  width: 100%;
+  height: clamp(70px,24svh,200px);
+  border-bottom: 2px solid var(--mint);
+  border-radius: 9px 9px 0 0;
+}
+#entryKeys {
+  display: flex;
+  gap: 3px;
+  touch-action: none;
+  user-select: none;
+}
+#entryKeys button {
+  flex: 1;
+  min-width: 0;
+  height: clamp(48px, 9svh, 78px);
+  background: #263d5b;
+  font: 700 clamp(10px,2.7vw,16px) var(--mono);
+  padding-inline: 0;
+  border-radius: 2px 2px 8px 8px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#entryKeys button[data-lane="0"] { font-size: clamp(9px,2.4vw,13px); }
+#entryKeys button.down { background: var(--mint); color:#081527; }
+#entryStop { width: 100%; }
+#entryStatus { font-size: 12px; margin-block: 9px; }
+#entryReview button { padding-inline:3px; }
+@media(max-height:480px){
+  #entry { padding-block: 9px; }
+  #entryTime, #entryStatus, #entryReview { margin-block: 4px; }
+}
+.libraryTools {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto auto;
+  gap: 6px;
+  margin: 14px 0;
+}
+.libraryTools input { width:100%; min-width:0; }
+#tracks :is(.favorite,#libraryStars) {
+  padding: 6px;
+  min-width: 38px;
+  min-height: 40px;
+  font: 20px/1 sans-serif;
+  color: var(--soft);
+}
+#tracks :is(.favorite,#libraryStars)[aria-pressed="true"] {
+  color: #ffe592;
+  background: #ffc55218;
+}
+#library .favorite + button { padding-inline: 7px; }
+@media(max-width:450px) {
+  #libraryQuery { grid-column: 1/-1; }
+  #librarySort { grid-column: 1/3; }
+}

@@ -1,7 +1,7 @@
 import { songAudio } from "./song-audio.ts";
 import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
-import { controls, setupControls, keyLabel } from "./controls.ts";
+import { assigned, controls, setupControls, keyLabel } from "./controls.ts";
 import { centerLanes } from "./fullscreen.ts";
 import { showComparison } from "./result-details.ts";
 import { resultPanel, progressPanel } from "./records-ui.ts";
@@ -454,6 +454,8 @@ const editor = chartEditor({
   advanced: () => level === "veryHard",
   six: () => options.six,
   names,
+  bindings: () => options.codes.map((_, i) => assigned(options, i)),
+  correction: prefs.offsetMs,
   duplicate() {
     if (sheet.chart.veryHard || !sheet.chart.notes.length) return;
     sheet.duplicate(serializeChart);

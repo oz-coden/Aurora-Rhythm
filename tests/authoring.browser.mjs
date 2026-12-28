@@ -9,6 +9,7 @@ const browser = await chromium.launch({
 try {
   const p = await browser.newPage({
     viewport: { width: 390, height: 844 },
+    hasTouch: true,
     acceptDownloads: true,
     reducedMotion: "reduce",
   });
@@ -116,6 +117,85 @@ try {
   );
   await click("newVeryHard");
   assert.ok(await q("detectBpm").isEnabled());
+  await p.setViewportSize({ width: 390, height: 844 });
+  await q("snap").selectOption("4");
+  await q("seek").fill("1000");
+  assert.equal(await q("rangeLabel").innerText(), "1.000 – 9.000 s");
+  const original = await exported();
+  await click("liveEntry");
+  const running = async () => {
+    await p.waitForFunction(() =>
+      document.getElementById("entryTime").textContent.startsWith("00:"),
+    );
+    // Exercise input inside the take, away from the exact lead-in boundary.
+    await p.waitForTimeout(180);
+  };
+  await running();
+  await p.keyboard.down("d");
+  await p.keyboard.press("Space");
+  await p.locator("#entryKeys button[data-lane='4']").tap();
+  await p.waitForTimeout(400);
+  await p.keyboard.up("d");
+  await p.keyboard.press("Escape");
+  await q("entryApply").waitFor();
+  assert.equal(await q("entryCount").textContent(), "3 NOTES");
+  assert.ok(
+    await q("entry").evaluate((e) => e.scrollWidth <= e.clientWidth + 1),
+  );
+  await q("entrySnap").check();
+  await click("entryApply");
+  const updated = await exported();
+  assert.deepEqual(updated.notes, original.notes);
+  const added = updated.veryHard.notes.filter((n) => n.time >= 1000);
+  assert.deepEqual(added.map((n) => n.lane).sort(), [0, 2, 4]);
+  assert.ok(added.every((n) => n.time % 125 === 0));
+  assert.equal(added.find((n) => n.lane === 2).type, "Long");
+  assert.equal(
+    updated.veryHard.auroraCues.length,
+    original.veryHard.auroraCues.length + 1,
+  );
+  await click("noteUndo");
+  assert.deepEqual((await exported()).veryHard, original.veryHard);
+  await click("noteRedo");
+  assert.deepEqual((await exported()).veryHard, updated.veryHard);
+  await click("liveEntry");
+  await running();
+  await p.keyboard.press("l");
+  await p.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await q("entryApply").waitFor();
+  assert.equal(await q("entryCount").textContent(), "1 NOTES");
+  await click("entryRetry");
+  await click("entryStop");
+  assert.ok(await q("entryApply").isDisabled());
+  for (let i = 0; i < 6; i++) {
+    await click("entryRetry");
+    await p.keyboard.press("Escape");
+    await q("entryRetry").waitFor();
+    assert.ok(await q("entry").isVisible());
+  }
+  await click("entryCancel");
+  assert.deepEqual((await exported()).veryHard, updated.veryHard);
+  await click("editorClose");
+  await click("six");
+  await click("settings");
+  await p.locator("#bindings button").nth(1).click();
+  await p.keyboard.press("a");
+  await click("close");
+  await click("openEditors");
+  await click("chartEdit");
+  await click("liveEntry");
+  await running();
+  assert.equal(await p.locator("#entryKeys button").count(), 6);
+  await p.keyboard.press("Space");
+  await p.keyboard.press("s");
+  await p.keyboard.press("a");
+  await p.keyboard.press("Escape");
+  await q("entryApply").waitFor();
+  assert.equal(await q("entryCount").textContent(), "1 NOTES");
+  await click("entryCancel");
+  console.log(
+    "Live chart input, touch, quantize, undo and interrupted review PASS",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Local BPM suggestions, reversible tempo and note edits, waveform and zoom PASS",

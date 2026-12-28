@@ -1,3 +1,4 @@
+import { libraryList } from "./library.ts";
 import { acceptAudio } from "./song-audio.ts";
 import { serializeChart } from "./chart.ts";
 import { draftSave } from "./draft-save.ts";
@@ -10,6 +11,7 @@ import {
   drafts,
   storeSong,
   libraryAudio,
+  favoriteIds,
   readDraft,
   removeDraft,
   storeDraft,
@@ -158,15 +160,38 @@ export function setlist(host: {
       button("keepSong").disabled = loading || !original;
     }
   };
+  const library = libraryList({
+    open: (d) => void openFiles(d, true),
+    async remove(d) {
+      if (
+        loading ||
+        !confirm(
+          "「" +
+            d.title +
+            "」を削除しますか？ 最後の譜面を削除すると音源も消えます。",
+        )
+      )
+        return;
+      try {
+        await removeDraft(d.id, true);
+        set("libraryStatus", "削除しました。");
+        await listLibrary();
+        void listDrafts();
+      } catch {
+        set("libraryStatus", "削除できませんでした。");
+      }
+    },
+  });
   let generation = 0;
   const known = new Set<string>();
   async function listLibrary() {
     const box = $("library"),
       id = ++generation;
+    $("libraryTools").hidden = true;
     box.textContent = "確認中…";
     button("keepSong").disabled = !original;
     try {
-      const items = await drafts(true);
+      const [items, stars] = await Promise.all([drafts(true), favoriteIds()]);
       if (id !== generation) return;
       known.clear();
       const previous = audioChoice.value;
@@ -191,41 +216,7 @@ export function setlist(host: {
       }
       if (known.has(previous)) audioChoice.value = previous;
       audioChoice.parentElement!.hidden = !items.length;
-      box.textContent = items.length ? "" : "保存した曲はありません。";
-      for (const d of items) {
-        const row = document.createElement("div"),
-          open = document.createElement("button"),
-          info = document.createElement("small"),
-          remove = document.createElement("button");
-        open.textContent = d.title;
-        info.textContent =
-          d.filename + " · " + new Date(d.updated).toLocaleString("ja-JP");
-        open.append(info);
-        open.onclick = () => void openFiles(d, true);
-        remove.textContent = "削除";
-        remove.setAttribute("aria-label", d.title + " をライブラリから削除");
-        remove.onclick = async () => {
-          if (
-            loading ||
-            !confirm(
-              "「" +
-                d.title +
-                "」の譜面を削除します。この音源を使う最後の譜面の場合は音源も削除します。下書きと演奏記録は残ります。",
-            )
-          )
-            return;
-          try {
-            await removeDraft(d.id, true);
-            set("libraryStatus", "削除しました。");
-            await listLibrary();
-            void listDrafts();
-          } catch {
-            set("libraryStatus", "削除できませんでした。");
-          }
-        };
-        row.append(open, remove);
-        box.append(row);
-      }
+      library.show(items, stars);
     } catch {
       if (id === generation)
         box.textContent = "保存領域を利用できません。ファイルから開けます。";

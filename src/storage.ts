@@ -48,16 +48,19 @@ export type DraftInfo = Omit<Draft, "chart">;
 let opening: Promise<IDBDatabase> | undefined;
 function open() {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open("aurora.rhythm", 4);
+    const r = indexedDB.open("aurora.rhythm", 5);
     r.onupgradeneeded = (e) => {
       if (e.oldVersion < 1) {
         r.result.createObjectStore("takes");
         r.result.createObjectStore("drafts");
       }
-      r.result.createObjectStore("audio");
-      const charts = r.result.createObjectStore("charts");
-      charts.createIndex("song", "song");
-      charts.createIndex("summary", ["updated", "title", "filename", "song"]);
+      if (e.oldVersion < 4) {
+        r.result.createObjectStore("audio");
+        const charts = r.result.createObjectStore("charts");
+        charts.createIndex("song", "song");
+        charts.createIndex("summary", ["updated", "title", "filename", "song"]);
+      }
+      r.result.createObjectStore("favorites");
       if (e.oldVersion < 2)
         r.transaction!.objectStore("drafts").createIndex("setlist", [
           "updated",
@@ -78,7 +81,7 @@ function open() {
 }
 // Resolve on commit, not request success (quota errors may arrive at commit).
 async function transaction<T>(
-  store: "takes" | "drafts" | "charts" | "audio",
+  store: "takes" | "drafts" | "charts" | "audio" | "favorites",
   mode: IDBTransactionMode,
   work: (s: IDBObjectStore, answer: (v: T) => void) => void,
 ) {
@@ -86,7 +89,9 @@ async function transaction<T>(
   return new Promise<T>((resolve, reject) => {
     // Publishing or removing a chart and its audio reference is atomic.
     const stores =
-      store === "charts" && mode === "readwrite" ? ["charts", "audio"] : store;
+      store === "charts" && mode === "readwrite"
+        ? ["charts", "audio", "favorites"]
+        : store;
     const tx = db.transaction(stores, mode);
     let reply: T;
     tx.oncomplete = () => resolve(reply);
@@ -161,6 +166,7 @@ export const removeDraft = (id: string, library = false) =>
       const song = get.result?.song;
       if (!song) return;
       s.delete(id);
+      s.transaction.objectStore("favorites").delete(id);
       // Count after the delete, in this same write transaction. Drafts and
       // scores keep their identity but do not retain a user's audio file.
       const remaining = s.index("song").count(song);
@@ -266,6 +272,26 @@ export async function storeSong({ file, ...entry }: Draft & { file: File }) {
         audio.add(copy, key);
       }
       s.put(entry, entry.id);
+    };
+  });
+}
+export function favoriteIds() {
+  return transaction<Set<string>>("favorites", "readonly", (s, answer) => {
+    const r = s.getAllKeys();
+    r.onsuccess = () => answer(new Set(r.result.map(String)));
+  });
+}
+export function setFavorite(id: string, active: boolean) {
+  return transaction<void>("charts", "readwrite", (s) => {
+    const favorites = s.transaction.objectStore("favorites");
+    if (!active) {
+      favorites.delete(id);
+      return;
+    }
+    const chart = s.getKey(id);
+    chart.onsuccess = () => {
+      if (chart.result === undefined) s.transaction.abort();
+      else favorites.put(true, id);
     };
   });
 }

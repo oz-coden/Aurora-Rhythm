@@ -67,7 +67,10 @@ flowchart TD
   M --> R[replays]
   E --> EA[editor-audio]
   EA --> AA[audio-analysis]
-  E --> A[arrangement]
+  E --> LE[live-entry]
+  LE --> RE[recording]
+  RE --> A[arrangement]
+  E --> A
   A --> C[chart]
   S --> F[track-files]
   S --> O[song-audio]
@@ -83,9 +86,13 @@ flowchart TD
   R --> P
   R --> DB[storage]
   S --> DB
+  S --> LI[library]
+  LI --> DB
 ```
 
 [editor-audio.ts](../src/editor-audio.ts) が再生と同じデコード済み音源を参照し、音源別補正を加えた区間を [audio-analysis.ts](../src/audio-analysis.ts) に渡す。波形とテンポの解析は端末内で完結する。ノーツの一括整列は [arrangement.ts](../src/arrangement.ts) が実行し、全体を検証してから1回の編集として履歴に記録する。
+
+[live-entry.ts](../src/live-entry.ts) は再生時計で入力イベントを譜面時刻に変換し、[recording.ts](../src/recording.ts) が押下・解放を集約する。停止後のグリッド変更は毎回元の入力から計算する。「譜面に追加」までは編集履歴と下書きを変更しない。
 
 この図も直接の import を示す。編集の確定はエディタから渡されるコールバックを通じて行う。[ChartDocument](../src/document.ts) が基本配置、VERY HARD、背景、テンポの履歴を管理する。光の編集は配置ごとの履歴に含める。編集と試奏には選択中の配置を渡し、保存時には全配置を含む譜面を使う。
 
@@ -98,7 +105,7 @@ flowchart TD
 | 音量・補正・キー設定など | localStorage | [play-preferences.ts](../src/play-preferences.ts) と [controls.ts](../src/controls.ts) で設定する |
 | 移行用バックアップ | JSON | 設定と演奏記録を含む。音源、譜面、下書きは別途保管する |
 
-IndexedDB の `audio` は音源のハッシュをキーとし、`charts` は音源と譜面の組み合わせを識別する。`charts` の `song` インデックスで参照を数え、最後の譜面と音源を同じトランザクションで削除する。曲名や作者の変更はライブラリでは別の版になるが、演奏記録の識別子には影響しない。
+IndexedDB の `audio` は音源のハッシュをキーとし、`charts` は音源と譜面の組み合わせを識別する。`charts` の `song` インデックスで参照を数え、最後の譜面と音源を同じトランザクションで削除する。お気に入りは譜面 ID をキーにした `favorites` に保存し、譜面と同時に削除する。検索と並べ替えでは一覧用の索引だけを使い、譜面本文と音源を読み込まない。曲名や作者の変更はライブラリでは別の版になるが、演奏記録の識別子には影響しない。
 
 [sharing.ts](../src/sharing.ts) が共有項目の選択と音源の照合を行い、[song-audio.ts](../src/song-audio.ts) が書き出し、照合結果の表示、音源別補正の保存を受け持つ。補正値は音源の SHA-256 をキーに localStorage に保存する。収録曲のハッシュはビルド時に計算する。
 

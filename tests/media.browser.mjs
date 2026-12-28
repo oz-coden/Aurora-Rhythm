@@ -128,6 +128,18 @@ try {
     () => document.querySelectorAll("#library>div").length === 2,
   );
   assert.deepEqual(await counts(), [2, 1, false, 1]);
+  await q("libraryQuery").fill("ＭＯＯＮ creator");
+  assert.equal(await p.locator("#library>div").count(), 1);
+  await p.click("#library .favorite");
+  await p.waitForSelector('#library .favorite[aria-pressed="true"]');
+  await q("libraryQuery").fill("");
+  await q("librarySort").selectOption("oldest");
+  assert.match(
+    await p.locator("#library button").first().innerText(),
+    /Base Aurora/,
+  );
+  await q("librarySort").selectOption("title");
+  assert.equal(await p.locator("#library>div").count(), 2);
   await p.reload();
   await ready();
   await open();
@@ -145,6 +157,10 @@ try {
   await ready();
   await open();
   await click("savedTracksTab");
+  await click("libraryStars");
+  assert.equal(await p.locator("#library>div").count(), 1);
+  assert.match(await p.locator("#library button").first().innerText(), /Moon/);
+  await click("libraryStars");
   const remove = async (name, n) => {
     await p
       .getByRole("button", {
@@ -171,6 +187,20 @@ try {
   await click("savedTracksTab");
   await remove("Moon · Creator · 1.1", 0);
   assert.deepEqual(await counts(), [0, 0, false, 1]);
+  assert.equal(
+    await p.evaluate(async () => {
+      const db = await new Promise((resolve) => {
+        const req = indexedDB.open("aurora.rhythm");
+        req.onsuccess = () => resolve(req.result);
+      });
+      const req = db.transaction("favorites").objectStore("favorites").count();
+      db.close();
+      return new Promise((resolve) => {
+        req.onsuccess = () => resolve(req.result);
+      });
+    }),
+    0,
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Independent EASY selection, chart credits, audio reuse and last-reference cleanup PASS",
