@@ -1,4 +1,4 @@
-import { expandSlides, pathStep } from "./slides.ts";
+import { expandSlides, mirrorNote, pathStep } from "./slides.ts";
 import {
   keys,
   score,
@@ -60,12 +60,18 @@ export function layoutOf(chart: Chart, level: Difficulty): Layout {
   }
   return { notes: chart.notes, auroraCues: chart.auroraCues };
 }
-export function playNotes(chart: Chart, level: Difficulty, six = false) {
+export function playNotes(
+  chart: Chart,
+  level: Difficulty,
+  six = false,
+  mirror = false,
+) {
   const notes =
     level === "veryHard"
       ? layoutOf(chart, level).notes
       : arrange(chart.notes, level);
-  return expandSlides(six ? notes.filter((n) => n.lane !== 0) : notes);
+  const selected = six ? notes.filter((n) => n.lane !== 0) : notes;
+  return expandSlides(mirror ? selected.map(mirrorNote) : selected);
 }
 export function updateLayout(
   chart: Chart,
@@ -88,10 +94,12 @@ export function performanceKey(
   c: Chart,
   level: Difficulty,
   six = false,
+  mirror = false,
 ) {
   // A skin, title or sky edit can be auditioned with an existing performance.
   const id = JSON.stringify([
     six ? "six-key-v1" : 1,
+    ...(mirror && level !== "solo" ? ["mirror"] : []),
     song,
     level,
     c.chartEndTime,

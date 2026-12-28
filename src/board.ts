@@ -4,6 +4,7 @@ import {
   laneHeight,
   type LineSettings,
 } from "./judgment-line.ts";
+import { headColor, type Appearance } from "./appearance.ts";
 import { pathStep } from "./slides.ts";
 import type { TimelineMap } from "./timing.ts";
 import { Actor, Renderable, Transform, type Scene } from "@simpludify/web";
@@ -100,8 +101,15 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     solo: boolean,
     calm: boolean,
     map: TimelineMap,
-    controls: LineSettings & { six: boolean; speed: number; alpha: number },
+    controls: LineSettings & {
+      six: boolean;
+      speed: number;
+      alpha: number;
+      appearance: Appearance;
+    },
   ) => {
+    const style = controls.appearance,
+      scale = style.size / 100;
     const y0 = lineY(controls.lineGap);
     const markerY = y0 + 26;
     for (const bar of [halo, rim, outline, core]) bar.pos.y = y0;
@@ -163,7 +171,7 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
       const y = s.on ? y0 : Math.min(y0 + 58, head);
       const tail = yAt(s.end);
       const aurora = n.lane === 0,
-        col = rgb(n.color);
+        col = rgb(headColor(n, style));
       if (aurora) {
         if (!line[link]) line.push(lineItem());
         const z = line[link++];
@@ -182,20 +190,33 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
           item.pos.y = y;
           item.v.visible = true;
         }
-        b.main.v.width = w;
+        const step = n[pathStep];
+        const plain = !aurora && !step;
+        const diamond = plain && style.shape === "diamond" && n.width === 1;
+        const frame = plain && style.shape === "frame";
+        const height = (aurora ? 20 : 15) * scale;
+        b.main.v.width = diamond ? 27 * scale : w;
+        b.main.v.height = diamond ? 27 * scale : height;
+        b.main.v.rotation = diamond ? Math.PI / 4 : 0;
         b.main.v.color = col;
-        b.main.v.height = aurora ? 20 : 15;
-        b.flare.v.width = w + 6;
+        b.flare.v.width = diamond ? 34 * scale : w + 6;
+        b.flare.v.height = (diamond ? 34 : 26) * scale;
+        b.flare.v.rotation = b.main.v.rotation;
         b.flare.v.color = col;
-        b.shine.v.width = w - 6;
-        b.shine.pos.y = y - (aurora ? 8 : 5);
+        b.shine.v.width = diamond ? 11 * scale : w - 6;
+        b.shine.v.height = diamond
+          ? 11 * scale
+          : frame
+            ? Math.max(3, height - 7)
+            : 3;
+        b.shine.v.rotation = b.main.v.rotation;
+        b.shine.v.color = frame ? 0x091328 : 0xffffff;
+        b.shine.pos.y = frame || diamond ? y : y - height / 2 + 2;
         b.gem.v.visible = b.cut.v.visible = aurora;
         b.body.v.visible = b.tail.v.visible = n.type === "Long";
-        const step = n[pathStep];
         b.body.v.rotation = 0;
         b.gem.v.color = 0xffffff;
         if (step) {
-          b.main.v.color = 0xc9a5ff;
           b.gem.v.visible = true;
           b.gem.v.color = 0xf4deff;
           if (step.next !== undefined) {
@@ -229,7 +250,7 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
       const n = r.ns[hit.id].n;
       for (const lane of n.lane === 0 ? [0, 7] : [n.lane]) {
         const item = burst[lane];
-        item.v.color = rgb(n.color);
+        item.v.color = rgb(headColor(n, style));
         item.pos.y = y0 - (calm ? 0 : d * 0.22);
         item.v.opacity = (1 - d / 260) * 0.95;
         item.v.width = item.v.height = calm ? 14 : 13 + d * 0.115;

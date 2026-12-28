@@ -1,3 +1,4 @@
+import { pathStep } from "./slides.ts";
 import { keys, type Result } from "./rules.ts";
 import { levels, type Difficulty } from "./performance.ts";
 
@@ -141,11 +142,61 @@ export function distribution(r: Result, rate = 1) {
   };
 }
 
+// Count each score unit once. A held tail belongs to its long note.
+export function patterns(r: Result) {
+  type Pattern = {
+    name: string;
+    total: number;
+    good: number;
+    miss: number;
+    practiceAt?: number;
+  };
+  const groups = new Map<string, Pattern>();
+  const simultaneous = new Set<number>();
+  let previous = -Infinity;
+  for (const { n } of r.ns) {
+    if (n.time === previous) simultaneous.add(n.time);
+    previous = n.time;
+  }
+  for (const hit of r.hits) {
+    const n = r.ns[hit.id].n;
+    const name = n[pathStep]
+      ? "スライド"
+      : n.type === "Long"
+        ? "長押し"
+        : simultaneous.has(n.time)
+          ? "同時押し"
+          : n.width > 1
+            ? "幅広"
+            : !n.lane
+              ? "Aurora"
+              : "単押し";
+    const group: Pattern = groups.get(name) ?? {
+      name,
+      total: 0,
+      good: 0,
+      miss: 0,
+    };
+    group.total++;
+    if (hit.g === 2) group.good++;
+    if (hit.g === 3) group.miss++;
+    if (
+      hit.g >= 2 &&
+      (group.practiceAt === undefined || (hit.g === 3 && group.miss === 1))
+    )
+      group.practiceAt = hit.part === "hold" ? n.time + n.duration : n.time;
+    groups.set(name, group);
+  }
+  const weight = (g: Pattern) => (2 * g.miss + g.good) / (g.total + 4);
+  return [...groups.values()].sort((a, b) => weight(b) - weight(a));
+}
+
 export type Attempt = {
   qualifyingPoints: number;
   title: string;
   level: Difficulty;
   six: boolean;
+  mirror: boolean;
   rating: number;
   at: number;
   points: number;
@@ -161,7 +212,9 @@ export type Progress = Attempt & {
   plays: number;
   clears: number;
   fullCombos: number;
+  scores: number[];
 };
+export const historyLimit = 20;
 export function attempt(
   r: Result,
   title: string,
@@ -169,6 +222,7 @@ export function attempt(
   six: boolean,
   rating: number,
   at: number,
+  mirror = false,
 ): Attempt {
   const { fc, fcPlus, perfect, lights } = outcome(r);
   return {
@@ -177,6 +231,7 @@ export function attempt(
     title,
     level,
     six,
+    mirror,
     rating,
     at,
     points: r.points,
@@ -196,6 +251,7 @@ export function advanceProgress(
 ): Progress {
   return {
     ...a,
+    scores: [...(prior?.scores ?? []), a.points].slice(-historyLimit),
     qualifyingPoints: Math.max(
       prior?.qualifyingPoints ?? 0,
       a.qualifyingPoints,
@@ -248,8 +304,12 @@ export function milestones(s: ReturnType<typeof totals>) {
     ["満天の空", "ALL AURORA", s.perfect, 1],
   ] as const;
 }
-export function chartLabel(level: Difficulty, six: boolean) {
-  return levels[level] + (six ? " · 6 KEY" : "");
+export function chartLabel(level: Difficulty, six: boolean, mirror = false) {
+  return (
+    levels[level] +
+    (six ? " · 6 KEY" : "") +
+    (mirror && level !== "solo" ? " · MIRROR" : "")
+  );
 }
 export function marks(
   p: Pick<Attempt, "points" | "fc" | "fcPlus" | "perfect" | "lights">,

@@ -1,3 +1,4 @@
+import { mirrorNote } from "./slides.ts";
 import type { Chart, Layout, Note } from "./rules.ts";
 import { validateNotes, alignCues } from "./chart.ts";
 
@@ -42,13 +43,7 @@ export function pasteRange(chart: Chart, clip: Layout, at: number) {
 export function mirrorRange(chart: Chart, from: number, to: number) {
   copyRange(chart, from, to);
   const notes = chart.notes.map((n) =>
-    n.time >= from && n.time < to && n.lane
-      ? {
-          ...n,
-          lane: 8 - n.width - n.lane,
-          ...(n.type === "Slide" ? { endLane: 7 - n.endLane! } : {}),
-        }
-      : n,
+    n.time >= from && n.time < to ? mirrorNote(n) : n,
   );
   validateNotes(notes, chart.chartEndTime);
   return { ...chart, notes };

@@ -126,6 +126,8 @@ export function syncPlayView({
   set("go", status.playLabel);
   set("demo", status.demoLabel);
   set("modeText", status.modeText);
+  $("mirrorBadge").hidden =
+    !options.mirror || solo || edit || session.fromEditor;
   set(
     "trackText",
     edit

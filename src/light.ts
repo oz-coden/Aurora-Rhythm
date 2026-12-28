@@ -1,4 +1,12 @@
-import type { Note, Cue, BackgroundPoint, Chart } from "./rules.ts";
+import type { Note, Cue, BackgroundPoint, Chart, Result } from "./rules.ts";
+export function auroraPower(
+  r: Pick<Result, "combo" | "max" | "points">,
+  ended: boolean,
+) {
+  const combo = ended ? r.max : r.combo;
+  return 0.55 * Math.min(1, combo / 40) + (0.45 * r.points) / 1000000;
+}
+
 export const colors = [
   "#50f5d1",
   "#64efff",

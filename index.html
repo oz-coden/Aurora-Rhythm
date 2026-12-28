@@ -32,7 +32,7 @@
 <section class="left">
 <div class="kicker" id="modeText">ORIGINAL TRACK &nbsp; / &nbsp; 01</div>
 <h2 id="title">Afterglow</h2>
-<div class="metadata"><span id="tempo">120 BPM</span> <span>·</span> <span id="duration">00:26</span> <span>·</span> <span id="length">56 NOTES</span></div>
+<div class="metadata"><b id="mirrorBadge" hidden>MIRROR</b><span id="tempo">120 BPM</span> <span>·</span> <span id="duration">00:26</span> <span>·</span> <span id="length">56 NOTES</span></div>
 <div class="forplay">
 <div class="choices difficulty" aria-label="難易度"><button id="solo" aria-pressed="false">EASY</button><button id="normal" aria-pressed="false">NORMAL</button><button id="full" aria-pressed="true">HARD</button><button id="veryHard" aria-pressed="false">VERY HARD</button></div>
 <button id="openRating" hidden aria-haspopup="dialog"><strong id="levelNumber"></strong><span>難所を見る <b>›</b></span></button>
@@ -131,6 +131,7 @@
 <div class="topline"><div><div class="kicker" id="resultKind">RESULT</div><h3 id="resultTitle"></h3></div><button id="resultClose" aria-label="閉じる">×</button></div>
 <div class="sheetBody" id="resultBody">
 <div class="heroScore"><strong id="resultRank"></strong><div><strong id="resultPoints"></strong><small id="resultCombo"></small></div></div>
+<strong id="bestDelta" hidden></strong>
 <div id="resultMarks" class="labels"></div><p id="lightInfo" hidden></p>
 <div id="gradeCounts"></div>
 <div id="performanceMetrics"></div>
@@ -141,6 +142,15 @@
 <div id="timingBins"></div>
 <p id="resultMean"></p>
 <p id="resultWeak"></p>
+<details id="scoreHistory" hidden><summary>スコア推移</summary>
+<div class="trendLabels"><span id="trendFirst"></span><b id="trendLast"></b></div>
+<svg id="scorePlot" role="img" viewBox="0 0 320 76"></svg>
+<small id="trendCaption"></small>
+</details>
+<details id="patternDetails"><summary>配置別の判定と練習</summary>
+<p>この演奏での GOOD・MISS の割合をもとに、練習のおすすめ順に表示します。同じ時刻のタップは同時押し、長押しは始点と保持、スライドは通過する鍵ごとに数えます。</p>
+<div id="patternRows"></div>
+</details>
 <details id="laneDetails"><summary>キー別の判定</summary><div class="laneTable" id="laneTable"></div></details>
 </div>
 <div class="actions"><button class="outline" id="resultTrack" aria-haspopup="dialog">選曲</button><button class="outline" id="resultDrill" aria-haspopup="dialog">区間練習</button><button id="resultAgain" class="primary">もう一度演奏</button></div>
@@ -186,18 +196,36 @@
 <dialog id="dialog" class="sheet" aria-label="設定と操作方法">
 <div class="topline"><h3>設定と操作方法</h3><button id="close" aria-label="閉じる">×</button></div>
 <div class="controlsPane">
+<h4>演奏モード</h4>
+<label class="option">ミラー<input id="mirror" type="checkbox"></label>
+<p>中央6鍵の配置を左右反転します。記録は通常配置と別です。EASY と譜面編集の試奏には影響しません。</p>
 <label class="option" for="sixPref">6鍵のみで演奏 <input id="sixPref" type="checkbox"></label>
 <p>両端の Aurora を外し、中央の6鍵だけを判定します。スコアとクリア状況は通常と別に記録します。</p>
 <div class="sliderPair"><label>ノーツ速度 <output id="speedValue"></output><input type="range" id="speed" min="50" max="300" step="5" value="100"></label><label>レーンの透明度 <output id="alphaValue"></output><input type="range" id="alpha" min="0" max="100" step="5" value="0"></label></div>
 <section class="linePanel" aria-labelledby="lineHeading">
 <div class="row bindHead"><h4 id="lineHeading">判定ライン</h4><button class="outline" id="lineReset">標準に戻す</button></div>
-<div id="linePreview" aria-hidden="true"><div><i></i><b></b><em></em></div></div>
+<div id="linePreview" aria-hidden="true"><div><i></i><b></b><em></em><span>FAST</span></div></div>
 <div class="lineOptions">
 <label>下端からの高さ <output id="gapValue" for="lineGap"></output><input type="range" id="lineGap" min="6" max="240" step="6" value="60"></label>
 <label>太さ<select id="lineWeight"><option value="3">細め</option><option value="6" selected>標準</option><option value="10">太め</option></select></label>
 <button id="lineEdge" class="outline">ボタン直上</button>
 </div>
 <p>白い線に合わせてノーツと拍線も上下します。音と判定のタイミングは変わりません。</p>
+<details id="appearance">
+<summary>ノーツの形・色・サイズと判定表示</summary>
+<div class="appearanceGrid">
+<label>形状<select id="noteShape"><option value="bar">バー</option><option value="frame">フレーム</option><option value="diamond">ひし形</option></select></label>
+<label>サイズ<select id="noteSize"><option value="75">小</option><option value="100">標準</option><option value="130">大</option></select></label>
+<label>配色<select id="notePalette"><option value="chart">譜面の色</option><option value="hands">左右で色分け</option><option value="single">単色</option></select></label>
+<label>FAST / SLOW<select id="timingPosition"><option value="upper">上部</option><option value="center">中央</option><option value="line">判定ラインの上</option></select></label>
+</div>
+<div id="noteColors" class="appearanceGrid" hidden>
+<label class="option"><span id="leftName">左側</span><input type="color" id="leftColor"></label>
+<label class="option" id="rightLabel">右側<input type="color" id="rightColor"></label>
+</div>
+<p>金色の長押しの帯、紫のスライド、両端の光は元の目印を残します。ひし形でも幅広ノーツはバーで表示します。</p>
+<button class="outline" id="appearanceReset">表示を標準に戻す</button>
+</details>
 </section>
 <div class="row bindHead"><h4>キー配置</h4><button id="resetKeys" class="outline">初期配置に戻す</button></div>
 <div id="bindings"></div><p id="bindHint" role="status"></p>
@@ -222,6 +250,8 @@
 <div class="row"><button id="earlier" class="outline">−10 ms</button><button id="later" class="outline">＋10 ms</button><button id="resetSongOffset" class="outline">0 に戻す</button></div>
 <p>音がノーツより遅いときは ＋、早いときは −。全難易度・試聴にも反映されます。判定補正は変わりません。</p>
 <p id="songStatus" role="status"></p></section>
+<h4>背景演出</h4>
+<label class="option">コンボと得点でオーロラを強める<input id="reactive" type="checkbox"></label>
 <label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
 <p id="prefStatus" role="status">音量・補正・背景の動き・成功の光をこのブラウザに保存します。</p>
 <details class="tool"><summary>データ移行・バックアップ</summary>

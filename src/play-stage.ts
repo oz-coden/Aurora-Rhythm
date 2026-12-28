@@ -5,7 +5,7 @@ import type { PlaybackSession } from "./session.ts";
 import type { TimelineMap } from "./timing.ts";
 import { $, clock, set } from "./ui.ts";
 import { scoreDisplay, judgmentDisplay } from "./hud.ts";
-import { performanceLights } from "./light.ts";
+import { auroraPower, performanceLights } from "./light.ts";
 import { Sky, scheduled, type Pulse } from "./sky.ts";
 import { highway } from "./board.ts";
 
@@ -33,6 +33,14 @@ export function playStage(
     return [];
   }
 
+  function power(s: PlaybackSession) {
+    return options.appearance.reactive &&
+      prefs.effects &&
+      !prefs.calm &&
+      !s.fromEditor
+      ? auroraPower(s.result, s.ends)
+      : 0;
+  }
   function idleFrame(
     session: PlaybackSession,
     index: number,
@@ -49,7 +57,14 @@ export function playStage(
           ? session.end
           : viewTime,
     );
-    sky.paint(now * 0.55, tint, previewPulses(now, index), false);
+    sky.paint(
+      now * 0.55,
+      tint,
+      previewPulses(now, index),
+      false,
+      false,
+      session.ends ? power(session) : 0,
+    );
   }
 
   function paint(
@@ -108,6 +123,7 @@ export function playStage(
       pulses,
       prefs.calm,
       still || session.ends,
+      still || edit ? 0 : power(session),
     );
     draw(r, chartMs, tint, solo, prefs.calm, map, options);
     renderScore(session, cues, stones, edit);

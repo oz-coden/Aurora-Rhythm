@@ -5,6 +5,7 @@ import {
   levels,
   type Take,
 } from "./performance.ts";
+import { historyLimit } from "./results.ts";
 import { keys } from "./rules.ts";
 import { controls, validControls, type Controls } from "./controls.ts";
 import {
@@ -74,6 +75,14 @@ function validate(data: Data) {
       typeof p.level !== "string" ||
       !Object.hasOwn(levels, p.level) ||
       !count(p.rating, 20) ||
+      (p.mirror !== undefined && typeof p.mirror !== "boolean") ||
+      (p.scores !== undefined &&
+        (!Array.isArray(p.scores) ||
+          p.scores.length < 1 ||
+          p.scores.length > historyLimit ||
+          p.scores.length > p.plays ||
+          !p.scores.every((v) => count(v, p.points)) ||
+          p.scores.at(-1) !== r.latest?.points)) ||
       ![p.six, p.fc, p.fcPlus, p.perfect, p.lights].every(
         (v) => typeof v === "boolean",
       ) ||

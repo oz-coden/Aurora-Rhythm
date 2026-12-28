@@ -212,31 +212,31 @@ export function saveTake(
 ) {
   // Read and compare inside the write transaction so that a slower tab
   // cannot overwrite a better score with stale results.
-  return transaction<{ records: Records; progress: Progress }>(
-    "takes",
-    "readwrite",
-    (s, answer) => {
-      const r = s.get(scorePrefix + id);
-      r.onsuccess = () => {
-        const dbBest = check(r.result?.best) ? r.result : undefined;
-        const prior = retained ? collect(dbBest, retained.best) : dbBest;
-        const records = collect(prior, take);
-        s.put(records, scorePrefix + id);
-        const progressKey = progressPrefix + id;
-        const latest = s.get(progressKey);
-        latest.onsuccess = () => {
-          const old = latest.result;
-          const previous =
-            retainedProgress && (!old || retainedProgress.plays > old.plays)
-              ? retainedProgress
-              : old;
-          const progress = advanceProgress(id, previous, attempt);
-          s.put(progress, progressKey);
-          answer({ records, progress });
-        };
+  return transaction<{
+    records: Records;
+    progress: Progress;
+    previousBest?: number;
+  }>("takes", "readwrite", (s, answer) => {
+    const r = s.get(scorePrefix + id);
+    r.onsuccess = () => {
+      const dbBest = check(r.result?.best) ? r.result : undefined;
+      const prior = retained ? collect(dbBest, retained.best) : dbBest;
+      const records = collect(prior, take);
+      s.put(records, scorePrefix + id);
+      const progressKey = progressPrefix + id;
+      const latest = s.get(progressKey);
+      latest.onsuccess = () => {
+        const old = latest.result;
+        const previous =
+          retainedProgress && (!old || retainedProgress.plays > old.plays)
+            ? retainedProgress
+            : old;
+        const progress = advanceProgress(id, previous, attempt);
+        s.put(progress, progressKey);
+        answer({ records, progress, previousBest: prior?.best.points });
       };
-    },
-  );
+    };
+  });
 }
 
 export async function storeSong({ file, ...entry }: Draft & { file: File }) {
