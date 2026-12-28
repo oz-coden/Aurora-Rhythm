@@ -65,11 +65,9 @@ export function pauseControls(
     set(
       "pauseHint",
       message +
-        (demo
-          ? "再開する位置を選べます。"
-          : s.replay
-            ? ""
-            : "カウント後に再開します。長押し中のキーはカウント中に押し直してください。"),
+        (demo || s.replay
+          ? ""
+          : "長押し中のキーはカウント中に押し直してください。"),
     );
     set("restartPlay", s.training ? "区間の最初から" : "最初から");
     for (const b of controls) b.disabled = false;

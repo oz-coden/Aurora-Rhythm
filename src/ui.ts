@@ -13,3 +13,19 @@ export const clock = (ms: number) =>
   [Math.floor(Math.max(0, ms) / 60000), Math.floor(Math.max(0, ms) / 1000) % 60]
     .map((v) => String(v).padStart(2, "0"))
     .join(":");
+
+// Each sheet keeps its navigation visible while the selected section scrolls.
+export function panelSwitch(id: string, onChange?: (panel: string) => void) {
+  const buttons = all("#" + id + " button");
+  const body = $(id).parentElement!.querySelector<HTMLElement>(".sheetBody")!;
+  function select(active: HTMLElement) {
+    for (const b of buttons) {
+      selected(b, b === active);
+      $(b.getAttribute("aria-controls")!).hidden = b !== active;
+    }
+    body.scrollTop = 0;
+    onChange?.(active.getAttribute("aria-controls")!);
+  }
+  for (const b of buttons) b.onclick = () => select(b);
+  return () => select(buttons[0]);
+}

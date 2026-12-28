@@ -1113,6 +1113,32 @@ nav button {
   font-size: 13px;
   padding: 9px 13px;
 }
+.editorStatus {
+  max-height: 12svh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+#editor #editHint {
+  margin: 0;
+  font-size: 12px;
+}
+#editHint:empty, #pauseHint:empty {
+  display: none;
+}
+#editorHeading {
+  max-height: 3em;
+  overflow-y: auto;
+}
+.editingActions {
+  margin-top: 8px;
+  border-top: 1px solid var(--edge);
+  padding-top: 10px;
+}
+@media (max-height: 500px) {
+  dialog#editor[open] {
+    display: block;
+  }
+}
 #editor {
   width: min(900px, 96vw);
 }
@@ -1432,6 +1458,14 @@ body.cinema {
 #tracks {
   width: min(685px, 96vw);
 }
+/* Keep the category buttons in place as the selected content changes height. */
+:is(#dialog, #progressPanel, #tracks)[open] {
+  margin-block: max(5svh, (100svh - 660px) / 2) auto;
+  max-height: min(90svh, 660px);
+}
+#dialog[open],
+#progressPanel[open],
+#editor[open],
 #tracks[open],
 #results[open] {
   display: flex;
@@ -1443,12 +1477,12 @@ body.cinema {
   padding: 6px;
   margin-inline: -6px;
 }
-.trackLinks {
+.panelSwitch {
   display: flex;
   gap: 5px;
   margin: 12px 0 8px;
 }
-.trackLinks button {
+.panelSwitch button {
   flex: 1;
   font-size: 13px;
   padding: 9px 2px;
@@ -1456,7 +1490,8 @@ body.cinema {
   color: #d8e9fa;
   border: 1px solid var(--edge);
 }
-.trackLinks button:last-child {
+.panelSwitch button[aria-pressed="true"] {
+  background: #62f3ce18;
   color: var(--mint);
   border-color: #83f9da66;
 }
@@ -1465,13 +1500,26 @@ body.cinema {
   grid-template-columns: 1fr auto;
   align-items: center;
   column-gap: 12px;
+  margin-bottom: 12px;
 }
-#levelHint {
-  grid-column: 1 / -1;
-  min-height: 1.8em;
+#draftSource:not([hidden]) {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
 }
-#trackBody [tabindex] {
-  scroll-margin-top: 10px;
+#currentTrack {
+  overflow-wrap: anywhere;
+}
+#tracks #openHint:not(:empty) {
+  max-height: 18svh;
+  overflow-y: auto;
+  margin-bottom: 0;
+}
+#dialog p:empty,
+#results p:empty,
+#tracks #openHint:empty,
+#hint:empty {
+  display: none;
 }
 #tracks .song[aria-current="true"] {
   border-color: var(--mint);
@@ -1531,7 +1579,7 @@ body.cinema {
   font:
     italic 30px/1.25 Georgia,
     serif;
-  margin: 43px 0 5px;
+  margin: 14px 0 3px;
   letter-spacing: -0.035em;
 }
 .divider {
@@ -1545,8 +1593,6 @@ body.cinema {
 :is(#drafts,#library) {
   font-size: 13px;
   color: var(--soft);
-  max-height: 150px;
-  overflow: auto;
 }
 :is(#drafts,#library) > div {
   gap: 6px;
@@ -1581,8 +1627,9 @@ body.cinema {
 #tracks .actions {
   margin-top: 6px;
 }
-#dialog .topline {
-  justify-content: space-between;
+#dialog #prefStatus {
+  margin: 8px 0 0;
+  color: #fed697;
 }
 .calibration {
   padding: 14px;
@@ -1620,14 +1667,47 @@ body.cinema {
   color: var(--mint);
   background: #62f3ce18;
 }
-#openTrack {
+nav button {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
 }
+nav svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#editors > button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  text-align: left;
+  border: 1px solid var(--edge);
+  margin-top: 10px;
+  padding: 14px;
+  font-size: 15px;
+}
+#editors > button::after {
+  content: "›";
+  grid-column: 2;
+  grid-row: 1 / 3;
+  align-self: center;
+  font-size: 22px;
+  color: var(--mint);
+}
+#editors small {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 400;
+  white-space: normal;
+}
 @media (max-width: 360px) {
-  #openTrack svg {
+  nav svg {
     display: none;
   }
   header nav button {
@@ -1812,7 +1892,7 @@ body.cinema {
   }
   .song strong {
     font-size: clamp(17px, 5vw, 25px);
-    margin: 30px 0 3px;
+    margin: 12px 0 3px;
   }
   .song small,
   .song span {
@@ -2149,8 +2229,66 @@ body.seeThrough:before {
 .left .difficulty {
   margin-top: clamp(12px, 2.4vh, 25px);
 }
-.left #guide {
-  min-height: 3.6em;
+.quickGuide {
+  display: none;
+  border-top: 1px solid var(--edge);
+  margin: 22px 0;
+  padding-top: 22px;
+}
+#guide {
+  color: #e3edfc;
+  font-size: 14px;
+  line-height: 1.8;
+}
+.noteKey, .noteKey span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.noteKey {
+  margin-top: 12px;
+  gap: 18px;
+  font-size: 13px;
+  color: var(--soft);
+}
+.noteKey span::before {
+  content: "";
+  width: 17px;
+  height: 7px;
+  border-radius: 2px;
+  background: #ffdc89;
+  box-shadow: inset 0 0 0 1px #fff8;
+}
+.noteKey .slideKey::before {
+  background: #b8a3ff;
+  transform: skew(-35deg);
+}
+.standby .right :is(#scoreHeading, #score, .combo, #grades, #record, #stones),
+.playing:not(.editing) :is(.left .forplay, #demo, .bestline, #progressOpen) {
+  display: none;
+}
+@media (min-width: 861px) {
+  .standby .quickGuide {
+    display: block;
+  }
+  .standby .right .bestline {
+    margin: 0 0 16px;
+    padding: 0;
+    border: 0;
+    flex-wrap: wrap;
+  }
+  .standby .bestline strong {
+    margin-top: 4px;
+    font-size: clamp(22px, 2.25vw, 32px);
+    letter-spacing: -.04em;
+  }
+}
+@media (max-width: 860px) {
+  .standby .right .bestline {
+    padding: 0;
+    border: 0;
+    justify-content: space-between;
+  }
 }
 .right .bestline {
   margin-top: 12px;
@@ -2172,11 +2310,10 @@ body.seeThrough:before {
   margin: 14px 0 8px;
   overflow-wrap: anywhere;
 }
-.controlsPane {
-  margin: 14px 0 18px;
-  border-bottom: 1px solid var(--edge);
+#dialog section > h4:first-child {
+  margin-top: 0;
 }
-#dialog .controlsPane p,
+#dialog .sheetBody p,
 #drill p,
 #results p,
 #progressPanel p {
@@ -2386,16 +2523,6 @@ body.seeThrough:before {
   color: #ffd8ac;
   background: #ffd3900f;
 }
-#progressTabs {
-  margin: 18px 0 10px;
-}
-#progressTabs button {
-  padding: 7px 5px;
-  font-size: 13px;
-}
-#progressTabs [aria-pressed="true"] {
-  color: var(--mint);
-}
 #progressPanel .recordRow,
 #medalGrid > div {
   display: block;
@@ -2480,7 +2607,7 @@ body.seeThrough:before {
   }
 }
 @media (max-width: 560px) {
-  .trackLinks button {
+  .panelSwitch button {
     font-size: 11px;
     padding-inline: 1px;
   }
@@ -2491,16 +2618,9 @@ body.seeThrough:before {
     font-size: 11px;
     padding: 9px 5px;
   }
-  #tracks #levelHint {
-    margin: 6px 0;
-    font-size: 12px;
-  }
   #results .actions,
   #drill .actions {
     margin-top: 10px;
-  }
-  #progressTabs button {
-    font-size: 11px;
   }
   #gradeCounts small,
   #totalStats small {
@@ -2565,14 +2685,13 @@ body.seeThrough:before {
   overflow: auto;
 }
 @media (max-height: 480px) {
-  #results .kicker,
-  #tracks .kicker {
+  #results .kicker {
     display: none;
   }
   #resultTitle {
     max-height: 1.6em;
   }
-  .trackLinks {
+  .panelSwitch {
     margin-block: 4px;
   }
 }
@@ -3051,7 +3170,7 @@ body.focusPlay {
 }
 #setlist .cardLevel {
   position: static;
-  margin-top: 8px;
+  margin-top: 4px;
 }
 @media (max-width: 560px) {
   #setlist .song span {

@@ -166,4 +166,5 @@ export function calibrate(
     if (document.hidden) cancel();
   });
   window.addEventListener("pagehide", cancel);
+  return cancel;
 }

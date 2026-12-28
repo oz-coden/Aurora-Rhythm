@@ -1,4 +1,4 @@
-import { $, button, selected, set } from "./ui.ts";
+import { $, button, panelSwitch, selected, set } from "./ui.ts";
 import { showPatterns } from "./result-details.ts";
 import { compareLevels } from "./rating-check.ts";
 import { levelText, estimateLevel } from "./rating.ts";
@@ -81,8 +81,7 @@ export function resultPanel(
     set(
       "lightInfo",
       `Aurora 始点 ${struck} / ${heads}` +
-        (holds ? `　保持 ${sustained} / ${holds}` : "") +
-        (o.lights ? "" : "　光完成にはすべての始点・保持がGOOD以上必要です。"),
+        (holds ? `　保持 ${sustained} / ${holds}` : ""),
     );
     const metrics = accuracy(r);
     const percent = (v: number | null) =>
@@ -114,6 +113,7 @@ export function resultPanel(
     set("fastTotal", "FAST　" + d.fast);
     set("slowTotal", "SLOW　" + d.slow);
     set("centerTotal", "±5 ms　" + d.steady);
+    $("timingDetails").hidden = d.mean === null;
     const ymax = Math.max(1, ...d.bins);
     $("timingBins").replaceChildren(
       ...d.bins.map((n, i) => {
@@ -166,9 +166,7 @@ export function resultPanel(
           w.good +
           "・MISS " +
           w.miss
-        : d.mean === null
-          ? "成功した打鍵がないため、キー別の傾向は未判定です。"
-          : "全レーンの打鍵が GREAT 以上です。") +
+        : "") +
         (d.holdErrors
           ? "　長押しの保持・離鍵で GOOD 以下 " + d.holdErrors + " 回。"
           : ""),
@@ -204,14 +202,7 @@ export function progressPanel(host: {
   select: (level: Difficulty) => void;
 }) {
   const dialog = $<HTMLDialogElement>("progressPanel");
-  const tabs = ["tabSong", "tabMedals", "tabHistory"];
-  function tab(i: number) {
-    tabs.forEach((id, j) => selected($(id), j === i));
-    ["songSection", "medalsSection", "historySection"].forEach(
-      (id, j) => ($(id).hidden = i !== j),
-    );
-  }
-  tabs.forEach((id, i) => (button(id).onclick = () => tab(i)));
+  const resetProgress = panelSwitch("progressTabs");
   function describe(p: Progress) {
     return (
       rankFor(p.points) +
@@ -228,7 +219,7 @@ export function progressPanel(host: {
       { chart, key, six, mirror, level: current } = host.get();
     const modeName = (six ? "6鍵" : "通常") + (mirror ? " · MIRROR" : "");
     set("progressSong", chart.metadata.title + "　/　" + modeName);
-    tab(0);
+    resetProgress();
     set("progressStatus", "記録を確認中…");
     for (const id of [
       "danTitle",

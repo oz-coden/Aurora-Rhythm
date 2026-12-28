@@ -76,25 +76,19 @@ export function playStatus({
   };
 }
 export function playingHint(
-  session: Pick<PlaybackSession, "drill" | "training" | "replay" | "demo">,
+  session: Pick<PlaybackSession, "drill" | "training" | "demo">,
 ) {
-  if (session.demo && session.training) return "光の試聴中。Esc で終了。";
+  if (session.demo && session.training) return "Esc で終了";
   const plan = session.drill;
-  return plan
-    ? plan.rate.toFixed(2) +
-        "×　" +
-        (plan.loop ? "↻ " + plan.pass + " 周目　" : "") +
-        (plan.previous !== undefined
-          ? "前回 " + plan.previous.toLocaleString("ja-JP") + " 点。"
-          : "") +
-        "Esc で一時停止。"
-    : (session.training ? "区間練習。" : "") +
-        (session.replay
-          ? "リプレイ再生中。"
-          : session.demo
-            ? "自動演奏中。"
-            : "白い線でキーを押します。") +
-        "Esc で一時停止。";
+  if (!plan) return "Esc で一時停止";
+  return (
+    plan.rate.toFixed(2) +
+    "×" +
+    (plan.loop ? "　↻ " + plan.pass + " 周目" : "") +
+    (plan.previous !== undefined
+      ? "　前回 " + plan.previous.toLocaleString("ja-JP") + " 点"
+      : "")
+  );
 }
 export function resultHint(
   session: Pick<PlaybackSession, "result" | "drill" | "training">,
@@ -111,7 +105,7 @@ export function resultHint(
   return {
     weak: bad ? r.ns[bad.id].n.time : undefined,
     message: timed.length
-      ? "打鍵の平均は " +
+      ? "平均 " +
         (Math.abs(mean) < 0.5
           ? "±0 ms"
           : Math.abs(Math.round(mean)) +
@@ -120,7 +114,7 @@ export function resultHint(
         "。" +
         (session.training ? "区間練習の結果です。" : "")
       : session.training
-        ? "区間練習が終了しました。記録には残りません。"
-        : "「お手本」でキーを押す位置を確認できます。",
+        ? "区間練習終了"
+        : "",
   };
 }

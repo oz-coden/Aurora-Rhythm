@@ -38,6 +38,7 @@ try {
   await page.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await page.waitForSelector("#go:enabled");
   await tap("openTrack");
+  await tap("fileTracksTab");
   const fixture = {
     metadata: { title: "Touch", baseBpm: 120 },
     // Allow software-rendered sessions to deliver every touch before the result.
@@ -81,6 +82,7 @@ try {
     }
     if (mode !== "portrait") {
       await tap("settings");
+      await tap("viewPrefsTab");
       if (six) await page.locator("#lineGap").press("End");
       else await tap("lineEdge");
       await page.selectOption("#lineWeight", "10");

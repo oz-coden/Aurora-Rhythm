@@ -16,7 +16,16 @@ import {
   type DraftInfo,
 } from "./storage.ts";
 import type { Transport, Track } from "./transport.ts";
-import { $, all, clock, field, selected, set, button } from "./ui.ts";
+import {
+  $,
+  all,
+  clock,
+  field,
+  panelSwitch,
+  selected,
+  set,
+  button,
+} from "./ui.ts";
 declare const SAMPLE: Chart, TRACKS: BundledTrack[];
 const catalog = TRACKS;
 const bundled = (key: string) => catalog.find((t) => t.key === key);
@@ -41,7 +50,6 @@ export function setlist(host: {
   canImport: () => boolean;
   six: () => boolean;
   toggleSix: () => void;
-  auroraKey: () => string;
 }) {
   const { transport } = host;
   let original: File | undefined;
@@ -89,22 +97,11 @@ export function setlist(host: {
   function refreshSetlist() {
     const six = host.six();
     if (six && desired === "solo") desired = "normal";
-    const style = six ? "中央6鍵" : "6鍵 ＋ " + host.auroraKey();
     $("levelChoices").querySelector<HTMLButtonElement>(
       "[data-level=solo]",
     )!.disabled = six;
     for (const item of all("#levelChoices button"))
       selected(item, item.dataset.level === desired);
-    set(
-      "levelHint",
-      desired === "solo"
-        ? host.auroraKey() + " のみ。両端の光を同時に演奏。"
-        : desired === "normal"
-          ? style + "。音数を減らし、同時押しを省いた譜面。"
-          : desired === "veryHard"
-            ? style + "。16分の連打・同時押し・長押しを組み合わせた上級譜面。"
-            : style + "。基本譜面の全ノーツを演奏。",
-    );
     for (const [chart, id, lv] of [
       [SAMPLE, "sampleInfo", "sampleLevel"],
       ...catalog.map(
@@ -194,7 +191,7 @@ export function setlist(host: {
       }
       if (known.has(previous)) audioChoice.value = previous;
       audioChoice.parentElement!.hidden = !items.length;
-      box.textContent = items.length ? "" : "保存した曲はここから選べます。";
+      box.textContent = items.length ? "" : "保存した曲はありません。";
       for (const d of items) {
         const row = document.createElement("div"),
           open = document.createElement("button"),
@@ -238,18 +235,19 @@ export function setlist(host: {
     const list = $("drafts"),
       id = ++listing;
     list.textContent = "確認中…";
+    $("draftSource").hidden = true;
     try {
       const items = await drafts();
       if (id !== listing) return;
-      list.textContent = items.length
-        ? ""
-        : "譜面や光、背景を編集すると、ここから復元できます。";
+      list.textContent = items.length ? "" : "下書きはありません。";
       for (const d of items) {
         const row = document.createElement("div"),
           open = document.createElement("button"),
           remove = document.createElement("button");
         const info = document.createElement("small");
         const local = d.song !== "afterglow" && !bundled(d.song);
+        if (local && host.get().key !== d.song && !known.has(d.song))
+          $("draftSource").hidden = false;
         info.textContent =
           new Date(d.updated).toLocaleString("ja-JP") +
           (local
@@ -299,19 +297,15 @@ export function setlist(host: {
   audioFile.onchange = () => {
     if (audioFile.files?.length) audioChoice.value = "";
   };
-  for (const link of all(".trackLinks button")) {
-    link.onclick = () => {
-      const target = $(link.getAttribute("aria-controls")!);
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: "start" });
-    };
-  }
+  const resetTracks = panelSwitch("trackSwitch", () => set("openHint", ""));
   let loading = false;
   $("openTrack").onclick = () => {
     form.reset();
+    field("draftAudio").value = "";
+    resetTracks();
     field("bpm").disabled = false;
     set(
-      "openHint",
+      "currentTrack",
       "現在の曲　" +
         host.get().chart.metadata.title +
         (draft.unsaved ? "（未保存）" : ""),
@@ -321,7 +315,6 @@ export function setlist(host: {
     set("libraryStatus", "");
     void listLibrary().then(listDrafts);
     trackDialog.showModal();
-    $("trackBody").scrollTop = 0;
     const { key } = host.get();
     for (const card of all("#setlist .song"))
       card.setAttribute(
@@ -389,7 +382,14 @@ export function setlist(host: {
           : undefined;
       const prepared = await prepareTrack(
         stored
-          ? { kind: "draft", draft: stored, song: library ? undefined : song }
+          ? {
+              kind: "draft",
+              draft: stored,
+              song:
+                library || known.has(stored.song)
+                  ? undefined
+                  : field("draftAudio").files?.[0],
+            }
           : typeof source === "string"
             ? { kind: "catalog", key: source }
             : { kind: "files", song, chart: file, bpm: +field("bpm").value },
@@ -436,7 +436,6 @@ export function setlist(host: {
         );
     } catch (e) {
       set("openHint", "読み込めません。" + (e as Error).message);
-      $("openHint").scrollIntoView({ block: "nearest" });
     } finally {
       if (buffer && buffer !== host.get().audio) buffer.release();
       for (const item of controls) item.disabled = false;

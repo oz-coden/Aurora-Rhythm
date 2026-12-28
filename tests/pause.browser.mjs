@@ -51,27 +51,50 @@ try {
   await page.setViewportSize({ width: 320, height: 640 });
   await click("openTrack");
   for (const target of [
-    "fileHeading",
-    "savedHeading",
-    "draftHeading",
-    "trackOptions",
+    "fileTracks",
+    "savedTracks",
+    "draftTracks",
+    "setlist",
   ]) {
-    await page.click('[aria-controls="' + target + '"]');
+    await click(target + "Tab");
+    assert.equal(await q(target + "Tab").getAttribute("aria-pressed"), "true");
+    assert.ok(await q(target).isVisible());
+    assert.equal(
+      await page.locator("#trackBody > [aria-labelledby]:visible").count(),
+      1,
+    );
     assert.ok(
-      await q(target).evaluate((e) => {
-        const box = e.getBoundingClientRect(),
-          body = document.querySelector("#trackBody").getBoundingClientRect();
-        return (
-          document.activeElement === e &&
-          box.top >= body.top - 1 &&
-          box.bottom <= body.bottom + 1 &&
-          body.right <= innerWidth
-        );
-      }),
-      target,
+      await q("trackBody").evaluate(
+        (e) =>
+          !e.scrollTop &&
+          e.scrollWidth <= e.clientWidth &&
+          e.getBoundingClientRect().right <= innerWidth,
+      ),
     );
   }
   await click("trackClose");
+  assert.ok(await q("score").isHidden());
+  assert.ok(await q("best").isVisible());
+  await click("openEditors");
+  await page.keyboard.press("Escape");
+  assert.ok(await q("editors").isHidden());
+  await click("settings");
+  for (const panel of ["viewPrefs", "dataPrefs", "playPrefs", "soundPrefs"]) {
+    await click(panel + "Tab");
+    assert.ok(await q(panel).isVisible());
+    assert.ok(
+      await q("dialog").evaluate(
+        (e) =>
+          e.scrollWidth <= e.clientWidth &&
+          e.querySelector(".sheetBody").scrollWidth <=
+            e.querySelector(".sheetBody").clientWidth,
+      ),
+    );
+  }
+  await click("calibrate");
+  await click("playPrefsTab");
+  assert.ok(await q("tap").isDisabled());
+  await click("close");
   await click("go");
   await page.waitForSelector("body.playing");
   assert.ok(await q("demoSeek").isHidden());
@@ -107,7 +130,7 @@ try {
   await click("endPlay");
   await page.waitForSelector("#demo:enabled");
   assert.deepEqual(errors, []);
-  console.log("Track links, pause, resume, restart and exit PASS");
+  console.log("Panel switching, pause, resume, restart and exit PASS");
 } finally {
   await browser.close();
 }

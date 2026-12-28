@@ -12,22 +12,22 @@
 <main>
 <header>
 <h1><span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>Aurora&nbsp;<em>Rhythm</em></h1>
-<nav aria-label="選曲と編集">
+<nav aria-label="メインメニュー">
 <button id="openTrack" aria-haspopup="dialog" disabled><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 4h10M2 9h6M2 14h4M15 14V3l3 1"/><circle cx="12.5" cy="14" r="2.5"/></svg>選曲</button>
-<button id="chartEdit" aria-haspopup="dialog" disabled>譜面を編集</button>
-<button id="edit">光を編集</button><button id="live" hidden>演奏に戻る</button>
-<button id="skyEdit" aria-haspopup="dialog" disabled>背景を編集</button>
+<button id="openEditors" aria-haspopup="dialog" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m3 13 10-10 4 4-10 10-5 1zM11 5l4 4"/></svg>編集</button>
+<button id="live" hidden>演奏に戻る</button>
+<button id="learn" aria-haspopup="dialog"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M7.6 7.7a2.5 2.5 0 1 1 4 2c-1 .7-1.6.9-1.6 2M10 14v.2"/></svg>遊び方</button>
 </nav>
 <div class="prefs">
 <label class="audio"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6m3-9q6 6 0 12"/></svg><input type="range" min="0" max="100" value="56" id="volume" aria-label="音量"></label>
 <button id="fullscreen" aria-label="全画面表示" title="全画面表示" aria-pressed="false">
 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path d="M4 9h5V4m6 0v5h5M4 15h5v5m6 0v-5h5"/></svg>
 </button>
-<button id="settings" aria-label="設定と操作方法" title="設定と操作方法">
+<button id="settings" aria-label="設定" title="設定">
 <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 6h9m5 0h4M3 12h3m5 0h10M3 18h10m5 0h3"/><circle cx="14.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="15.5" cy="18" r="2.2"/></svg>
 </button></div>
 </header>
-<p id="screenHint" role="status" hidden>全画面を利用できないため、演奏中はブラウザ内でレーンを拡大します。</p>
+<p id="screenHint" role="status" hidden>全画面に切り替えられないため、レーンを拡大します。</p>
 <div id="stage">
 <section class="left">
 <div class="kicker" id="modeText">ORIGINAL TRACK &nbsp; / &nbsp; 01</div>
@@ -36,12 +36,10 @@
 <div class="forplay">
 <div class="choices difficulty" aria-label="難易度"><button id="solo" aria-pressed="false">EASY</button><button id="normal" aria-pressed="false">NORMAL</button><button id="full" aria-pressed="true">HARD</button><button id="veryHard" aria-pressed="false">VERY HARD</button></div>
 <button id="openRating" hidden aria-haspopup="dialog"><strong id="levelNumber"></strong><span>難所を見る <b>›</b></span></button>
-<div class="playTools"><button id="six" aria-pressed="false" title="Aurora レーンを外す">6鍵のみ</button><button id="learn" aria-haspopup="dialog">遊び方</button><button id="practice" aria-haspopup="dialog">区間練習</button></div>
-<p id="guide">中央は S D F と J K L。両端が同時に来たら Space を1回。金色の帯は長押し。</p>
+<div class="playTools"><button id="six" aria-pressed="false" title="Aurora レーンを外す">6鍵のみ</button><button id="practice" aria-haspopup="dialog">区間練習</button></div>
 </div>
 <div class="foredit">
 <div class="cueName"><button id="prev" aria-label="前の場面">‹</button><strong id="cueTime"></strong><button id="next" aria-label="次の場面">›</button></div>
-<p>下の波形から場面を選んで、打鍵に応える光をデザインしよう。</p>
 </div>
 <div class="actions"><button id="go" class="primary" disabled>準備中…</button><button id="demo" class="outline" disabled>お手本</button></div>
 <button id="showResults" hidden class="outline" aria-haspopup="dialog"></button>
@@ -69,7 +67,11 @@
 <div id="record" title="始点がGOOD以上の数。光完成には保持もGOOD以上が必要です。">Aurora 始点 <span id="got">0 / 8</span></div>
 <div id="stones"></div>
 <div class="bestline"><div><small id="bestCaption">BEST</small> <small id="bestRank"></small> <strong id="best">—</strong></div><button id="replays" class="outline" disabled>リプレイ</button></div>
-<button id="progressOpen" aria-haspopup="dialog"><span>クリア状況・段位・実績</span><span aria-hidden="true">›</span></button>
+<button id="progressOpen" aria-haspopup="dialog"><span>演奏記録</span><span aria-hidden="true">›</span></button>
+<div class="quickGuide">
+<div id="guide"></div>
+<div class="noteKey"><span class="holdKey">長押し</span><span class="slideKey">スライド</span></div>
+</div>
 <div id="recordHint" role="status"></div>
 </div>
 <div class="foredit">
@@ -87,11 +89,17 @@
 </section>
 </div>
 <footer>
-<div class="track-head"><span class="kicker" id="seeklabel">AURORA</span><span id="trackText">光の印を選んで演出を編集</span><span class="draftState" role="status"></span><span class="time"><b id="position">00:00</b> / <span id="trackEnd">00:26</span></span></div>
+<div class="track-head"><span class="kicker" id="seeklabel">AURORA</span><span id="trackText"></span><span class="draftState" role="status"></span><span class="time"><b id="position">00:00</b> / <span id="trackEnd">00:26</span></span></div>
 <div id="timeline"><canvas id="wave" aria-hidden="true"></canvas><div id="markers"></div><div id="needle"></div><input type="range" id="demoSeek" min="0" step="1" aria-label="お手本の再生位置" hidden></div>
 </footer>
 </main>
 <div id="cinemaBar" hidden><span class="kicker">REPLAY</span><span id="cinemaTime"></span><button id="exitCinema" class="outline">鑑賞を終了</button></div>
+<dialog id="editors" class="sheet" aria-labelledby="editorsTitle">
+<div class="topline"><h3 id="editorsTitle">編集</h3><button id="closeEditors" aria-label="閉じる">×</button></div>
+<button id="chartEdit" aria-haspopup="dialog" disabled>譜面を編集<small>ノーツ・テンポ・曲情報・書き出し</small></button>
+<button id="edit">光を編集<small>両端のノーツの色と光り方</small></button>
+<button id="skyEdit" aria-haspopup="dialog" disabled>背景を編集<small>空の色と切り替えのタイミング</small></button>
+</dialog>
 <dialog id="pausePanel" class="sheet" aria-labelledby="pauseTitle" aria-describedby="pauseHint">
 <div class="kicker" id="pauseKind">PAUSE</div>
 <h3 id="pauseTitle">一時停止</h3>
@@ -115,7 +123,7 @@
 <label class="rateField">再生速度 <output id="rateValue">1.00×</output><input id="practiceRate" type="range" min="50" max="100" step="5" value="100"></label>
 <label class="option">区間を繰り返す<input type="checkbox" id="loop"></label>
 <p id="drillInfo" role="status"></p>
-<p>低速にすると音程も下がります。長押しは始点と終点を含めます。練習は記録に残りません。Esc で一時停止できます。</p>
+<p>低速では音程も下がります。練習は記録に残りません。</p>
 <div class="actions"><button id="drillStart" class="primary">練習を始める</button></div>
 </dialog>
 <dialog id="lesson" class="sheet" aria-labelledby="lessonTitle">
@@ -124,7 +132,7 @@
 <div class="trainer" aria-hidden="true"><div id="trainingLane"><i id="trainingNote"></i></div><b id="lessonTarget"></b></div>
 <button id="trainerKey"></button>
 <p id="lessonReply" role="status"></p>
-<p>FAST は早め、SLOW は遅め。空打ちでの減点はありません。ゲージの白い目印が70万点のクリアラインです。</p>
+<p>FAST は早め、SLOW は遅め。ゲージの白い線がクリアラインです。</p>
 <div class="actions"><button id="lessonReset" class="outline">やり直す</button><button id="lessonNext" class="primary">次へ</button></div>
 </dialog>
 <dialog id="results" class="sheet" aria-labelledby="resultTitle">
@@ -135,12 +143,13 @@
 <div id="resultMarks" class="labels"></div><p id="lightInfo" hidden></p>
 <div id="gradeCounts"></div>
 <div id="performanceMetrics"></div>
-<details class="metricGuide"><summary>3つの指標の見方</summary>
-<p>タイミング精度は成功した判定の平均得点率、ノーツ取得率は全判定のうち GOOD 以上の割合です。長押しは始点と保持を別々に数えます。</p>
-<p>入力正確率は判定のある時間帯の打鍵のうち、ノーツを取れた割合です。間奏などの空打ちは除きます。入力正確率はスコアや達成マークに影響しません。対象がない場合は「—」と表示します。</p></details>
+<details class="metricGuide"><summary>精度の見方</summary>
+<p>タイミング精度は成功した打鍵の平均得点率、ノーツ取得率は全判定に占める GOOD 以上の割合です。長押しは始点と保持を別々に数えます。</p>
+<p>入力正確率は判定時間内の打鍵のうち、ノーツを取れた割合です。スコアには影響しません。</p></details>
 <div class="densityTitle timingHead"><span id="fastTotal"></span><span id="centerTotal"></span><span id="slowTotal"></span></div>
+<details id="timingDetails"><summary>タイミング分布</summary>
 <div id="timingBins"></div>
-<p id="resultMean"></p>
+<p id="resultMean"></p></details>
 <p id="resultWeak"></p>
 <details id="scoreHistory" hidden><summary>スコア推移</summary>
 <div class="trendLabels"><span id="trendFirst"></span><b id="trendLast"></b></div>
@@ -148,7 +157,7 @@
 <small id="trendCaption"></small>
 </details>
 <details id="patternDetails"><summary>配置別の判定と練習</summary>
-<p>この演奏での GOOD・MISS の割合をもとに、練習のおすすめ順に表示します。同じ時刻のタップは同時押し、長押しは始点と保持、スライドは通過する鍵ごとに数えます。</p>
+<p>GOOD・MISS の割合が高い順</p>
 <div id="patternRows"></div>
 </details>
 <details id="laneDetails"><summary>キー別の判定</summary><div class="laneTable" id="laneTable"></div></details>
@@ -156,16 +165,17 @@
 <div class="actions"><button class="outline" id="resultTrack" aria-haspopup="dialog">選曲</button><button class="outline" id="resultDrill" aria-haspopup="dialog">区間練習</button><button id="resultAgain" class="primary">もう一度演奏</button></div>
 </dialog>
 <dialog id="progressPanel" class="sheet" aria-labelledby="progressHeading">
-<div class="topline"><div><div class="kicker">PLAY RECORDS</div><h3 id="progressHeading">クリア状況・段位・実績</h3></div><button id="progressClose" aria-label="閉じる">×</button></div>
-<div class="choices" id="progressTabs"><button id="tabSong" aria-pressed="true">この曲</button><button id="tabMedals" aria-pressed="false">段位・実績</button><button id="tabHistory" aria-pressed="false">演奏履歴</button></div>
-<section id="songSection"><h4 id="progressSong"></h4><div id="chartRows"></div><p>推定 Lv. と最高得点、達成済みの印を譜面別に表示します。通常と6鍵は別集計です。</p>
+<div class="topline"><h3 id="progressHeading">演奏記録</h3><button id="progressClose" aria-label="閉じる">×</button></div>
+<div class="panelSwitch" id="progressTabs" role="group" aria-label="記録の種類"><button id="tabSong" aria-controls="songSection" aria-pressed="true">この曲</button><button id="tabMedals" aria-controls="medalsSection" aria-pressed="false">段位・実績</button><button id="tabHistory" aria-controls="historySection" aria-pressed="false">演奏履歴</button></div>
+<div class="sheetBody">
+<section id="songSection" aria-labelledby="tabSong"><h4 id="progressSong"></h4><div id="chartRows"></div>
 <details><summary>ランクとクリア条件</summary><p>D は50万点未満。C は50万点、B は70万点、A は85万点、S は93万点、SS は97万点、SSS は99万点から。B 以上または FC で CLEAR です。</p><p>FC はすべて GOOD 以上、FC+ はすべて GREAT 以上、AA（ALL AURORA）はすべて AURORA です。「光完成」は両端の全ノーツを長押しも含めて GOOD 以上で取ると達成できます。</p></details></section>
-<section id="medalsSection" hidden>
+<section id="medalsSection" aria-labelledby="tabMedals" hidden>
 <div class="dan"><div class="kicker" id="danMode"></div><strong id="danTitle"></strong><p id="danNext"></p>
 <details><summary>段位認定の条件</summary><p>30ノーツ以上の異なる譜面で、規定ランク以上を達成すると自動認定。難易度別に1回ずつ数えます。通常と6鍵は別認定です。</p><div id="danList"></div></details></div><div id="totalStats"></div><h4 id="medalHeading"></h4><div id="medalGrid"></div>
-<p>持ち込み曲も対象です。手動の通し演奏だけを集計し、練習・お手本・リプレイは除きます。成功打鍵は GOOD 以上の始点です。</p></section>
-<section id="historySection" hidden><div class="tool"><strong id="ratingMode"></strong><p id="ratingVerdict"></p><div id="ratingStats"></div><small>手動の通し演奏のみ。異なる譜面が2件以上、合計5回以上あるLv.同士を比較。個人の得手不得手も含みます。</small></div><p>演奏した譜面を最終プレイ順に表示します。曲を開き直すには「選曲」で同じ音源と譜面を選びます。</p><div id="historyRows"></div></section>
-<p id="progressStatus" role="status"></p>
+<p>通し演奏のみ集計。成功打鍵は GOOD 以上の始点です。</p></section>
+<section id="historySection" aria-labelledby="tabHistory" hidden><div class="tool"><strong id="ratingMode"></strong><p id="ratingVerdict"></p><div id="ratingStats"></div><small>2譜面・計5回以上の通し演奏がある Lv. 同士を比較。</small></div><div id="historyRows"></div></section>
+<p id="progressStatus" role="status"></p></div>
 </dialog>
 <dialog id="analysis" class="sheet" aria-labelledby="levelTitle">
 <div class="topline"><div><div class="kicker">CHART ANALYSIS</div><h3 id="levelTitle"></h3></div><button id="closeRating" aria-label="閉じる">×</button></div>
@@ -182,7 +192,7 @@
 <div><dt>長押し中の打鍵</dt><dd id="reportOverlap"></dd></div>
 <div><dt>同じ鍵の連打</dt><dd id="reportRepeat"></dd></div>
 </dl>
-<p>打鍵の密度や指の負担から計算した目安です。最も負担が集中する約2秒を、前後を含めて練習できます。練習は記録に残りません。</p>
+<p>最も負担が集中する約2秒と、その前後を練習します。</p>
 <div class="actions"><button class="outline" id="setupPeak">速度・ループ</button><button id="practicePeak" class="primary">難所を練習する</button></div>
 </dialog>
 <dialog id="takes" class="sheet" aria-labelledby="takeHeading">
@@ -191,16 +201,22 @@
 <button class="takeRow" id="bestPlay"><span>自己ベスト</span><strong id="bestInfo"></strong></button>
 <button class="takeRow" id="lastPlay"><span>直近の演奏</span><strong id="lastInfo"></strong></button>
 <label class="option">鑑賞モードでレーンを隠す<input id="cinema" type="checkbox"></label>
-<p>見たい演奏を選ぶと再生します。音と打鍵に合わせて、現在の背景と光が再生されます。Esc で一時停止できます。</p>
 </dialog>
-<dialog id="dialog" class="sheet" aria-label="設定と操作方法">
-<div class="topline"><h3>設定と操作方法</h3><button id="close" aria-label="閉じる">×</button></div>
-<div class="controlsPane">
-<h4>演奏モード</h4>
+<dialog id="dialog" class="sheet" aria-label="設定">
+<div class="topline"><h3>設定</h3><button id="close" aria-label="閉じる">×</button></div>
+<div class="panelSwitch" id="settingsSwitch" role="group" aria-label="設定の種類">
+<button id="playPrefsTab" aria-controls="playPrefs">演奏</button><button id="viewPrefsTab" aria-controls="viewPrefs">表示</button><button id="soundPrefsTab" aria-controls="soundPrefs">音・補正</button><button id="dataPrefsTab" aria-controls="dataPrefs">データ</button>
+</div>
+<div class="sheetBody">
+<section id="playPrefs" aria-labelledby="playPrefsTab" hidden>
 <label class="option">ミラー<input id="mirror" type="checkbox"></label>
-<p>中央6鍵の配置を左右反転します。記録は通常配置と別です。EASY と譜面編集の試奏には影響しません。</p>
+<p>中央6鍵を左右反転。EASY・試奏は対象外です。</p>
 <label class="option" for="sixPref">6鍵のみで演奏 <input id="sixPref" type="checkbox"></label>
-<p>両端の Aurora を外し、中央の6鍵だけを判定します。スコアとクリア状況は通常と別に記録します。</p>
+<p>両端は自動演奏。記録は6鍵・ミラーの組み合わせごとに分かれます。</p>
+<div class="row bindHead"><h4>キー配置</h4><button id="resetKeys" class="outline">初期配置に戻す</button></div>
+<div id="bindings"></div><p id="bindHint" role="status"></p>
+</section>
+<section id="viewPrefs" aria-labelledby="viewPrefsTab" hidden>
 <div class="sliderPair"><label>ノーツ速度 <output id="speedValue"></output><input type="range" id="speed" min="50" max="300" step="5" value="100"></label><label>レーンの透明度 <output id="alphaValue"></output><input type="range" id="alpha" min="0" max="100" step="5" value="0"></label></div>
 <section class="linePanel" aria-labelledby="lineHeading">
 <div class="row bindHead"><h4 id="lineHeading">判定ライン</h4><button class="outline" id="lineReset">標準に戻す</button></div>
@@ -210,9 +226,9 @@
 <label>太さ<select id="lineWeight"><option value="3">細め</option><option value="6" selected>標準</option><option value="10">太め</option></select></label>
 <button id="lineEdge" class="outline">ボタン直上</button>
 </div>
-<p>白い線に合わせてノーツと拍線も上下します。音と判定のタイミングは変わりません。</p>
+<p>ノーツと拍線も一緒に移動します。</p>
 <details id="appearance">
-<summary>ノーツの形・色・サイズと判定表示</summary>
+<summary>ノーツと判定表示</summary>
 <div class="appearanceGrid">
 <label>形状<select id="noteShape"><option value="bar">バー</option><option value="frame">フレーム</option><option value="diamond">ひし形</option></select></label>
 <label>サイズ<select id="noteSize"><option value="75">小</option><option value="100">標準</option><option value="130">大</option></select></label>
@@ -223,80 +239,87 @@
 <label class="option"><span id="leftName">左側</span><input type="color" id="leftColor"></label>
 <label class="option" id="rightLabel">右側<input type="color" id="rightColor"></label>
 </div>
-<p>金色の長押しの帯、紫のスライド、両端の光は元の目印を残します。ひし形でも幅広ノーツはバーで表示します。</p>
+<p>幅広ノーツは常にバーで表示します。</p>
 <button class="outline" id="appearanceReset">表示を標準に戻す</button>
 </details>
 </section>
-<div class="row bindHead"><h4>キー配置</h4><button id="resetKeys" class="outline">初期配置に戻す</button></div>
-<div id="bindings"></div><p id="bindHint" role="status"></p>
-</div>
+<h4>背景演出</h4>
+<label class="option">コンボと得点でオーロラを強める<input id="reactive" type="checkbox"></label>
+<label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
+</section>
+<section id="soundPrefs" aria-labelledby="soundPrefsTab" hidden>
 <h4>効果音</h4>
 <div class="sliderPair"><label>打鍵音 <output id="strikeLevel"></output><input type="range" id="strike" min="0" max="100" value="38"></label><label>判定音 <output id="verdictLevel"></output><input type="range" id="verdict" min="0" max="100" value="30"></label></div>
-<p>0% で個別に消音できます。右上の音量は楽曲と効果音の両方に適用されます。</p>
 <h4>タイミング調整</h4>
-<p>12拍の音に合わせて Space または「タップ」を押してください。最初の2拍は練習です。補正には押し方の癖も含まれます。</p>
+<p>音に合わせて Space または「タップ」を12回。最初の2拍は練習です。</p>
 <div class="calibration">
 <div class="row"><button id="calibrate" class="outline">測定を始める</button><button id="tap" class="primary" disabled>タップ</button></div>
 <progress id="calCount" max="12" value="0" aria-label="測定の進み具合"></progress>
-<p id="calStatus" role="status">安定した入力が5回以上で補正値を提案します。</p>
+<p id="calStatus" role="status"></p>
 <button id="useOffset" class="primary" hidden>適用</button>
 </div>
 <label class="option">判定補正（ms）<input id="offset" type="number" min="-200" max="200" step="1" value="0"></label>
-<p>遅めの入力には正の値、早めの入力には負の値を指定します。</p>
+<p>遅めの入力は ＋、早めは −。</p>
 <section id="audioSync" class="tool">
 <h4>この音源のタイミング</h4>
 <p id="audioSummary"></p>
 <label class="option">音源別の補正（ms）<input id="songOffset" type="number" step="1" min="-2000" max="2000" value="0"></label>
 <div class="row"><button id="earlier" class="outline">−10 ms</button><button id="later" class="outline">＋10 ms</button><button id="resetSongOffset" class="outline">0 に戻す</button></div>
-<p>音がノーツより遅いときは ＋、早いときは −。全難易度・試聴にも反映されます。判定補正は変わりません。</p>
+<p>音が遅ければ ＋、早ければ −。同じ音源を使う全譜面に適用します。</p>
 <p id="songStatus" role="status"></p></section>
-<h4>背景演出</h4>
-<label class="option">コンボと得点でオーロラを強める<input id="reactive" type="checkbox"></label>
-<label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
-<p id="prefStatus" role="status">音量・補正・背景の動き・成功の光をこのブラウザに保存します。</p>
-<details class="tool"><summary>データ移行・バックアップ</summary>
-<p>設定・実績・直近とベストのリプレイをまとめて移行します。音源・譜面・下書きは別途保管してください。</p>
-<div class="row"><button id="backupOut">バックアップを保存</button><button id="backupIn">ファイルから復元</button><input hidden id="backupFile" type="file" accept=".json"></div><p id="backupStatus" role="status"></p></details>
-<details><summary>演奏と編集のヒント</summary>
-<p>タッチ操作では画面下のキーを押します。両端はどちらか一方で取れます。横向きにすると演奏中のキーが広がり、白い判定線の付近もタップできます。右上のボタンで全画面に切り替えられます。</p>
-<p>初期配置は S D F・J K L。両端のノーツは Space、左右の Shift のどれか1回で取れます。幅の広いノーツは範囲内のどれか1鍵。金色の帯は終点まで押し続けます。紫のスライドは光る点を順に打つか、鍵盤の上を指でなぞります。</p>
-<p>白い線から ±40 ms 以内で Aurora、±80 ms 以内で Great、±120 ms 以内で Good。Good までコンボが続きます。「一時停止」または Esc で停止し、続きから再開できます。</p>
-<p>「選曲」で曲と難易度を決めます。「推定 Lv.」から難所を練習できます。「譜面を編集」でノーツを、「光を編集」で成功時の光を、「背景を編集」で時刻に沿った演出を作れます。大切な譜面は .arc でも保存してください。</p></details>
-<small>収録5曲の原曲は Sound で生成<br>Simpludify Web 0.8.0　／　キーボード・タッチ対応</small>
+</section>
+<section id="dataPrefs" aria-labelledby="dataPrefsTab" hidden>
+<h4>データ移行・バックアップ</h4>
+<p>設定・記録・リプレイが対象です。音源・譜面・下書きは含みません。</p>
+<div class="row"><button id="backupOut">バックアップを保存</button><button id="backupIn">ファイルから復元</button><input hidden id="backupFile" type="file" accept=".json"></div><p id="backupStatus" role="status"></p>
+<details><summary>操作と判定</summary>
+<p>横向きでは判定線の付近もタップできます。両端は左右どちらか一方で取れます。</p>
+<p>幅広は範囲内の1鍵、金色は長押し、紫は光る点を順に打つか、鍵盤をなぞります。</p>
+<p>AURORA ±40 ms、GREAT ±80 ms、GOOD ±120 ms。Esc で一時停止。</p>
+</details>
+<small>収録5曲の原曲は Sound で生成<br>Simpludify Web 0.8.0</small>
 <details><summary>使用ライブラリ</summary><pre>NOTICES</pre></details>
+</section>
+</div>
+<p id="prefStatus" role="status"></p>
 </dialog>
 <dialog id="tracks" aria-labelledby="trackHeading" class="sheet">
-<div class="topline"><div><div class="kicker">TRACK SELECT</div><h3 id="trackHeading">選曲</h3></div><button id="trackClose" aria-label="閉じる">×</button></div>
-<div class="trackLinks" role="group" aria-label="選曲画面内を移動">
-<button aria-controls="trackOptions">収録曲</button><button aria-controls="savedHeading">ライブラリ</button><button aria-controls="draftHeading">下書き</button><button aria-controls="fileHeading">ファイル</button>
+<div class="topline"><h3 id="trackHeading">選曲</h3><button id="trackClose" aria-label="閉じる">×</button></div>
+<div class="panelSwitch" id="trackSwitch" role="group" aria-label="曲の選び方">
+<button id="setlistTab" aria-controls="setlist">収録曲</button><button id="savedTracksTab" aria-controls="savedTracks">ライブラリ</button><button id="draftTracksTab" aria-controls="draftTracks">下書き</button><button id="fileTracksTab" aria-controls="fileTracks">ファイル</button>
 </div>
 <div class="sheetBody" id="trackBody">
-<div id="trackOptions" tabindex="-1">
+<div id="trackOptions">
 <div class="choices difficulty" id="levelChoices" aria-label="難易度">
 <button data-level="solo">EASY</button><button data-level="normal">NORMAL</button><button data-level="full">HARD</button><button data-level="veryHard">VERY HARD</button></div>
 <button id="sixTracks" aria-pressed="false" class="outline">6鍵のみ</button>
-<p id="levelHint"></p>
 </div>
-<div id="setlist">
+<div id="setlist" aria-labelledby="setlistTab">
 <button class="song" id="resetSample"><canvas aria-hidden="true"></canvas><span>01　/　120 BPM</span><strong>Afterglow</strong><small id="sampleInfo"></small><b class="cardLevel" id="sampleLevel"></b></button>
 </div>
-<div class="divider"><h3 id="savedHeading" tabindex="-1">マイライブラリ</h3><button id="keepSong" class="outline">現在の曲を保存</button></div>
-<p>同じ音源の別の譜面も保存できます。音源はファイルの内容が同じなら共有されます。</p>
+<section id="savedTracks" aria-labelledby="savedTracksTab" hidden>
+<div class="divider"><h3 id="savedHeading">マイライブラリ</h3><button id="keepSong" class="outline">現在の曲を保存</button></div>
 <div id="library"></div><p id="libraryStatus" role="status"></p>
-<div class="divider"><h3 id="draftHeading" tabindex="-1">編集中の譜面</h3><small>このブラウザの自動保存</small></div>
+</section>
+<section id="draftTracks" aria-labelledby="draftTracksTab" hidden>
+<div class="divider"><h3 id="draftHeading">編集中の譜面</h3><small>このブラウザの自動保存</small></div>
 <div id="drafts"></div>
-<div class="divider"><h3 id="fileHeading" tabindex="-1">ローカルファイル</h3></div>
-<p>音源だけで新しい譜面を作れます。譜面だけを選ぶと、今の音源を使います。ファイルはこの端末内で処理されます。</p>
+<label id="draftSource" hidden>復元用の音源<input type="file" id="draftAudio" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"></label>
+</section>
+<section id="fileTracks" aria-labelledby="fileTracksTab" hidden>
+<div class="divider"><h3 id="fileHeading">ローカルファイル</h3></div>
+<p><span id="currentTrack"></span><br>音源のみで新規作成。譜面のみなら現在の音源を使います。</p>
 <form id="importForm">
-<label hidden>保存済みの音源　<span>別の譜面を開くか、音源だけで新規作成</span><select id="librarySource"><option value="">ファイルを選択 / 現在の音源</option></select></label>
+<label hidden>保存済みの音源<select id="librarySource"><option value="">ファイルを選択 / 現在の音源</option></select></label>
 <label>音源　<span>MP3・WAV など / 10分・64 MB まで</span><input type="file" id="audioFile" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac"></label>
 <label>譜面　<span>.arc / .json</span><input type="file" id="chartFile" accept=".arc,.json"></label>
 <label class="option">新規譜面の BPM<input id="bpm" type="number" min="20" max="600" step="any" value="120" required></label>
 <label class="option">開くときにライブラリにも保存<input type="checkbox" id="rememberSong"></label>
-<p id="openHint" role="status"></p>
 <div class="actions"><button class="primary" id="importTrack" type="submit">開く</button></div>
 </form>
+</section>
 </div>
+<p id="openHint" role="status"></p>
 </dialog>
 <dialog id="shareDialog" class="sheet" aria-labelledby="shareHeading">
 <div class="topline"><h3 id="shareHeading">共有用の譜面を書き出す</h3><button id="cancelShare" aria-label="キャンセル">×</button></div>
@@ -304,9 +327,8 @@
 <label>共有用の曲名<input id="shareTitle" required maxlength="160" autofocus></label>
 <p id="shareCredits"></p>
 <p id="shareDuration"></p>
-<label class="option">照合用の SHA-256 を含める<input type="checkbox" id="shareHash" checked></label>
-<p>同じファイルを持つ人が音源の一致を確認できます。別の形式でも警告を確認して開けます。</p>
-<p>全難易度・演出・曲情報を含みます。音源本体・参照ファイル名・独自の拡張項目・端末の補正値は含みません。曲名や作者名に公開したくない情報がないか確認してください。</p>
+<label class="option">音源の照合情報（SHA-256）を含める<input type="checkbox" id="shareHash" checked></label>
+<p>全難易度・演出・曲情報を含みます。音源と参照ファイル名は含みません。</p>
 <p id="shareStatus" role="status"></p>
 <div class="actions"><button id="downloadShare" class="primary" type="submit">共有用 .arc を保存</button></div>
 </form></dialog>
@@ -318,12 +340,13 @@
 <label>譜面作者<input id="info-author" maxlength="160"></label>
 <label>譜面の版<input id="info-chartVersion" maxlength="64" placeholder="例　1.0"></label>
 <label>音源の参照名<input id="info-targetAudio" maxlength="255"></label>
-<p>全難易度で共通です。ここに入力した情報は .arc に含まれます。元のファイル名を公開したくないときは参照名を消し、曲名も確認してください。音源本体は含まれません。</p>
+<p>全難易度に共通です。参照名は通常の .arc に保存されます。</p>
 <p id="infoStatus" role="status"></p>
 <div class="actions"><button class="primary" type="submit">変更を適用</button></div>
 </form></dialog>
 <dialog id="editor" class="sheet" aria-labelledby="editorHeading">
 <div class="topline"><div><div class="kicker" id="editMode">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
+<div class="sheetBody">
 <div class="row gradeTools"><button id="openChartInfo" class="outline">曲・譜面情報</button><button id="shareChart" class="outline">共有用に書き出す</button><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
 <div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
 <label>表示 <select id="zoom"><option value="1000">1秒</option><option value="2000">2秒</option><option value="4000" selected>4秒</option><option value="8000">8秒</option></select></label>
@@ -341,18 +364,19 @@
 <label>長さ (ms)<input id="hold" type="number" min="201" value="500" step="1"></label>
 <label class="release"><input id="release" type="checkbox"> 離鍵判定</label>
 </div>
-<details class="tool" id="rangeTools"><summary>範囲編集　<span id="rangeCount"></span></summary>
+<details class="tool" name="chartTools" id="rangeTools"><summary>範囲編集　<span id="rangeCount"></span></summary>
 <div class="row"><label>開始 ms<input type="number" id="rangeFrom" min="0"></label><label>終了 ms（含まない）<input type="number" id="rangeTo" min="1"></label>
 <button id="visibleRange">表示区間を選択</button><button id="copyRange">コピー</button><button id="mirrorRange">左右反転</button><button id="quantize">グリッドに揃える</button></div>
-<div class="row"><label>貼り付け先 ms<input type="number" id="pasteAt" min="0"></label><button id="pasteRange" disabled>貼り付け</button><small>範囲内の始点が対象です。グリッドに揃えると光も一緒に移動し、長さは変わりません。</small></div></details>
-<details class="tool" id="timingTools"><summary>テンポとスクロール　<span id="tempoCount"></span></summary>
+<div class="row"><label>貼り付け先 ms<input type="number" id="pasteAt" min="0"></label><button id="pasteRange" disabled>貼り付け</button><small>範囲内の始点と光を移動。長さは維持します。</small></div></details>
+<details class="tool" name="chartTools" id="timingTools"><summary>テンポとスクロール　<span id="tempoCount"></span></summary>
 <div class="row"><select aria-label="変更点" id="timingList"></select><button id="tempoHere">表示先頭で新規</button></div>
 <div class="row"><label>時刻 ms<input type="number" id="tempoAt" min="0"></label><label>BPM<input id="tempoBpm" type="number" step="any" min="20" max="600"></label><label>速度 ×<input id="tempoSpeed" type="number" step=".05" min=".25" max="4"></label>
 <button id="tempoPut">追加</button><button id="tempoRemove">削除</button><button id="tempoUndo">変更を戻す</button><button id="tempoRedo">やり直す</button></div>
 <div class="row tempoAssist"><button id="detectBpm" disabled>周辺のBPMを推定</button><button id="tapBpm">拍をタップ</button><small>候補を押すと BPM 欄に入力</small></div>
 <div id="tempoResult" role="status"></div>
-<small>全難易度で共通。BPM は拍線とスナップ、速度はノーツの移動に反映。音源の速さや配置時刻は維持します。</small></details>
-<div class="row"><p id="editHint" role="status"></p><span class="draftState" role="status"></span></div>
+<small>全難易度に共通。BPM は拍線とスナップ、速度はノーツの移動に反映します。</small></details>
+</div>
+<div class="row editorStatus"><p id="editHint" role="status"></p><span class="draftState" role="status"></span></div>
 <div class="row editingActions"><button id="noteUndo">元に戻す</button><button id="noteRedo">やり直す</button>
 <button id="remove">削除</button><button id="newNote">選択解除</button>
 <button id="exportChart" class="outline">.arc 保存</button><button id="put" class="primary">追加</button></div>
@@ -372,7 +396,7 @@
 <button id="skyPut" class="primary">追加</button></div>
 <div class="row"><p id="skyStatus" role="status"></p><span class="draftState" role="status"></span></div>
 <div class="row"><button id="skyUndo">元に戻す</button><button id="skyRedo">やり直す</button><button id="skyDelete">削除</button><button id="skyFollow">Space 連動に戻す</button><button id="skyExport" class="outline">.arc 保存</button></div>
-<small>最初の編集で背景が Space から独立します。自動演出は打鍵に関係なく再生されます。</small>
+<small>編集後は両端の光と背景が独立します。</small>
 </dialog>
 <script>/* APP */</script>
 </body>

@@ -133,12 +133,15 @@ try {
   assert.equal(await text("length"), "29 NOTES");
   assert.equal(await page.locator("#keycaps button:visible").count(), 6);
   await click("settings");
+  await click("soundPrefsTab");
   await range("strike", 48);
   await range("verdict", 21);
+  await click("viewPrefsTab");
   await range("speed", 145);
   await range("alpha", 70);
   await range("lineGap", 180);
   await q("lineWeight").selectOption("10");
+  await click("playPrefsTab");
   await page.locator("#bindings button").nth(1).click();
   await page.keyboard.press("a");
   await click("close");
@@ -155,12 +158,14 @@ try {
   assert.equal(await q("speed").inputValue(), "145");
   assert.equal(await q("lineGap").inputValue(), "180");
   assert.equal(await q("lineWeight").inputValue(), "10");
+  await click("viewPrefsTab");
   await click("lineReset");
   assert.equal(await q("lineGap").inputValue(), "60");
   assert.equal(await q("lineWeight").inputValue(), "6");
   assert.equal(await q("alpha").inputValue(), "70");
   await click("close");
   await click("openTrack");
+  await click("fileTracksTab");
   assert.ok(await page.locator('[data-level="solo"]').isDisabled());
   await fit("tracks");
   const chart = {
@@ -388,6 +393,7 @@ try {
     "Previous scores and progress isolated, new scores and settings retained PASS",
   );
   await click("openTrack");
+  await click("fileTracksTab");
   await q("chartFile").setInputFiles({
     name: "hold.arc",
     mimeType: "application/json",
