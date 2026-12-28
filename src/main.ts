@@ -1,3 +1,4 @@
+import { authored, completedSong, unlock } from "./achievements.ts";
 import { songAudio } from "./song-audio.ts";
 import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
@@ -286,6 +287,7 @@ function finish() {
     return;
   }
   if (session.demo) {
+    if (session.request?.kind === "demo" && !session.skipped) unlock("watch");
     notice("お手本終了");
     return;
   }
@@ -483,7 +485,9 @@ const editor = chartEditor({
   },
   apply(c) {
     serializeChart(updateLayout(sheet.chart, level, c));
+    const before = sheet.chart;
     sheet.edit(level, c, "notes");
+    void authored(songKey, before, sheet.chart, level);
     layoutChanged();
   },
   play(from, to) {
@@ -608,6 +612,7 @@ const scene = playScene(game, options, transport, stage, {
     const completed = session.advance(transport.time());
     if (completed) {
       const finished = session;
+      void completedSong(songKey, sheet.chart, level, completed.result);
       void records
         .save(completed.events, completed.result)
         .then((comparison) => {

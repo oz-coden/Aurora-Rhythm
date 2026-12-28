@@ -35,6 +35,7 @@ export class PlaybackSession {
   private phase: "idle" | "preparing" | "playing" | "paused" | "ended" = "idle";
   private readonly judge;
   private readonly tape: Input[] = [];
+  skipped = false;
   readonly demo: boolean;
   readonly replay: boolean;
   readonly training: boolean;
@@ -109,6 +110,7 @@ export class PlaybackSession {
     if (!this.paused) return false;
     if (seek !== undefined) {
       if (this.request?.kind !== "demo" || !Number.isFinite(seek)) return false;
+      if (seek > this.resumeAt + 1) this.skipped = true;
       this.position = Math.max(this.start, Math.min(this.stop, seek));
       this.frame = this.judge.at(this.position);
     }
