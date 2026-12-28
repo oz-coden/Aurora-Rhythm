@@ -1,3 +1,4 @@
+import { expandSlides, pathStep } from "./slides.ts";
 import {
   keys,
   score,
@@ -50,7 +51,7 @@ export function playNotes(chart: Chart, level: Difficulty, six = false) {
     level === "veryHard"
       ? layoutOf(chart, level).notes
       : arrange(chart.notes, level);
-  return six ? notes.filter((n) => n.lane !== 0) : notes;
+  return expandSlides(six ? notes.filter((n) => n.lane !== 0) : notes);
 }
 export function updateLayout(
   chart: Chart,
@@ -87,6 +88,7 @@ export function performanceKey(
       n.width,
       n.duration,
       !!n.requireRelease,
+      ...(n[pathStep] ? [n[pathStep]] : []),
     ]),
   ]);
   return digest(new TextEncoder().encode(id).buffer);

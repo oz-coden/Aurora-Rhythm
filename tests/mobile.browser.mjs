@@ -43,6 +43,7 @@ try {
     // Allow software-rendered sessions to deliver every touch before the result.
     chartEndTime: 12000,
     notes: [
+      { time: 5000, lane: 1, type: "Slide", duration: 900, endLane: 3 },
       { time: 700, lane: 0, type: "Tap" },
       { time: 1800, lane: 1, type: "Tap" },
       { time: 1800, lane: 4, type: "Tap" },
@@ -161,9 +162,18 @@ try {
         touchPoints: [{ ...points[3], id: points[2].id }],
       });
     await touch(3900);
+    await touch(5000, 1);
+    for (const lane of [2, 3]) {
+      await device.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        timestamp: (anchor + 5000 + 450 * (lane - 1)) / 1000,
+        touchPoints: [{ ...points[lane], id: points[1].id }],
+      });
+    }
+    await touch(6000);
     await page.waitForSelector("#demo:enabled");
     assert.equal(await page.locator("#score").textContent(), "1000000");
-    assert.equal(await page.locator("#combo").textContent(), six ? "4" : "5");
+    assert.equal(await page.locator("#combo").textContent(), six ? "7" : "8");
     assert.equal(await page.locator("body.widePlay").count(), 0);
     if (mode !== "landscape") await tap("fullscreen");
     await page.waitForSelector('#fullscreen[aria-pressed="false"]');

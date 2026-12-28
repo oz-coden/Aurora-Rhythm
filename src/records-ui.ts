@@ -1,4 +1,5 @@
 import { $, button, selected, set } from "./ui.ts";
+import { compareLevels } from "./rating-check.ts";
 import { levelText, estimateLevel } from "./rating.ts";
 import {
   certification,
@@ -215,6 +216,41 @@ export function progressPanel(host: {
     try {
       const rows = await host.summaries();
       if (seq !== sequence || !dialog.open) return;
+      const fit = compareLevels(rows, six);
+      set("ratingMode", (six ? "6鍵" : "通常") + " · 推定Lv.と実績");
+      set(
+        "ratingVerdict",
+        fit.pairs === 0
+          ? "比較できる記録を集めています。"
+          : fit.reversals.length
+            ? "高いLv.のほうがクリア率が高い組み合わせ　" +
+              fit.reversals.join("、")
+            : "比較した " + fit.pairs + " 組でクリア率の逆転はありません。",
+      );
+      $("ratingStats").replaceChildren(
+        ...fit.groups.map((g) => {
+          const row = tag("div", "", "ratingRow");
+          const bar = document.createElement("progress");
+          bar.max = g.plays;
+          bar.value = g.clears;
+          row.append(
+            tag("b", "Lv. " + g.level),
+            bar,
+            tag(
+              "span",
+              Math.round((100 * g.clears) / g.plays) +
+                "％ · " +
+                g.clears +
+                "/" +
+                g.plays +
+                "回 · " +
+                g.charts +
+                "譜面",
+            ),
+          );
+          return row;
+        }),
+      );
       const dan = certification(rows, six);
       set("danMode", six ? "6 KEY　/　段位認定" : "通常　/　段位認定");
       set("danTitle", dan.title);

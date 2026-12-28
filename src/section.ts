@@ -1,3 +1,4 @@
+import { pathStep } from "./slides.ts";
 import type { Note } from "./rules.ts";
 
 export type Drill = {
@@ -25,11 +26,15 @@ export function segment(
     return;
   // Boundary holds are included as a whole. Do not pick up new notes from
   // the extra lead or tail added solely to finish those holds.
-  const chosen = notes.filter(
-    (n) =>
-      (n.time < b || (b === duration && n.time === b)) &&
-      (n.time >= a || (includeCrossing && n.time + n.duration > a)),
-  );
+  const chosen = notes.filter((n) => {
+    const start = n[pathStep]?.from ?? n.time,
+      end = n[pathStep]?.to ?? n.time + n.duration;
+    return (
+      (start < b || (b === duration && start === b)) &&
+      (start >= a ||
+        (includeCrossing && (end > a || (!!n[pathStep] && end === a))))
+    );
+  });
   if (!chosen.length) return;
   let start = a,
     stop = b;

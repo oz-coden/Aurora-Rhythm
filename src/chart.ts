@@ -1,3 +1,4 @@
+import { expandSlides } from "./slides.ts";
 import {
   covers,
   type BackgroundPoint,
@@ -35,8 +36,8 @@ function note(v: unknown, i: number, end: number): Note {
     err + "幅がレーンを超えています。",
   );
   check(
-    v.type === "Tap" || v.type === "Long",
-    err + "種類は Tap または Long を指定してください。",
+    v.type === "Tap" || v.type === "Long" || v.type === "Slide",
+    err + "種類は Tap・Long・Slide を指定してください。",
   );
   const duration = v.duration ?? 0;
   check(
@@ -45,8 +46,23 @@ function note(v: unknown, i: number, end: number): Note {
       v.type === "Tap" ? 0 : 201,
       v.type === "Tap" ? 0 : end - v.time,
     ),
-    err + "長さが不正です。長押しは201 ms以上で曲内に収めてください。",
+    err +
+      "長さが不正です。長押しとスライドは201 ms以上で曲内に収めてください。",
   );
+  if (v.type === "Slide") {
+    check(
+      v.lane > 0 &&
+        width === 1 &&
+        int(v.endLane, 1, 6) &&
+        v.endLane !== v.lane &&
+        !v.requireRelease,
+      err + "スライドは中央の異なる2鍵を指定してください。",
+    );
+    check(
+      duration >= 100 * Math.abs(v.endLane - v.lane),
+      err + "スライドは1鍵ごとに100 ms以上必要です。",
+    );
+  }
   const color =
     v.color !== null && v.color !== undefined && v.color !== ""
       ? v.color
@@ -97,16 +113,31 @@ export function validateNotes(notes: Note[], end: number) {
   for (const [i, n] of notes.entries()) {
     note(n, i, end);
     if (!n.lane) aurora++;
-    while (notes[left].time < n.time - 1000) left++;
-    check(i - left < 64, "1秒間のノーツ数が64個を超えています。");
+
     for (let lane = 0; lane < 7; lane++) {
-      if (!covers(n, lane)) continue;
+      if (n.type === "Slide") {
+        if (
+          lane < Math.min(n.lane, n.endLane!) ||
+          lane > Math.max(n.lane, n.endLane!)
+        )
+          continue;
+      } else if (!covers(n, lane)) continue;
       check(
         n.time >= until[lane],
         n.time + " ms で " + lanes[lane] + " のノーツが重なっています。",
       );
-      until[lane] = n.time + Math.max(1, n.duration);
+      until[lane] =
+        n.time + Math.max(1, n.duration) + (n.type === "Slide" ? 1 : 0);
     }
+  }
+  const playable = expandSlides(notes);
+  check(
+    playable.length <= maxNotes,
+    "スライド展開後のノーツ数が上限を超えています。",
+  );
+  for (const [i, n] of playable.entries()) {
+    while (playable[left].time < n.time - 1000) left++;
+    check(i - left < 64, "1秒間のノーツ数が64個を超えています。");
   }
   check(aurora <= 512, "Aurora は512個まで配置できます。");
 }

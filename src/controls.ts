@@ -65,24 +65,26 @@ export function assigned(c: Controls, i: number) {
       if (!c.codes.includes(alias)) keys.push(alias);
   return keys;
 }
+export function validControls(v: Partial<Controls> | null): v is Controls {
+  return !!(
+    v &&
+    typeof v.six === "boolean" &&
+    Number.isInteger(v.speed) &&
+    v.speed! >= 50 &&
+    v.speed! <= 300 &&
+    Number.isInteger(v.alpha) &&
+    v.alpha! >= 0 &&
+    v.alpha! <= 100 &&
+    Array.isArray(v.codes) &&
+    v.codes.length === 7 &&
+    new Set(v.codes).size === 7 &&
+    v.codes.every((k: unknown) => typeof k === "string" && supported.has(k))
+  );
+}
 export function controls(): Controls {
   try {
     const v = JSON.parse(localStorage.getItem(key) ?? "null");
-    if (
-      v &&
-      typeof v.six === "boolean" &&
-      Number.isInteger(v.speed) &&
-      v.speed >= 50 &&
-      v.speed <= 300 &&
-      Number.isInteger(v.alpha) &&
-      v.alpha >= 0 &&
-      v.alpha <= 100 &&
-      Array.isArray(v.codes) &&
-      v.codes.length === 7 &&
-      new Set(v.codes).size === 7 &&
-      v.codes.every((k: unknown) => typeof k === "string" && supported.has(k))
-    )
-      return v;
+    if (validControls(v)) return v;
   } catch {}
   return { six: false, speed: 100, alpha: 0, codes: [...defaults] };
 }

@@ -1,3 +1,4 @@
+import { pathStep, type Step } from "./slides.ts";
 import { scoreDisplay, judgmentDisplay } from "./hud.ts";
 import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
@@ -10,6 +11,7 @@ import { tutorial } from "./tutorial.ts";
 import { chartLabel } from "./results.ts";
 import { analysis } from "./analysis.ts";
 import { backdrop } from "./backdrop.ts";
+import { setupBackup } from "./backup.ts";
 import { calibrate } from "./calibrate.ts";
 import { playNotes, layoutOf, levels, type Difficulty } from "./performance.ts";
 import { replays } from "./replays.ts";
@@ -17,6 +19,7 @@ import { loadSettings, saveSettings } from "./storage.ts";
 import { serializeChart } from "./chart.ts";
 import { setlist } from "./setlist.ts";
 import { $, all, clock, button, field, selected, set } from "./ui.ts";
+import { updateLayout } from "./performance.ts";
 import { chartEditor } from "./editor.ts";
 import { timelineMap } from "./timing.ts";
 import {
@@ -68,9 +71,29 @@ const pad = defineActions({
   Escape: Action.button(),
 });
 let player: ActionController<typeof pad>;
-const fingers = new Map<number, ActionSource<typeof pad>>();
+const fingers = new Map<
+  number,
+  {
+    source: ActionSource<typeof pad>;
+    slide?: Step;
+    key: (typeof pad)[keyof typeof pad];
+  }
+>();
+function slideAt(notes: typeof session.result.ns, lane: number, time: number) {
+  let low = 0,
+    high = notes.length;
+  while (low < high) {
+    const mid = (low + high) >>> 1;
+    if (notes[mid].n.time < time - 200) low = mid + 1;
+    else high = mid;
+  }
+  for (let i = low; i < notes.length && notes[i].n.time <= time + 200; i++) {
+    const n = notes[i].n;
+    if (n.lane === lane) return n[pathStep];
+  }
+}
 function resetPlayer() {
-  for (const source of fingers.values()) source.dispose();
+  for (const { source } of fingers.values()) source.dispose();
   fingers.clear();
   if (player) player.keyboardEnabled = false;
   game.engine.input.clear();
@@ -746,6 +769,7 @@ function readControls() {
 }
 $("exitCinema").onclick = () => idle("鑑賞を終了しました。");
 const dialog = $<HTMLDialogElement>("dialog");
+setupBackup();
 dialog.addEventListener("close", settings);
 $("settings").onclick = () => {
   settings();
@@ -857,6 +881,14 @@ const editor = chartEditor({
   wave: () => wave,
   transport,
   export: saveChart,
+  timingHistory: () => sheet.timingStatus,
+  timing(edit) {
+    if (typeof edit !== "string")
+      serializeChart({ ...sheet.chart, timingPoints: edit });
+    sheet.editTiming(edit);
+    map = timelineMap(sheet.chart.timingPoints);
+    layoutChanged();
+  },
   history: () => sheet.layoutStatus(level),
   moveHistory(direction) {
     if (!sheet.move(level, direction)) return false;
@@ -864,6 +896,7 @@ const editor = chartEditor({
     return true;
   },
   apply(c) {
+    serializeChart(updateLayout(sheet.chart, level, c));
     sheet.edit(level, c, "notes");
     layoutChanged();
   },
@@ -1001,16 +1034,49 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         const source = player.createSource(scene);
-        fingers.set(e.pointerId, source);
+        const at = transport.time(e.timeStamp / 1000) - session.correction;
+        const slide = slideAt(session.result.ns, keys[key.name], at);
+        fingers.set(e.pointerId, { source, key, slide });
         source.set(key, true, e.timeStamp / 1000);
       },
       { signal },
     );
+    b.addEventListener(
+      "pointermove",
+      (e) => {
+        const finger = fingers.get(e.pointerId);
+        if (!finger?.slide || !session.playing) return;
+        const over = document
+          .elementFromPoint(e.clientX, e.clientY)
+          ?.closest("button");
+        if (!over || !caps.includes(over)) return;
+        const next = pad[over.dataset.key as keyof typeof pad];
+        if (
+          keys[next.name] - keys[finger.key.name] !== finger.slide.direction ||
+          !keys[next.name]
+        )
+          return;
+        const at = transport.time(e.timeStamp / 1000) - session.correction;
+        if (at > finger.slide.to + 200) return;
+        const step = slideAt(session.result.ns, keys[next.name], at);
+        if (
+          !step ||
+          step.from !== finger.slide.from ||
+          step.to !== finger.slide.to
+        )
+          return;
+        finger.slide = step;
+        finger.source.set(finger.key, false, e.timeStamp / 1000);
+        finger.source.set(next, true, e.timeStamp / 1000);
+        finger.key = next;
+      },
+      { signal },
+    );
     function release(e: PointerEvent) {
-      const source = fingers.get(e.pointerId);
-      if (!source) return;
-      source.set(key, false, e.timeStamp / 1000);
-      source.dispose();
+      const finger = fingers.get(e.pointerId);
+      if (!finger) return;
+      finger.source.set(finger.key, false, e.timeStamp / 1000);
+      finger.source.dispose();
       fingers.delete(e.pointerId);
     }
     b.addEventListener("pointerup", release, { signal });

@@ -1294,7 +1294,7 @@ nav button {
 .bestline,
 .divider,
 .takeRow,
-#drafts > div,
+:is(#drafts,#library) > div,
 #cinemaBar {
   display: flex;
   align-items: center;
@@ -1455,16 +1455,16 @@ body.cinema {
   margin: 8px 0;
   font-size: 11px;
 }
-#drafts {
+:is(#drafts,#library) {
   font-size: 13px;
   color: var(--soft);
   max-height: 150px;
   overflow: auto;
 }
-#drafts > div {
+:is(#drafts,#library) > div {
   gap: 6px;
 }
-#drafts button:first-child {
+:is(#drafts,#library) button:first-child {
   text-align: left;
   flex: 1;
   color: var(--mint);
@@ -1473,10 +1473,10 @@ body.cinema {
   white-space: normal;
   background-color: #9de4f408;
 }
-#drafts button:first-child:hover {
+:is(#drafts,#library) button:first-child:hover {
   background-color: #9de4f416;
 }
-#drafts small {
+:is(#drafts,#library) small {
   display: block;
   margin: 4px 0 0;
   line-height: 1.35;
@@ -2807,4 +2807,75 @@ body.focusPlay {
   #lesson .topline {
     margin: 0;
   }
+}
+.tool {
+  margin: 10px 0;
+  padding: 10px 12px;
+  border: 1px solid #8eaffe38;
+  background: #151f3866;
+  border-radius: 12px;
+}
+.tool summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--mint);
+  font-weight: 600;
+}
+.tool summary span,
+.tool small {
+  font-size: 12px;
+  color: var(--soft);
+  font-weight: 400;
+}
+.tool .row {
+  margin: 9px 0;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tool label {
+  display: grid;
+  gap: 4px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.tool select,
+.tool input {
+  max-width: 100%;
+}
+#selectionBand {
+  position: absolute;
+  inset-block: 0;
+  background: #64ffd921;
+  border-inline: 1px solid #77ffda;
+  pointer-events: none;
+}
+#libraryStatus,
+#backupStatus {
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+#library > div {
+  display: flex;
+  margin-bottom: 6px;
+}
+#destination[hidden] {
+  display: none;
+}
+.ratingRow {
+  display: grid;
+  grid-template-columns: 48px minmax(32px, 1fr) auto;
+  font-size: 12px;
+  align-items: center;
+  gap: 8px;
+  margin-block: 9px;
+}
+.ratingRow progress {
+  width: 100%;
+  accent-color: var(--mint);
+}
+#ratingStats {
+  margin-bottom: 14px;
+}
+#backupFile[hidden] {
+  display: none;
 }

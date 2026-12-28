@@ -20,9 +20,11 @@ export class ChartDocument {
   private basic;
   private advanced;
   private background;
+  private timing;
 
   constructor(chart: Chart) {
     this.value = chart;
+    this.timing = history(chart.timingPoints);
     this.basic = revisions(layoutOf(chart, "full"));
     this.advanced = chart.veryHard && revisions(chart.veryHard);
     this.background = history({ points: chart.background });
@@ -68,6 +70,20 @@ export class ChartDocument {
     const entry = this.log(level)[direction]();
     if (entry) this.value = updateLayout(this.value, level, entry.layout);
     return !!entry;
+  }
+
+  get timingStatus() {
+    return { canUndo: this.timing.canUndo, canRedo: this.timing.canRedo };
+  }
+  editTiming(edit: Chart["timingPoints"] | Direction) {
+    const points = typeof edit === "string" ? this.timing[edit]() : edit;
+    if (!points) return;
+    if (typeof edit !== "string") this.timing.record(points);
+    this.value = {
+      ...this.value,
+      timingPoints: points,
+      metadata: { ...this.value.metadata, baseBpm: points[0].bpm },
+    };
   }
 
   get backgroundStatus() {

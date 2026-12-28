@@ -1,0 +1,188 @@
+import { digest, inputLimit, levels, type Take } from "./performance.ts";
+import { keys } from "./rules.ts";
+import { controls, validControls, type Controls } from "./controls.ts";
+import {
+  loadSettings,
+  restoreRows,
+  savedRows,
+  type Settings,
+  type ArchiveRow,
+} from "./storage.ts";
+import { button, field, set } from "./ui.ts";
+
+const maxSize = 64 * 1024 * 1024;
+type Data = {
+  format: "aurora-score-v2";
+  settings: Settings;
+  controls: Controls;
+  rows: ArchiveRow[];
+};
+const count = (n: number, max = Number.MAX_SAFE_INTEGER) =>
+  Number.isSafeInteger(n) && n >= 0 && n <= max;
+function valid(t: Take) {
+  return (
+    t &&
+    count(t.at) &&
+    count(t.points, 1000000) &&
+    count(t.max) &&
+    Array.isArray(t.events) &&
+    t.events.length <= inputLimit &&
+    t.events.every(
+      (e) =>
+        e &&
+        typeof e.key === "string" &&
+        Object.hasOwn(keys, e.key) &&
+        typeof e.down === "boolean" &&
+        Number.isFinite(e.at) &&
+        e.at >= -200 &&
+        e.at <= 600450,
+    )
+  );
+}
+function validate(data: Data) {
+  const s = data?.settings;
+  if (
+    data?.format !== "aurora-score-v2" ||
+    !s ||
+    !count(s.volume, 100) ||
+    !count(Math.abs(s.offset), 200) ||
+    typeof s.offset !== "number" ||
+    typeof s.calm !== "boolean" ||
+    typeof s.effects !== "boolean" ||
+    [s.strike, s.verdict].some((n) => n !== undefined && !count(n, 100)) ||
+    !validControls(data.controls) ||
+    !Array.isArray(data.rows)
+  )
+    throw Error("設定または形式が不正です。");
+  const ids = new Set<string>();
+  for (const { progress: p, records: r } of data.rows) {
+    if (
+      !p ||
+      !r ||
+      typeof p.id !== "string" ||
+      !/^[0-9a-f]{64}$/.test(p.id) ||
+      ids.has(p.id) ||
+      typeof p.title !== "string" ||
+      p.title.length > 160 ||
+      typeof p.level !== "string" ||
+      !Object.hasOwn(levels, p.level) ||
+      !count(p.rating, 20) ||
+      ![p.six, p.fc, p.perfect, p.lights].every(
+        (v) => typeof v === "boolean",
+      ) ||
+      ![p.plays, p.combo, p.hits, p.at].every((x) => count(x)) ||
+      p.plays < 1 ||
+      !count(p.clears, p.plays) ||
+      !count(p.fullCombos, p.plays) ||
+      !valid(r.best) ||
+      !valid(r.latest) ||
+      r.best.points !== p.points ||
+      r.latest.points > p.points ||
+      !count(p.qualifyingPoints, p.points)
+    )
+      throw Error("演奏記録の形式が不正です。");
+    ids.add(p.id);
+  }
+}
+const checksum = (data: Data) =>
+  digest(new TextEncoder().encode(JSON.stringify(data)).buffer);
+export async function encodeBackup(data: Data) {
+  validate(data);
+  const blob = new Blob(
+    [JSON.stringify({ data, checksum: await checksum(data) })],
+    { type: "application/json" },
+  );
+  if (blob.size > maxSize) throw Error("記録が64 MBを超えています。");
+  return blob;
+}
+export async function decodeBackup(file: Blob): Promise<Data> {
+  if (!file.size || file.size > maxSize)
+    throw Error("64 MB以内のバックアップを指定してください。");
+  const contents = JSON.parse(await file.text());
+  validate(contents.data);
+  if (contents.checksum !== (await checksum(contents.data)))
+    throw Error("バックアップの内容が破損しています。");
+  return contents.data;
+}
+async function restore(data: Data) {
+  const names = ["aurora.settings.1", "aurora.controls.1"];
+  const old = names.map((k) => localStorage.getItem(k));
+  let changed = false;
+  try {
+    return await restoreRows(data.rows, () => {
+      changed = true;
+      localStorage.setItem(names[0], JSON.stringify(data.settings));
+      localStorage.setItem(names[1], JSON.stringify(data.controls));
+    });
+  } catch (e) {
+    if (changed)
+      old.forEach((v, i) =>
+        v === null
+          ? localStorage.removeItem(names[i])
+          : localStorage.setItem(names[i], v),
+      );
+    throw e;
+  }
+}
+export function setupBackup() {
+  const save = button("backupOut"),
+    load = button("backupIn"),
+    file = field("backupFile");
+  const status = (text: string) => set("backupStatus", text);
+  async function run(fn: () => Promise<void>) {
+    save.disabled = load.disabled = true;
+    try {
+      await fn();
+    } catch (e) {
+      status(
+        "処理できません。" +
+          (e instanceof SyntaxError
+            ? "JSON形式を確認してください。"
+            : (e as Error).message),
+      );
+    } finally {
+      save.disabled = load.disabled = false;
+    }
+  }
+  save.onclick = () =>
+    run(async () => {
+      const rows = await savedRows();
+      const blob = await encodeBackup({
+        format: "aurora-score-v2",
+        settings: loadSettings({
+          volume: 70,
+          offset: 0,
+          calm: false,
+          effects: true,
+        }),
+        controls: controls(),
+        rows,
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download =
+        "Aurora-Rhythm-" + new Date().toISOString().slice(0, 10) + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
+      status(rows.length + " 譜面分の記録と設定を書き出しました。");
+    });
+  load.onclick = () => file.click();
+  file.onchange = () =>
+    run(async () => {
+      const selected = file.files?.[0];
+      file.value = "";
+      if (!selected) return;
+      const data = await decodeBackup(selected);
+      if (
+        !confirm(
+          "設定を置き換え、" +
+            data.rows.length +
+            " 譜面分を読み込みます。同じ譜面の記録は端末側を優先します。再読み込みで現在の曲を閉じるので、必要なら先に保存してください。復元しますか？",
+        )
+      )
+        return;
+      const added = await restore(data);
+      status(added + " 件を追加しました。再読み込みします。");
+      location.reload();
+    });
+}
