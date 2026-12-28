@@ -74,7 +74,7 @@ export function libraryList(host: {
           await setFavorite(d.id, add);
           if (add) favorites.add(d.id);
           else favorites.delete(d.id);
-          if (only && !add) render();
+          if (!star.isConnected || (only && !add)) render();
           else paint();
           set("libraryStatus", "");
         } catch {

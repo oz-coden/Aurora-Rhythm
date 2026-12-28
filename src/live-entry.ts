@@ -193,7 +193,8 @@ export function liveEntry(
     $("entryReview").hidden = $("entryGrid").hidden = true;
     $("entryStop").hidden = false;
     if (!dialog.open) dialog.showModal();
-    $("entryStop").focus({ preventScroll: true });
+    // Do not let an unbound Space activate the stop button in six-key mode.
+    dialog.focus({ preventScroll: true });
     paint();
     try {
       const started = await transport.play(take.from, take.end, 1500);

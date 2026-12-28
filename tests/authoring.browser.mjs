@@ -123,10 +123,13 @@ try {
   assert.equal(await q("rangeLabel").innerText(), "1.000 – 9.000 s");
   const original = await exported();
   await click("liveEntry");
-  const running = () =>
-    p.waitForFunction(() =>
+  const running = async () => {
+    await p.waitForFunction(() =>
       document.getElementById("entryTime").textContent.startsWith("00:"),
     );
+    // Exercise input inside the take, away from the exact lead-in boundary.
+    await p.waitForTimeout(180);
+  };
   await running();
   await p.keyboard.down("d");
   await p.keyboard.press("Space");
@@ -166,6 +169,24 @@ try {
   assert.ok(await q("entryApply").isDisabled());
   await click("entryCancel");
   assert.deepEqual((await exported()).veryHard, updated.veryHard);
+  await click("editorClose");
+  await click("six");
+  await click("settings");
+  await p.locator("#bindings button").nth(1).click();
+  await p.keyboard.press("a");
+  await click("close");
+  await click("openEditors");
+  await click("chartEdit");
+  await click("liveEntry");
+  await running();
+  assert.equal(await p.locator("#entryKeys button").count(), 6);
+  await p.keyboard.press("Space");
+  await p.keyboard.press("s");
+  await p.keyboard.press("a");
+  await p.keyboard.press("Escape");
+  await q("entryApply").waitFor();
+  assert.equal(await q("entryCount").textContent(), "1 NOTES");
+  await click("entryCancel");
   console.log(
     "Live chart input, touch, quantize, undo and interrupted review PASS",
   );
