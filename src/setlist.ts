@@ -1,4 +1,6 @@
-import { emptyChart, maxBytes, parseChart, serializeChart } from "./chart.ts";
+import { serializeChart } from "./chart.ts";
+import { draftSave } from "./draft-save.ts";
+import { prepareTrack, readChart, type BundledTrack } from "./track-files.ts";
 import { estimateLevel, levelText } from "./rating.ts";
 import { playNotes, digest, type Difficulty } from "./performance.ts";
 import type { Chart } from "./rules.ts";
@@ -11,19 +13,10 @@ import {
   removeDraft,
   storeDraft,
   type DraftInfo,
-  type Draft,
 } from "./storage.ts";
 import type { Transport, Track } from "./transport.ts";
 import { $, all, clock, field, selected, set, button } from "./ui.ts";
-
-declare const SAMPLE: Chart,
-  TRACKS: {
-    key: string;
-    name: string;
-    color: string;
-    chart: Chart;
-    audio: string;
-  }[];
+declare const SAMPLE: Chart, TRACKS: BundledTrack[];
 const catalog = TRACKS;
 const bundled = (key: string) => catalog.find((t) => t.key === key);
 export function originalNumber(key: string) {
@@ -51,41 +44,16 @@ export function setlist(host: {
 }) {
   const { transport } = host;
   let original: File | undefined;
-  let dirty = false;
-  let revision = 0,
-    draftId = "",
-    saved = false;
   const draftStatus = (message: string) => {
     for (const node of all(".draftState")) node.textContent = message;
   };
-  function changed() {
-    dirty = true;
-    saved = false;
-    const serial = ++revision;
-    draftStatus("保存中…");
-    const failed = () => {
-      if (serial === revision) draftStatus("自動保存不可 · .arc で保存");
-    };
-    try {
-      draftId ||= crypto.randomUUID();
-      const d: Draft = {
-        id: draftId,
-        song: host.get().key,
-        filename: host.get().name,
-        updated: Date.now(),
-        chart: serializeChart(host.get().chart),
-        title: host.get().chart.metadata.title,
-      };
-      void storeDraft(d).then(() => {
-        if (serial === revision) {
-          saved = true;
-          draftStatus("自動保存済み");
-        }
-      }, failed);
-    } catch {
-      failed();
-    }
-  }
+  const draft = draftSave(storeDraft, draftStatus);
+  const files = {
+    sample: SAMPLE,
+    catalog,
+    decode: (file: File) => transport.decode(file),
+    lookup: libraryAudio,
+  };
 
   for (const { key, chart } of catalog) {
     const card = document.createElement("button");
@@ -276,11 +244,7 @@ export function setlist(host: {
             return;
           try {
             await removeDraft(d.id);
-            if (draftId === d.id) {
-              saved = false;
-              draftId = "";
-              draftStatus(dirty ? "未保存" : "");
-            }
+            draft.removed(d.id);
             void listDrafts();
           } catch {
             set("openHint", "自動保存を削除できませんでした。");
@@ -308,7 +272,7 @@ export function setlist(host: {
       "openHint",
       "現在の曲　" +
         host.get().chart.metadata.title +
-        (dirty && !saved ? "（未保存）" : ""),
+        (draft.unsaved ? "（未保存）" : ""),
     );
     desired = host.get().level;
     refreshSetlist();
@@ -338,29 +302,19 @@ export function setlist(host: {
   trackDialog.oncancel = (e) => {
     if (loading) e.preventDefault();
   };
-  async function read(file: File, len: number) {
-    if (!file.size || file.size > maxBytes)
-      throw Error("譜面は4 MB以内で選んでください。");
-    return parseChart(await file.text(), len);
-  }
   const discard = () =>
-    !dirty ||
-    saved ||
+    !draft.unsaved ||
     confirm(
       "未保存の変更を破棄して開きますか？　キャンセルすると今の譜面に戻れます。",
     );
   function install(selection: Selection, keepMode = false) {
     host.apply(selection, keepMode);
-    dirty = false;
-    saved = false;
-    revision++;
-    draftId = "";
-    draftStatus("");
+    draft.reset();
   }
   async function openFiles(source?: string | DraftInfo, library = false) {
     if (loading) return;
-    const { key: songKey, name: songName, audio } = host.get();
-    let song = audioFile.files?.[0],
+    const current = host.get();
+    const song = audioFile.files?.[0],
       file = chartFile.files?.[0];
     if (!source && !song && !file) {
       set("openHint", "音源か譜面を選んでください。");
@@ -373,71 +327,25 @@ export function setlist(host: {
     const persist = !source && field("rememberSong").checked;
     let buffer: Track | undefined;
     try {
-      const draft =
+      const stored =
         typeof source === "object"
           ? await readDraft(source, library)
           : undefined;
-      let key = typeof source === "string" ? source : (draft?.song ?? songKey),
-        name = songName;
-      let chart: Chart;
-      if (!source && song) {
-        buffer = await transport.decode(song);
-        name = song.name;
-        key = await digest(await song.arrayBuffer());
-      } else if (key === songKey) {
-        buffer = audio;
-      } else if (bundled(key)) {
-        const track = bundled(key)!;
-        const bytes = Uint8Array.from(atob(track.audio), (x) =>
-          x.charCodeAt(0),
-        );
-        name = track.name;
-        buffer = await transport.decode(
-          new File([bytes], name, { type: "audio/mpeg" }),
-        );
-      } else if (key === "afterglow") {
-        name = "Afterglow.mp3";
-      } else {
-        if (library) song = draft!.file;
-        else if (!song) song = await libraryAudio(key);
-        if (!song)
-          throw Error(
-            "下の音源欄で " +
-              draft!.filename +
-              " を選び、もう一度この譜面を押してください。",
-          );
-        if (
-          !song.size ||
-          song.size > 64 * 1024 * 1024 ||
-          (await digest(await song.arrayBuffer())) !== key
-        )
-          throw Error(
-            "音源が異なります。元の " + draft!.filename + " を選んでください。",
-          );
-        buffer = await transport.decode(song);
-        name = song.name;
-      }
-      const len = buffer
-        ? Math.round(buffer.value!.duration * 1000)
-        : SAMPLE.chartEndTime;
-      if (draft) chart = parseChart(draft.chart, len);
-      else if (source) chart = bundled(key)?.chart ?? SAMPLE;
-      else
-        chart = file
-          ? await read(file, len)
-          : emptyChart(song!.name, +field("bpm").value, len);
+      const prepared = await prepareTrack(
+        stored
+          ? { kind: "draft", draft: stored, song: library ? stored.file : song }
+          : typeof source === "string"
+            ? { kind: "catalog", key: source }
+            : { kind: "files", song, chart: file, bpm: +field("bpm").value },
+        { ...current, original },
+        files,
+      );
+      const { chart, key, name, original: local } = prepared;
+      buffer = prepared.audio;
       if (!discard()) {
         set("openHint", "今の譜面を保持しました。");
         return;
       }
-      const local =
-        key === "afterglow" || bundled(key)
-          ? undefined
-          : !source && song
-            ? song
-            : key === songKey
-              ? original
-              : song;
       if (persist) {
         if (!local) throw Error("保存には持ち込み音源を選んでください。");
         try {
@@ -448,10 +356,10 @@ export function setlist(host: {
           );
         }
       }
-      original = local;
       install({ chart, audio: buffer, level: desired, key, name });
+      original = local;
       if (persist) host.notice("ライブラリに保存しました。");
-      if (draft && !library) {
+      if (stored && !library) {
         draftStatus("復元済み");
         host.notice(
           "自動保存から復元しました。編集すると別の下書きとして残ります。",
@@ -492,16 +400,12 @@ export function setlist(host: {
     field("file").value = "";
     loading = true;
     try {
-      const prev = revision,
-        selection = host.get(),
-        audio = selection.audio;
-      const next = await read(
-        file,
-        audio ? Math.round(audio.value!.duration * 1000) : SAMPLE.chartEndTime,
-      );
+      const prev = draft.revision,
+        selection = host.get();
+      const next = await readChart(file, selection.audio, SAMPLE);
       if (
         !host.canImport() ||
-        prev !== revision ||
+        prev !== draft.revision ||
         document.querySelector("dialog[open]") ||
         !discard()
       )
@@ -514,16 +418,14 @@ export function setlist(host: {
     }
   };
   window.addEventListener("beforeunload", (e) => {
-    if (dirty && !saved) {
+    if (draft.unsaved) {
       e.preventDefault();
       e.returnValue = true;
     }
   });
 
   return {
-    changed,
-    exported() {
-      dirty = false;
-    },
+    changed: () => void draft.changed(host.get()),
+    exported: draft.exported,
   };
 }
