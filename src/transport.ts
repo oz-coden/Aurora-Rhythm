@@ -1,4 +1,3 @@
-import { practicePcm } from "./pcm.ts";
 import type {
   Game,
   AssetHandle,
@@ -31,14 +30,14 @@ export class Transport {
   private voice?: AudioPlayback;
   private mapping?: TimeMapping;
   private generation = 0;
-  private speed = 1;
-  private origin = 0;
-  private slowed?: { audio: Track; key: string; rate: number; offset: number };
-  constructor(
-    private game: Game,
-    private data: string,
-    private level: number,
-  ) {}
+  private readonly game: Game;
+  private readonly data: string;
+  private level: number;
+  constructor(game: Game, data: string, level: number) {
+    this.game = game;
+    this.data = data;
+    this.level = level;
+  }
   levelTo(value: number) {
     this.level = value;
     if (this.voice) this.voice.volume = value;
@@ -67,8 +66,6 @@ export class Transport {
   }
   select(buffer?: Track) {
     this.stop();
-    this.slowed?.audio.release();
-    this.slowed = undefined;
     if (this.buffer !== buffer) this.buffer?.release();
     this.buffer = buffer;
   }
@@ -87,48 +84,23 @@ export class Transport {
     await audio.ready;
     if (id !== this.generation) return false;
     if (audio.status !== "ready" || !audio.value) throw Error("audio");
-    let source = audio,
-      offset = from / 1000;
-    this.origin = 0;
-    this.speed = 1;
-    if (rate !== 1) {
-      const key = [from, until, rate].join("/");
-      if (this.slowed?.key !== key) {
-        this.slowed?.audio.release();
-        this.slowed = undefined;
-        const slice = practicePcm(audio.value, from, until, rate);
-        this.slowed = {
-          key,
-          audio: this.game.assets.createPcm(slice.source),
-          rate: slice.rate,
-          offset: slice.offset,
-        };
-      }
-      const slow = this.slowed;
-      await slow.audio.ready;
-      if (id !== this.generation) return false;
-      if (!slow.audio.value) throw Error("practice audio");
-      source = slow.audio;
-      offset = 0;
-      this.speed = slow.rate;
-      this.origin = slow.offset;
-    } else if (this.slowed) {
-      this.slowed.audio.release();
-      this.slowed = undefined;
-    }
+    // Clip positions use source seconds. Fades and the lead use real seconds.
+    const offset = from / 1000;
     const duration = Math.min(
-      (until - from) / 1000 / this.speed,
-      source.value!.duration - offset,
+      (until - from) / 1000,
+      audio.value.duration - offset,
     );
     if (duration <= 0) throw Error("empty playback interval");
-    const voice = (this.voice = this.game.audio.play(source, {
+    const playingSeconds = duration / rate;
+    const voice = (this.voice = this.game.audio.play(audio, {
+      playbackRate: rate,
       group: "music",
       owner: this.game.engine.scene,
       delay: leadMs / 1000,
       offset,
       duration,
-      fadeIn: Math.min(duration / 3, 0.015),
-      fadeOut: Math.min(duration / 3, 0.08),
+      fadeIn: Math.min(playingSeconds / 3, 0.015),
+      fadeOut: Math.min(playingSeconds / 3, 0.08),
       volume: this.level,
     }));
     const start = await voice.scheduled;
@@ -141,7 +113,7 @@ export class Transport {
     // The last segment also covers the short judgement tail after natural end.
     const fresh = this.voice?.timeline;
     if (fresh) this.mapping = fresh;
-    return this.origin + this.mapping!.at(sourceSeconds) * 1000 * this.speed;
+    return this.mapping!.at(sourceSeconds) * 1000;
   }
   get active() {
     return (
@@ -159,6 +131,5 @@ export class Transport {
     this.stop();
     this.buffer?.release();
     this.sample?.release();
-    this.slowed?.audio.release();
   }
 }

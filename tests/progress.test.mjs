@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { score, auto, units } from "../src/rules.ts";
 import { estimateLevel } from "../src/rating.ts";
 import { segment } from "../src/section.ts";
-import { practicePcm } from "../src/pcm.ts";
+import { Transport } from "../src/transport.ts";
+import { TimeMapping } from "@simpludify/time";
 import { playNotes, performanceKey } from "../src/performance.ts";
 import {
   rankFor,
@@ -167,27 +168,62 @@ test("A–B practice includes intersecting holds without adding surrounding taps
   assert.equal(segment([tap(250)], 2000, 400, 1000), undefined);
   assert.ok(segment(ns, 2000, 1700, 2000).chosen.includes(ns.at(-1)));
 });
-test("practice PCM slices reuse the original time origin and scale both audio channels", () => {
-  const data = Float32Array.from({ length: 44100 }, (_, i) =>
-    i === 4410 ? 1.1 : i / 44100,
-  );
-  const raw = {
-    numberOfChannels: 2,
-    sampleRate: 44100,
-    length: data.length,
-    getChannelData: () => data,
+
+test("practice schedules the decoded track once and uses the voice clock through the tail", async () => {
+  const original = {
+    value: { duration: 90 },
+    status: "ready",
+    ready: Promise.resolve(),
+    release() {},
   };
-  for (const rate of [0.5, 0.65, 0.95]) {
-    const p = practicePcm(raw, 100, 700, rate);
-    assert.equal(p.source.channels.length, 2);
-    assert.equal(p.source.channels[1].length, 26460);
-    assert.equal(p.source.channels[0][0], 1);
-    assert.equal(p.offset, 100);
+  const calls = [];
+  let voice;
+  const game = {
+    engine: { scene: {} },
+    audio: {
+      state: "running",
+      async unlock() {
+        return true;
+      },
+      play(track, options) {
+        assert.equal(track, original);
+        calls.push(options);
+        const mapping = new TimeMapping({
+          sourceTime: 20 + options.delay,
+          localTime: options.offset,
+          rate: Math.fround(options.playbackRate),
+        });
+        voice = {
+          scheduled: Promise.resolve(mapping),
+          timeline: mapping,
+          state: "playing",
+          stop() {},
+        };
+        return voice;
+      },
+    },
+  };
+  const transport = new Transport(game, "", 0.4);
+  transport.select(original);
+  for (const rate of [0.5, 0.65, 0.95, 1]) {
+    assert.ok(await transport.play(89850, 90100, 1250, rate));
+    const options = calls.at(-1);
+    assert.equal(options.playbackRate, rate);
+    assert.equal(options.delay, 1.25);
+    assert.equal(options.offset, 89.85);
+    assert.ok(Math.abs(options.duration - 0.15) < 1e-9);
     assert.ok(
-      Math.abs(
-        (p.source.channels[0].length / p.source.sampleRate) * p.rate - 0.6,
-      ) < 1e-8,
+      Math.abs(options.fadeOut - Math.min(0.08, 0.15 / rate / 3)) < 1e-9,
     );
+    assert.equal(transport.time(21.25), 89850);
+    assert.ok(Math.abs(transport.time(21.15) - (89850 - 100 * rate)) < 0.001);
+    voice.timeline = undefined;
+    voice.state = "ended";
+    assert.ok(transport.active);
+    assert.ok(Math.abs(transport.time(21.25 + 0.6 / rate) - 90450) < 0.001);
+    transport.stop();
+    assert.ok(!transport.active);
   }
-  assert.ok(data[4410] > 1);
+  assert.equal(calls.length, 4);
+  transport.dispose();
 });
