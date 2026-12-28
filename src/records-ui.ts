@@ -15,7 +15,12 @@ import {
   outcome,
   type Progress,
 } from "./results.ts";
-import { playNotes, performanceKey, type Difficulty } from "./performance.ts";
+import {
+  resolveDifficulty,
+  playNotes,
+  performanceKey,
+  type Difficulty,
+} from "./performance.ts";
 import { type Chart, type Result } from "./rules.ts";
 const fmt = (v: number) => v.toLocaleString("en-US");
 function tag(name: string, text = "", style = "") {
@@ -65,22 +70,6 @@ export function resultPanel(drill: () => void, again: () => void) {
       stat("タイミング精度", percent(metrics.timing)),
       stat("ノーツ取得率", percent(metrics.coverage)),
       stat("入力正確率", percent(metrics.input)),
-    );
-    $("strayInfo").hidden = r.judging === 3;
-    set(
-      "strayInfo",
-      "空打ち " +
-        r.strays +
-        " 回（" +
-        r.freeStrays +
-        " 回まで許容）　" +
-        (r.excess
-          ? "過剰入力 " +
-            r.excess +
-            " 回で −" +
-            fmt(r.basePoints - r.points) +
-            " 点。FC・ALL AURORA・光完成・段位の対象外です。"
-          : "減点なし。"),
     );
     set("resultKind", kind);
     set("resultTitle", title);
@@ -340,11 +329,7 @@ export function progressPanel(host: {
       const chartRows = $("chartRows");
       let cleared = 0;
       for (const level of ["solo", "normal", "full", "veryHard"] as const) {
-        if (
-          (level === "veryHard" && !chart.veryHard) ||
-          (level === "solo" && six)
-        )
-          continue;
+        if (resolveDifficulty(chart, level, six) !== level) continue;
         const notes = playNotes(chart, level, six);
         if (!notes.length) continue;
         const id = await performanceKey(key, chart, level, six);

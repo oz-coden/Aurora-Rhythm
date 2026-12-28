@@ -3,7 +3,13 @@ import type { Direction } from "./document.ts";
 import { estimateLevel, levelText } from "./rating.ts";
 import { expandSlides } from "./slides.ts";
 import { copyRange, pasteRange, mirrorRange } from "./arrangement.ts";
-import { normalize, editNote, lanes } from "./chart.ts";
+import {
+  normalize,
+  editNote,
+  lanes,
+  infoKeys,
+  type ChartInfo,
+} from "./chart.ts";
 import { timelineMap } from "./timing.ts";
 import type { Chart, Note } from "./rules.ts";
 import type { Transport } from "./transport.ts";
@@ -18,6 +24,7 @@ const help =
   "空いた場所をクリックで追加。ノーツを選ぶと、移動・変更・削除できます。";
 type Host = {
   get: () => Chart;
+  metadata: (fields: ChartInfo) => void;
   advanced: () => boolean;
   six: () => boolean;
   names: () => string[];
@@ -481,6 +488,40 @@ export function chartEditor(host: Host) {
     hint("VERY HARD を編集中です。HARD の配置と成功時の光は変わりません。");
   };
   dialog.oncancel = () => stop();
+  const details = el<HTMLDialogElement>("chartInfo");
+  btn("openChartInfo").onclick = () => {
+    stop();
+    const metadata = host.get().metadata;
+    for (const key of infoKeys) {
+      const value = metadata[key];
+      input("info-" + key).value = value ?? "";
+    }
+    el("infoStatus").textContent = "";
+    details.showModal();
+  };
+  btn("cancelInfo").onclick = () => details.close();
+  el("infoForm").onsubmit = (e) => {
+    e.preventDefault();
+    const metadata = host.get().metadata;
+    const fields: Partial<ChartInfo> = {};
+    for (const key of infoKeys) {
+      const value = input("info-" + key).value;
+      if (value !== (metadata[key] ?? "")) fields[key] = value;
+    }
+    if (!Object.keys(fields).length) {
+      details.close();
+      return;
+    }
+    try {
+      host.metadata({ title: metadata.title, ...fields });
+    } catch (error) {
+      el("infoStatus").textContent = (error as Error).message;
+      return;
+    }
+    details.close();
+    draw();
+    hint("曲・譜面情報を更新しました。「.arc 保存」で書き出せます。");
+  };
   btn("try").onclick = () => {
     close();
     host.play(left);

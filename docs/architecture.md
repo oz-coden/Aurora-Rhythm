@@ -47,7 +47,7 @@ flowchart TD
   End -->|その他| Done[結果表示または編集へ戻る]
 ```
 
-- [setlist.ts](../src/setlist.ts) が選曲画面を制御し、[track-files.ts](../src/track-files.ts) が音源と譜面を準備する。譜面だけを開く場合は現在の音源を再利用する。
+- [setlist.ts](../src/setlist.ts) が選曲画面を制御し、[track-files.ts](../src/track-files.ts) が音源と譜面を準備する。音源にはファイルかライブラリの保存済み音源を指定できる。どちらも指定せず譜面だけを開く場合は現在の音源を再利用する。
 - [performance.ts](../src/performance.ts) が難易度と鍵数に合わせてノーツを選ぶ。[session.ts](../src/session.ts) が区間と演奏種別を管理し、[rules.ts](../src/rules.ts) が入力を判定する。お手本とリプレイでは入力列をあらかじめ渡す。
 - [transport.ts](../src/transport.ts) が入力時刻を曲中のミリ秒へ換算する。セッションは再生速度に合わせて入力補正を適用する。[判定ライン](../src/judgment-line.ts) の高さは描画とタッチ範囲に使う。詳細は [Simpludify との分担](simpludify.md) を参照。
 - [play-stage.ts](../src/play-stage.ts) はフレームごとに判定結果を読み、盤面と背景、得点を描く。[play-view.ts](../src/play-view.ts) は画面の切り替え時にボタンや案内を更新する。[play-status.ts](../src/play-status.ts) は表示条件と練習候補を DOM に触れずに計算する。
@@ -67,6 +67,7 @@ flowchart TD
   S --> W[draft-save]
   W --> C
   F --> C
+  D --> C
   D --> P[performance]
   D --> H["@simpludify/history"]
   R --> P
@@ -80,10 +81,12 @@ flowchart TD
 | --- | --- | --- |
 | 配布する譜面 | `.arc` | 音源本体を含まない。新規作成時は音源ファイル名をメタデータに記録する |
 | 下書き | IndexedDB | 曲の識別子と譜面を保存。復元直後の編集は新しい下書きを作る |
-| マイライブラリ | IndexedDB | 音源と譜面を一組で保存。同じ音源を使う別の版にも音源が含まれる |
+| マイライブラリ | IndexedDB | 音源を内容ごとに保存し、複数の譜面から参照する |
 | 成績・リプレイ | IndexedDB | 音源、演奏対象の配置、難易度、鍵数などから記録を識別する |
 | 音量・補正・キー設定など | localStorage | [play-preferences.ts](../src/play-preferences.ts) と [controls.ts](../src/controls.ts) で設定する |
 | 移行用バックアップ | JSON | 設定と演奏記録を含む。音源、譜面、下書きは別途保管する |
+
+IndexedDB の `audio` は音源のハッシュをキーとし、`charts` は音源と譜面の組み合わせを識別する。`charts` の `song` インデックスで参照を数え、最後の譜面と音源を同じトランザクションで削除する。曲名や作者の変更はライブラリでは別の版になるが、演奏記録の識別子には影響しない。
 
 [下書き保存](../src/draft-save.ts) では、古い書き込みの完了通知が新しい編集に「保存済み」と表示されないよう、更新番号を照合する。保存処理そのものは [storage.ts](../src/storage.ts) から受け取る。
 

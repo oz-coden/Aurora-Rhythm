@@ -227,7 +227,7 @@ try {
     await page.locator("#performanceMetrics b").allTextContents(),
     ["100.00%", "100.00%", "100.00%"],
   );
-  assert.ok(await q("strayInfo").isHidden());
+  assert.doesNotMatch(await text("results"), /過剰入力|減点なし/);
   assert.doesNotMatch(await text("resultMarks"), /光完成/);
   assert.ok(await q("lightInfo").isHidden());
   assert.equal(await text("fastTotal"), "FAST　1");

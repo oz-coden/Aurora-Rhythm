@@ -77,7 +77,7 @@ test("Hit coverage includes hold tails, input accuracy counts a single press", (
   assert.deepEqual(accuracy(r), { timing: 1, coverage: 0.5, input: 0.5 });
   assert.equal(outcome(r).fc, false);
 });
-test("Existing FC marks retain their Great-or-better distinction", () => {
+test("An earned FC+ survives a later miss", () => {
   const a = attempt(
     score(notes, press(1000), 6000),
     "Song",
@@ -89,7 +89,7 @@ test("Existing FC marks retain their Great-or-better distinction", () => {
   const old = {
     ...advanceProgress("a", undefined, a),
     fc: true,
-    fcPlus: undefined,
+    fcPlus: true,
     points: 750000,
   };
   assert.deepEqual(marks(advanceProgress("a", old, a)), ["CLEAR", "FC+"]);

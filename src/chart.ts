@@ -220,6 +220,14 @@ function normalizeLayout(data: Record<string, unknown>, chartEndTime: number) {
     );
   return { notes, auroraCues };
 }
+export const infoKeys = [
+  "title",
+  "artist",
+  "author",
+  "chartVersion",
+  "targetAudio",
+] as const;
+export type ChartInfo = Pick<Chart["metadata"], (typeof infoKeys)[number]>;
 export function normalize(data: unknown, audioMs: number): Chart {
   check(record(data) && record(data.metadata), "譜面の情報がありません。");
   check(
@@ -229,6 +237,11 @@ export function normalize(data: unknown, audioMs: number): Chart {
     "未対応の譜面バージョンです。",
   );
   const { title, baseBpm } = data.metadata;
+  for (const key of infoKeys) {
+    const v = data.metadata[key];
+    if (v !== undefined && typeof v !== "string")
+      throw Error("曲・譜面情報は文字列で指定してください。");
+  }
   check(
     typeof title === "string" && title.trim().length && title.length <= 160,
     "曲名は1～160文字で指定してください。",

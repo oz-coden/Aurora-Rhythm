@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalize, serializeChart } from "../src/chart.ts";
 import { auto, score, units } from "../src/rules.ts";
-import { playNotes } from "../src/performance.ts";
+import { playNotes, performanceKey } from "../src/performance.ts";
 import { copyRange, pasteRange, mirrorRange } from "../src/arrangement.ts";
 import { segment } from "../src/section.ts";
 import { ChartDocument } from "../src/document.ts";
@@ -105,4 +105,36 @@ test("Rating consistency pools attempts within one mode and skips sparse buckets
   ];
   assert.deepEqual(compareLevels(rows, false).reversals, ["Lv.3 → 6"]);
   assert.equal(compareLevels(rows, true).pairs, 0);
+});
+
+test("Chart credits round-trip without splitting scores or replacing timing", async () => {
+  const c = chart();
+  const doc = new ChartDocument(c);
+  const fields = {
+    title: " New ",
+    artist: "A",
+    author: "B",
+    chartVersion: "1.0",
+    targetAudio: "Local",
+  };
+  doc.editMetadata(fields, serializeChart);
+  const saved = normalize(JSON.parse(serializeChart(doc.chart)), 5000);
+  assert.deepEqual(saved.metadata, { ...c.metadata, ...fields, title: "New" });
+  assert.equal(
+    await performanceKey("file", saved, "full"),
+    await performanceKey("file", c, "full"),
+  );
+  const prior = doc.chart;
+  assert.throws(() => doc.editMetadata({ title: " " }, serializeChart));
+  assert.throws(
+    () =>
+      doc.editMetadata({ title: "Other" }, () => {
+        throw Error("reject");
+      }),
+    /reject/,
+  );
+  assert.equal(doc.chart, prior);
+  doc.editMetadata({ title: "New", targetAudio: " " }, serializeChart);
+  assert.equal("targetAudio" in doc.chart.metadata, false);
+  assert.equal(doc.chart.metadata.author, "B");
 });

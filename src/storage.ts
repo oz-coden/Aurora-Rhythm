@@ -48,17 +48,16 @@ export type DraftInfo = Omit<Draft, "chart">;
 let opening: Promise<IDBDatabase> | undefined;
 function open() {
   return (opening ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open("aurora.rhythm", 3);
+    const r = indexedDB.open("aurora.rhythm", 4);
     r.onupgradeneeded = (e) => {
       if (e.oldVersion < 1) {
         r.result.createObjectStore("takes");
         r.result.createObjectStore("drafts");
       }
-      if (e.oldVersion < 3) {
-        const songs = r.result.createObjectStore("library");
-        songs.createIndex("song", "song");
-        songs.createIndex("summary", ["updated", "title", "filename", "song"]);
-      }
+      r.result.createObjectStore("audio");
+      const charts = r.result.createObjectStore("charts");
+      charts.createIndex("song", "song");
+      charts.createIndex("summary", ["updated", "title", "filename", "song"]);
       if (e.oldVersion < 2)
         r.transaction!.objectStore("drafts").createIndex("setlist", [
           "updated",
@@ -79,13 +78,16 @@ function open() {
 }
 // Resolve on commit, not request success (quota errors may arrive at commit).
 async function transaction<T>(
-  store: "takes" | "drafts" | "library",
+  store: "takes" | "drafts" | "charts" | "audio",
   mode: IDBTransactionMode,
   work: (s: IDBObjectStore, answer: (v: T) => void) => void,
 ) {
   const db = await open();
   return new Promise<T>((resolve, reject) => {
-    const tx = db.transaction(store, mode);
+    // Publishing or removing a chart and its audio reference is atomic.
+    const stores =
+      store === "charts" && mode === "readwrite" ? ["charts", "audio"] : store;
+    const tx = db.transaction(stores, mode);
     let reply: T;
     tx.oncomplete = () => resolve(reply);
     tx.onabort = () => reject(tx.error ?? Error("保存できません。"));
@@ -98,7 +100,7 @@ async function transaction<T>(
 // otherwise bring tens of megabytes into memory on each song change.
 export function drafts(library = false) {
   return transaction<DraftInfo[]>(
-    library ? "library" : "drafts",
+    library ? "charts" : "drafts",
     "readonly",
     (s, answer) => {
       const list: DraftInfo[] = [];
@@ -127,8 +129,8 @@ export function drafts(library = false) {
   );
 }
 export async function readDraft(info: DraftInfo, library = false) {
-  const d = await transaction<(Draft & { file?: File }) | undefined>(
-    library ? "library" : "drafts",
+  const d = await transaction<Draft | undefined>(
+    library ? "charts" : "drafts",
     "readonly",
     (s, answer) => {
       const r = s.get(info.id);
@@ -149,8 +151,23 @@ export const storeDraft = (d: Draft) =>
     s.put(d, d.id);
   });
 export const removeDraft = (id: string, library = false) =>
-  transaction<void>(library ? "library" : "drafts", "readwrite", (s) => {
-    s.delete(id);
+  transaction<void>(library ? "charts" : "drafts", "readwrite", (s) => {
+    if (!library) {
+      s.delete(id);
+      return;
+    }
+    const get = s.get(id);
+    get.onsuccess = () => {
+      const song = get.result?.song;
+      if (!song) return;
+      s.delete(id);
+      // Count after the delete, in this same write transaction. Drafts and
+      // scores keep their identity but do not retain a user's audio file.
+      const remaining = s.index("song").count(song);
+      remaining.onsuccess = () => {
+        if (!remaining.result) s.transaction.objectStore("audio").delete(song);
+      };
+    };
   });
 // Replays and aggregate progress start together when scoring rules change.
 // Drafts and settings are independent of this namespace.
@@ -222,18 +239,40 @@ export function saveTake(
   );
 }
 
-export async function storeSong(song: Draft & { file: File }) {
-  const { file } = song;
-  song = {
-    ...song,
-    file: new File([await file.arrayBuffer()], file.name, { type: file.type }),
-  };
-  return transaction<void>("library", "readwrite", (s) => s.put(song, song.id));
+export async function storeSong({ file, ...entry }: Draft & { file: File }) {
+  const key = entry.song;
+  // File picker handles can go stale. Copy the bytes once, outside the write
+  // transaction. A concurrent save or deletion may change the answer.
+  const exists = await transaction<boolean>(
+    "audio",
+    "readonly",
+    (s, answer) => {
+      const get = s.getKey(key);
+      get.onsuccess = () => answer(get.result !== undefined);
+    },
+  );
+  const copy = exists
+    ? undefined
+    : new File([await file.arrayBuffer()], file.name, { type: file.type });
+  return transaction<void>("charts", "readwrite", (s) => {
+    const audio = s.transaction.objectStore("audio");
+    const get = audio.getKey(key);
+    get.onsuccess = () => {
+      if (get.result === undefined) {
+        if (!copy) {
+          s.transaction.abort();
+          return;
+        }
+        audio.add(copy, key);
+      }
+      s.put(entry, entry.id);
+    };
+  });
 }
 export function libraryAudio(key: string) {
-  return transaction<File | undefined>("library", "readonly", (s, answer) => {
-    const req = s.index("song").get(key);
-    req.onsuccess = () => answer(req.result?.file);
+  return transaction<File | undefined>("audio", "readonly", (s, answer) => {
+    const req = s.get(key);
+    req.onsuccess = () => answer(req.result);
   });
 }
 export type ArchiveRow = { progress: Progress; records: Records };

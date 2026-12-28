@@ -16,6 +16,20 @@ export const levels: Record<Difficulty, string> = {
   veryHard: "VERY HARD",
 };
 
+// EASY always uses the base layout, even while VERY HARD is displayed.
+export function resolveDifficulty(
+  chart: Chart,
+  requested: Difficulty,
+  six: boolean,
+): Difficulty {
+  if (requested === "solo") {
+    if (six) return "normal";
+    if (!chart.auroraCues.length) return "full";
+  }
+  if (requested === "veryHard" && !chart.veryHard) return "full";
+  return requested;
+}
+
 // Keep every Aurora strike. Normal selects one non-overlapping gesture at a
 // time, with room to release a hold before the next Space.
 export function arrange(notes: Note[], level: Exclude<Difficulty, "veryHard">) {
@@ -93,8 +107,9 @@ export function performanceKey(
   ]);
   return digest(new TextEncoder().encode(id).buffer);
 }
+export const currentJudging = 3;
 export type Take = {
-  judging?: import("./rules.ts").Judging;
+  judging: typeof currentJudging;
   at: number;
   points: number;
   max: number;
@@ -117,7 +132,7 @@ export const inputLimit = 100000;
 export function validTake(t: Take, notes: Note[], end: number) {
   if (
     !t ||
-    (t.judging !== undefined && ![1, 2, 3].includes(t.judging)) ||
+    t.judging !== currentJudging ||
     !Number.isFinite(t.at) ||
     !Array.isArray(t.events) ||
     t.events.length > inputLimit ||
@@ -133,7 +148,7 @@ export function validTake(t: Take, notes: Note[], end: number) {
     )
   )
     return false;
-  const r = score(notes, t.events, end, t.judging ?? 1);
+  const r = score(notes, t.events, end);
   return r.points === t.points && r.max === t.max;
 }
 

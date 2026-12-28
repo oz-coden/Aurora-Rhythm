@@ -42,7 +42,9 @@ for (const [name, seconds, bpms] of [
             end = c.chartEndTime + 450;
           const { points, max } = score(notes, events, end);
           assert.equal(points, 1e6);
-          assert.ok(validTake({ at: 1, events, points, max }, notes, end));
+          assert.ok(
+            validTake({ judging: 3, at: 1, events, points, max }, notes, end),
+          );
         }
       }
     },

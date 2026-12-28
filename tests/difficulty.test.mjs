@@ -46,7 +46,7 @@ for (const [name, count, combo, ratings, peak, heads] of [
       assert.equal(result.max, combo);
       assert.ok(
         validTake(
-          { at: 0, points: result.points, max: combo, events },
+          { judging: 3, at: 0, points: result.points, max: combo, events },
           ns,
           end,
         ),

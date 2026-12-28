@@ -11,6 +11,7 @@ import { analysis } from "./analysis.ts";
 import { backdrop } from "./backdrop.ts";
 import {
   updateLayout,
+  resolveDifficulty,
   playNotes,
   layoutOf,
   levels,
@@ -352,12 +353,7 @@ $("live").onclick = () => {
 $("edit").onclick = () => choose(index);
 function difficulty(next: Difficulty, fresh = false, keepMode = false) {
   const previous = level;
-  if (options.six && next === "solo") next = "normal";
-  level =
-    (next === "solo" && !sheet.chart.auroraCues.length) ||
-    (next === "veryHard" && !sheet.chart.veryHard)
-      ? "full"
-      : next;
+  level = resolveDifficulty(sheet.chart, next, options.six);
   if (fresh || (level === "veryHard") !== (previous === "veryHard")) {
     const lastTime = keepMode ? cue()?.time : undefined;
     cues = layoutOf(sheet.chart, level).auroraCues;
@@ -424,6 +420,12 @@ function saveChart() {
 }
 const editor = chartEditor({
   get: current,
+  metadata(fields) {
+    sheet.editMetadata(fields, serializeChart);
+    songs.changed();
+    difficulty(level);
+    sync();
+  },
   advanced: () => level === "veryHard",
   six: () => options.six,
   names,
@@ -457,8 +459,7 @@ const editor = chartEditor({
     layoutChanged();
   },
   play(ms) {
-    edit = false;
-    difficulty(level === "veryHard" ? "veryHard" : "full");
+    prepareEditor();
     void run({ kind: "editor", from: ms });
   },
 });
@@ -477,9 +478,12 @@ function layoutChanged() {
   );
 }
 $("save").onclick = () => notice(saveChart());
-$("chartEdit").onclick = () => {
+function prepareEditor() {
   edit = false;
   difficulty(level === "veryHard" ? "veryHard" : "full");
+}
+$("chartEdit").onclick = () => {
+  prepareEditor();
   idle();
   editor.open();
 };

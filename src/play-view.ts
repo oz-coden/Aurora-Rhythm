@@ -1,7 +1,7 @@
 import { $, set, selected, button, clock } from "./ui.ts";
 import { assigned, keyLabel, type Controls } from "./controls.ts";
 import type { PlaybackSession } from "./session.ts";
-import type { Difficulty } from "./performance.ts";
+import { resolveDifficulty, type Difficulty } from "./performance.ts";
 import type { Chart } from "./rules.ts";
 import { syncStage } from "./fullscreen.ts";
 import { playStatus } from "./play-status.ts";
@@ -115,11 +115,11 @@ export function syncPlayView({
   ]) {
     button(id).disabled =
       status.locked ||
-      (id === "veryHard" && !chart.veryHard) ||
-      (id === "solo" && options.six) ||
+      ((id === "veryHard" || id === "solo") &&
+        resolveDifficulty(chart, id, options.six) !== id) ||
       (id === "practice" && !count) ||
       (id === "undo" && !canUndo) ||
-      (!hasCues && ["edit", "solo", "prev", "next"].includes(id));
+      (!hasCues && ["edit", "prev", "next"].includes(id));
   }
   button("go").disabled = !status.canPlay;
   button("demo").disabled = !status.canDemo;
