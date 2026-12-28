@@ -2879,3 +2879,25 @@ body.focusPlay {
 #backupFile[hidden] {
   display: none;
 }
+
+/* Keep tempo changes clear of the rating at narrow card widths. */
+#setlist .song span {
+  font-size: 12px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+#setlist .song strong {
+  overflow-wrap: anywhere;
+}
+#setlist .song:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+#setlist .cardLevel {
+  position: static;
+  margin-top: 8px;
+}
+@media (max-width: 560px) {
+  #setlist .song span {
+    font-size: 10px;
+  }
+}
