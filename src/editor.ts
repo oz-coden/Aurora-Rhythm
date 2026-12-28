@@ -37,6 +37,7 @@ type Host = {
   apply: (c: Chart) => void;
   play: (ms: number) => void;
   export: () => string;
+  share: () => void;
   transport: Transport;
 };
 export function chartEditor(host: Host) {
@@ -287,6 +288,10 @@ export function chartEditor(host: Host) {
   };
   btn("noteUndo").onclick = () => history("undo");
   btn("noteRedo").onclick = () => history("redo");
+  btn("shareChart").onclick = () => {
+    stop();
+    host.share();
+  };
   btn("exportChart").onclick = () => {
     hint(host.export());
   };

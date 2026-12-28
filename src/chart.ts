@@ -9,6 +9,7 @@ import {
 } from "./rules.ts";
 import { forms, first } from "./light.ts";
 
+export const maxSongOffset = 2000;
 export const maxDuration = 600_000;
 export const maxBytes = 4 * 1024 * 1024;
 export const maxNotes = 12_000;
@@ -236,7 +237,16 @@ export function normalize(data: unknown, audioMs: number): Chart {
       data.formatVersion === 2,
     "未対応の譜面バージョンです。",
   );
-  const { title, baseBpm } = data.metadata;
+  const { title, baseBpm, audioDurationMs, audioSha256 } = data.metadata;
+  check(
+    audioDurationMs === undefined || int(audioDurationMs, 1, maxDuration),
+    "参照音源の長さが不正です。",
+  );
+  check(
+    audioSha256 === undefined ||
+      (typeof audioSha256 === "string" && /^[a-f0-9]{64}$/.test(audioSha256)),
+    "音源の SHA-256 が不正です。",
+  );
   for (const key of infoKeys) {
     const v = data.metadata[key];
     if (v !== undefined && typeof v !== "string")
@@ -250,9 +260,14 @@ export function normalize(data: unknown, audioMs: number): Chart {
   check(int(audioMs, 1, maxDuration), "音源は10分以内にしてください。");
   const chartEndTime =
     data.chartEndTime === 0 ? audioMs : (data.chartEndTime ?? audioMs);
-  // Allow a small discrepancy between decoded sample counts and file metadata.
+  // A shared chart may target a recording with more leading silence.
+  // Keep both the reference length and the playable adjustment bounded.
+  const limit =
+    audioDurationMs === undefined
+      ? audioMs + 100
+      : Math.min(audioDurationMs + 100, audioMs + maxSongOffset + 100);
   check(
-    num(chartEndTime, 1, Math.min(maxDuration, audioMs + 100)),
+    num(chartEndTime, 1, Math.min(maxDuration, limit)),
     "譜面の終了時刻が音源と合いません。音源の組み合わせを確認してください。",
   );
   const { notes, auroraCues } = normalizeLayout(data, chartEndTime);
@@ -328,6 +343,7 @@ export function emptyChart(name: string, baseBpm: number, audioMs: number) {
             .slice(0, 160)
             .trim() || "Untitled",
         targetAudio: name,
+        audioDurationMs: audioMs,
         baseBpm,
       },
       notes: [],

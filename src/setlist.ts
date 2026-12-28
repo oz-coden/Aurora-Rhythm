@@ -1,3 +1,4 @@
+import { acceptAudio } from "./song-audio.ts";
 import { serializeChart } from "./chart.ts";
 import { draftSave } from "./draft-save.ts";
 import { prepareTrack, readChart, type BundledTrack } from "./track-files.ts";
@@ -384,7 +385,7 @@ export function setlist(host: {
       );
       const { chart, key, name, original: local } = prepared;
       buffer = prepared.audio;
-      if (!discard()) {
+      if ((!source && file && !acceptAudio(prepared)) || !discard()) {
         set("openHint", "今の譜面を保持しました。");
         return;
       }
@@ -450,6 +451,7 @@ export function setlist(host: {
         !host.canImport() ||
         prev !== draft.revision ||
         document.querySelector("dialog[open]") ||
+        !acceptAudio({ ...selection, chart: next }) ||
         !discard()
       )
         return;

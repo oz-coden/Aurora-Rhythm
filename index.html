@@ -195,6 +195,13 @@
 </div>
 <label class="option">判定補正（ms）<input id="offset" type="number" min="-200" max="200" step="1" value="0"></label>
 <p>遅めの入力には正の値、早めの入力には負の値を指定します。</p>
+<section id="audioSync" class="tool">
+<h4>この音源のタイミング</h4>
+<p id="audioSummary"></p>
+<label class="option">音源別の補正（ms）<input id="songOffset" type="number" step="1" min="-2000" max="2000" value="0"></label>
+<div class="row"><button id="earlier" class="outline">−10 ms</button><button id="later" class="outline">＋10 ms</button><button id="resetSongOffset" class="outline">0 に戻す</button></div>
+<p>音がノーツより遅いときは ＋、早いときは −。全難易度・試聴にも反映されます。判定補正は変わりません。</p>
+<p id="songStatus" role="status"></p></section>
 <label class="option">背景の動きを抑える<input id="calm" type="checkbox"></label>
 <p id="prefStatus" role="status">音量・補正・背景の動き・成功の光をこのブラウザに保存します。</p>
 <details class="tool"><summary>データ移行・バックアップ</summary>
@@ -233,6 +240,18 @@
 <div class="actions"><button class="primary" id="importTrack" type="submit">開く</button></div>
 </form>
 </dialog>
+<dialog id="shareDialog" class="sheet" aria-labelledby="shareHeading">
+<div class="topline"><h3 id="shareHeading">共有用の譜面を書き出す</h3><button id="cancelShare" aria-label="キャンセル">×</button></div>
+<form id="shareForm">
+<label>共有用の曲名<input id="shareTitle" required maxlength="160" autofocus></label>
+<p id="shareCredits"></p>
+<p id="shareDuration"></p>
+<label class="option">照合用の SHA-256 を含める<input type="checkbox" id="shareHash" checked></label>
+<p>同じファイルを持つ人が音源の一致を確認できます。別の形式でも警告を確認して開けます。</p>
+<p>全難易度・演出・曲情報を含みます。音源本体・参照ファイル名・独自の拡張項目・端末の補正値は含みません。曲名や作者名に公開したくない情報がないか確認してください。</p>
+<p id="shareStatus" role="status"></p>
+<div class="actions"><button id="downloadShare" class="primary" type="submit">共有用 .arc を保存</button></div>
+</form></dialog>
 <dialog id="chartInfo" class="sheet" aria-labelledby="infoHeading">
 <div class="topline"><h3 id="infoHeading">曲・譜面情報</h3><button id="cancelInfo" aria-label="キャンセル">×</button></div>
 <form id="infoForm">
@@ -247,7 +266,7 @@
 </form></dialog>
 <dialog id="editor" class="sheet" aria-labelledby="editorHeading">
 <div class="topline"><div><div class="kicker" id="editMode">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
-<div class="row gradeTools"><button id="openChartInfo" class="outline">曲・譜面情報</button><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
+<div class="row gradeTools"><button id="openChartInfo" class="outline">曲・譜面情報</button><button id="shareChart" class="outline">共有用に書き出す</button><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
 <div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
 <label>グリッド <select id="snap"><option value="1">4分</option><option value="2">8分</option><option value="4" selected>16分</option><option value="3">3連</option><option value="0">自由</option></select></label>
 <button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>

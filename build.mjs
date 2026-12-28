@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
@@ -26,6 +27,18 @@ const result = await build({
   legalComments: "eof",
   define: {
     SAMPLE: chart,
+    BUNDLED_HASHES: JSON.stringify(
+      Object.fromEntries(
+        [{ key: "afterglow", name: "Afterglow.mp3" }, ...tracks].map(
+          ({ key, name }) => [
+            key,
+            createHash("sha256")
+              .update(readFileSync("assets/" + name))
+              .digest("hex"),
+          ],
+        ),
+      ),
+    ),
     TRACKS: JSON.stringify(tracks),
     MUSIC: JSON.stringify(
       readFileSync("assets/Afterglow.mp3").toString("base64"),

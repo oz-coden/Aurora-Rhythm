@@ -24,7 +24,29 @@ export function waveform(buffer: AudioBuffer, lengthMs: number) {
   return bars.map((v) => Math.sqrt(v / max));
 }
 
+// Waveform and transport use the same conversion: audio = chart + offset.
+export function chartWave(
+  peaks: number[],
+  audioMs: number,
+  chartMs: number,
+  offset: number,
+) {
+  const count = Math.max(1, Math.ceil((peaks.length * chartMs) / audioMs));
+  return Array.from(
+    { length: count },
+    (_, i) =>
+      peaks[
+        Math.floor(
+          ((((i + 0.5) * chartMs) / count + offset) * peaks.length) / audioMs,
+        )
+      ] ?? 0,
+  );
+}
+
 export class Transport {
+  songOffset = 0;
+  private clockOffset = 0;
+  private silent = false;
   private buffer?: Track;
   private sample?: Track;
   private voice?: AudioPlayback;
@@ -40,7 +62,7 @@ export class Transport {
   }
   levelTo(value: number) {
     this.level = value;
-    if (this.voice) this.voice.volume = value;
+    if (this.voice && !this.silent) this.voice.volume = value;
   }
   async decode(file: File) {
     if (file.size > 64 * 1024 * 1024 || !file.size)
@@ -85,23 +107,29 @@ export class Transport {
     if (id !== this.generation) return false;
     if (audio.status !== "ready" || !audio.value) throw Error("audio");
     // Clip positions use source seconds. Fades and the lead use real seconds.
-    const offset = from / 1000;
-    const duration = Math.min(
-      (until - from) / 1000,
-      audio.value.duration - offset,
-    );
-    if (duration <= 0) throw Error("empty playback interval");
+    if (until <= from) throw Error("empty playback interval");
+    const sourceStart = from + this.songOffset;
+    const end = Math.min(until + this.songOffset, audio.value.duration * 1000);
+    // A short practice or preview window may lie entirely in the padding.
+    // Keep the same playback clock even when that interval is silent.
+    this.silent = end <= Math.max(0, sourceStart);
+    this.clockOffset = this.silent ? -from : this.songOffset;
+    const offset = this.silent ? 0 : Math.max(0, sourceStart) / 1000;
+    const delay = this.silent ? 0 : Math.max(0, -sourceStart) / rate;
+    const duration = this.silent
+      ? Math.min(0.05, audio.value.duration)
+      : (end - Math.max(0, sourceStart)) / 1000;
     const playingSeconds = duration / rate;
     const voice = (this.voice = this.game.audio.play(audio, {
       playbackRate: rate,
       group: "music",
       owner: this.game.engine.scene,
-      delay: leadMs / 1000,
+      delay: (leadMs + delay) / 1000,
       offset,
       duration,
       fadeIn: Math.min(playingSeconds / 3, 0.015),
       fadeOut: Math.min(playingSeconds / 3, 0.08),
-      volume: this.level,
+      volume: this.silent ? 0 : this.level,
     }));
     const start = await voice.scheduled;
     if (id !== this.generation) return false;
@@ -113,7 +141,7 @@ export class Transport {
     // The last segment also covers the short judgement tail after natural end.
     const fresh = this.voice?.timeline;
     if (fresh) this.mapping = fresh;
-    return this.mapping!.at(sourceSeconds) * 1000;
+    return this.mapping!.at(sourceSeconds) * 1000 - this.clockOffset;
   }
   get active() {
     return (

@@ -40,6 +40,8 @@ export type Chart = {
     author?: string;
     chartVersion?: string;
     targetAudio?: string;
+    audioDurationMs?: number;
+    audioSha256?: string;
   };
   timingPoints: TimingPoint[];
   notes: Note[];
