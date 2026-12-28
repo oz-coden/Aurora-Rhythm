@@ -1,4 +1,4 @@
-import { practicePcm } from "./practice.ts";
+import { practicePcm } from "./pcm.ts";
 import type {
   Game,
   AssetHandle,

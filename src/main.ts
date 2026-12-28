@@ -1,23 +1,17 @@
+import { scoreDisplay, judgmentDisplay } from "./hud.ts";
+import { ChartDocument } from "./document.ts";
+import { PlaybackSession, selection, type Request } from "./session.ts";
 import { assigned, controls, setupControls, keyLabel } from "./controls.ts";
 import { setupFullscreen, centerLanes, syncStage } from "./fullscreen.ts";
 import { resultPanel, progressPanel } from "./records-ui.ts";
-import { setupPractice, segment, type Drill } from "./practice.ts";
-import { feedback, timingText, mixSettings } from "./feedback.ts";
+import { setupPractice } from "./practice.ts";
+import { feedback, mixSettings } from "./feedback.ts";
 import { tutorial } from "./tutorial.ts";
-import { outcome, chartLabel, clearScore, timingSide } from "./results.ts";
+import { chartLabel } from "./results.ts";
 import { analysis } from "./analysis.ts";
 import { backdrop } from "./backdrop.ts";
 import { calibrate } from "./calibrate.ts";
-import {
-  playNotes,
-  layoutOf,
-  updateLayout,
-  levels,
-  judgmentTail as tail,
-  inputLimit,
-  type Take,
-  type Difficulty,
-} from "./performance.ts";
+import { playNotes, layoutOf, levels, type Difficulty } from "./performance.ts";
 import { replays } from "./replays.ts";
 import { loadSettings, saveSettings } from "./storage.ts";
 import { serializeChart } from "./chart.ts";
@@ -33,17 +27,7 @@ import {
   defineActions,
   KeyCode,
 } from "@simpludify/web";
-import {
-  label,
-  createJudge,
-  auto,
-  keys,
-  excerpt,
-  type Chart,
-  type Cue,
-  type Result,
-  type Input,
-} from "./rules.ts";
+import { keys, type Chart, type Cue } from "./rules.ts";
 import { colors, forms, skyTrack } from "./light.ts";
 import { Sky, scheduled, type Pulse } from "./sky.ts";
 import { Transport, waveform, type Track } from "./transport.ts";
@@ -54,10 +38,7 @@ let songKey = "afterglow",
 const options = controls();
 const names = () => options.codes.map(keyLabel);
 const mode = () => chartLabel(level, options.six);
-let drill: Drill | undefined;
-let level: Difficulty = "full",
-  replay = false,
-  tape: Input[] = [];
+let level: Difficulty = "full";
 let tintAt = skyTrack(SAMPLE);
 
 function immersive(on: boolean) {
@@ -65,13 +46,16 @@ function immersive(on: boolean) {
   $("cinemaBar").hidden = !on;
 }
 
-let base = SAMPLE,
-  duration = base.chartEndTime,
+let sheet = new ChartDocument(SAMPLE),
+  duration = sheet.chart.chartEndTime,
   wave = PEAKS;
-let map = timelineMap(base.timingPoints),
-  audio: Track | undefined,
-  fromEditor = false;
-let judge = createJudge(base.notes);
+let map = timelineMap(sheet.chart.timingPoints),
+  audio: Track | undefined;
+let session = new PlaybackSession({
+  chosen: sheet.chart.notes,
+  start: 0,
+  stop: duration,
+});
 let cueByTime = new Map<number, Cue>();
 const pad = defineActions({
   Space: Action.button(),
@@ -91,8 +75,7 @@ function resetPlayer() {
   if (player) player.keyboardEnabled = false;
   game.engine.input.clear();
 }
-const caps = all("#keycaps button"),
-  grades = all("#grades b");
+const caps = all("#keycaps button");
 const game = new Game({
   parent: $("board"),
   assets: { cacheEntries: 0 },
@@ -106,7 +89,7 @@ game.element.setAttribute(
 let draw: ReturnType<typeof highway>;
 const sky = new Sky($("sky"));
 const records = replays({
-  play: (take, cinema) => void run(false, undefined, take, cinema),
+  play: (take, cinema) => void run({ kind: "replay", take, cinema }),
 });
 const calm = field("calm"),
   fx = field("effects"),
@@ -153,22 +136,12 @@ const transport = new Transport(
   MUSIC,
   Number(field("volume").value) / 100,
 );
-let cues = structuredClone(base.auroraCues),
+let cues = sheet.chart.auroraCues,
   index = 0;
 let solo = false,
   edit = false,
-  playing = false,
-  busy = false,
-  demo = false,
-  training = false,
   ready = false;
-let start = 0,
-  end = duration,
-  t = 0,
-  correction = 0,
-  viewTime = 0,
-  ends = false;
-let history: Cue[][] = [];
+let viewTime = 0;
 calibrate(
   game,
   $<HTMLDialogElement>("dialog"),
@@ -180,22 +153,23 @@ calibrate(
 );
 const notice = (v: string) => set("hint", v);
 const cue = () => cues[index];
-const pressColor = ["#88ffda", "#ffe19d", "#cac0ff", "#ff9bb3"];
-const showLevel = analysis((center) => void run(false, center));
+const showLevel = analysis(
+  (center) => void run({ kind: "focus", center, automatic: false }),
+);
 const practiceWindow = setupPractice(
   () => ({
     notes: playable,
     duration,
-    weak: $("retry").hidden ? undefined : weak,
+    weak,
   }),
-  (plan) => void run(false, undefined, undefined, false, plan),
+  (plan) => void run({ kind: "practice", plan }),
 );
 const showResults = resultPanel(
-  () => practiceWindow($("retry").hidden ? "peak" : "weak"),
-  () => void run(false),
+  () => practiceWindow(weak === undefined ? "peak" : "weak"),
+  () => void play(false),
 );
 progressPanel({
-  get: () => ({ chart: base, key: songKey, six: options.six, level }),
+  get: () => ({ chart: sheet.chart, key: songKey, six: options.six, level }),
   summaries: records.summaries,
   select: (next) => {
     difficulty(next);
@@ -231,32 +205,28 @@ const bindings = setupControls(options, (changed) => {
   if (changed) {
     difficulty(level);
     idle(
-      !playable.length && base.notes.length
+      !playable.length && sheet.chart.notes.length
         ? "中央のノーツがありません。「6鍵のみ」を解除してください。"
         : "",
     );
   } else {
     sync();
-    paint(ends ? end : viewTime, !ends);
+    paint(session.ends ? session.end : viewTime, !session.ends);
   }
 });
-let playable = base.notes,
-  notes = base.notes,
-  gateTotal = 0,
-  rendered = -1;
-let renderedLog: Result["hits"] | undefined;
-function rebuild() {
+let playable = sheet.chart.notes;
+function rebuild(request?: Request, offset = 0) {
+  const part = selection(playable, duration, request ?? { kind: "manual" });
+  if (!part) return false;
   cueByTime = new Map(cues.map((c) => [c.time, c]));
   tintAt = skyTrack(current());
-  notes = (
-    drill
-      ? segment(playable, duration, drill.from, drill.to)!.chosen
-      : excerpt(playable, start, end, false)
-  ).map((n) => (n.lane ? n : { ...n, color: cueByTime.get(n.time)!.color }));
-  gateTotal = notes.filter((n) => n.lane === 0).length;
+  const notes = part.chosen.map((n) => {
+    if (n.lane) return n;
+    return { ...n, color: cueByTime.get(n.time)!.color };
+  });
   resetPlayer();
-  judge = createJudge(notes);
-  rendered = -1;
+  session = new PlaybackSession({ ...part, chosen: notes }, request, offset);
+  return true;
 }
 let markers: HTMLButtonElement[] = [],
   stones: HTMLElement[] = [];
@@ -342,21 +312,24 @@ function sync() {
   selected($("normal"), level === "normal");
   selected($("full"), level === "full");
   selected($("veryHard"), level === "veryHard");
-  button("veryHard").title = base.veryHard
+  button("veryHard").title = sheet.chart.veryHard
     ? ""
     : "「譜面を編集」で HARD を複製して作成できます。";
-  records.lock(!ready || playing || busy || edit);
-  set("lightLabel", base.background ? "成功時の光の色" : "空と光の色");
-  $("title").classList.toggle("longTitle", base.metadata.title.length > 10);
+  records.lock(!ready || session.playing || session.busy || edit);
+  set("lightLabel", sheet.chart.background ? "成功時の光の色" : "空と光の色");
+  $("title").classList.toggle(
+    "longTitle",
+    sheet.chart.metadata.title.length > 10,
+  );
   caps.forEach((b, i) => {
     (b as HTMLButtonElement).disabled = solo
       ? i !== 0 && i !== 7
       : options.six && (i === 0 || i === 7);
   });
-  set("title", base.metadata.title);
-  $("title").title = base.metadata.title;
-  document.title = "Aurora Rhythm — " + base.metadata.title;
-  set("tempo", base.metadata.baseBpm + " BPM");
+  set("title", sheet.chart.metadata.title);
+  $("title").title = sheet.chart.metadata.title;
+  document.title = "Aurora Rhythm — " + sheet.chart.metadata.title;
+  set("tempo", sheet.chart.metadata.baseBpm + " BPM");
   set("duration", clock(duration));
   set("trackEnd", clock(duration));
   if (cues.length) {
@@ -385,7 +358,7 @@ function sync() {
             ? "長押し中も別の鍵のリズムに注目。"
             : "金色は長押し、幅広はどちらか1鍵。"),
   );
-  $("showResults").hidden = !ends || edit || demo;
+  $("showResults").hidden = !session.ends || edit || session.demo;
   $("record").hidden = $("stones").hidden = options.six;
   set("fxLabel", options.six ? "両端の光を自動で流す" : "成功の光を重ねる");
   swatches.forEach((b, i) => selected(b, colors[i] === cue()?.color));
@@ -415,36 +388,37 @@ function sync() {
   ]) {
     button(id).disabled =
       !ready ||
-      busy ||
-      playing ||
-      (id === "veryHard" && !base.veryHard) ||
+      session.busy ||
+      session.playing ||
+      (id === "veryHard" && !sheet.chart.veryHard) ||
       (id === "solo" && options.six) ||
       (id === "practice" && !playable.length) ||
-      (id === "undo" && !history.length) ||
+      (id === "undo" && !sheet.layoutStatus(level).lights) ||
       (!cues.length && ["edit", "solo", "prev", "next"].includes(id));
   }
   for (const b of [...markers, ...swatches, ...shapes])
-    b.disabled = !ready || busy || playing;
-  button("go").disabled = !ready || busy || !playable.length;
-  button("demo").disabled = !ready || busy || playing || !playable.length;
+    b.disabled = !ready || session.busy || session.playing;
+  button("go").disabled = !ready || session.busy || !playable.length;
+  button("demo").disabled =
+    !ready || session.busy || session.playing || !playable.length;
   set(
     "go",
-    !ready || busy
+    !ready || session.busy
       ? "準備中…"
-      : playing
+      : session.playing
         ? "中断する"
         : edit
           ? "区間を試す"
-          : ends
+          : session.ends
             ? "もう一度"
             : "演奏する",
   );
   set(
     "demo",
-    playing
-      ? replay
+    session.playing
+      ? session.replay
         ? "再生中"
-        : demo
+        : session.demo
           ? "お手本"
           : "演奏中"
       : edit
@@ -455,17 +429,17 @@ function sync() {
     "modeText",
     edit
       ? "LIGHT EDITOR"
-      : playing || ends
-        ? replay
+      : session.playing || session.ends
+        ? session.replay
           ? "REPLAY"
-          : training
-            ? drill
+          : session.training
+            ? session.drill
               ? "PRACTICE　" +
-                drill.rate.toFixed(2) +
+                session.drill.rate.toFixed(2) +
                 "×" +
-                (drill.loop ? "　↻ " + drill.pass : "")
+                (session.drill.loop ? "　↻ " + session.drill.pass : "")
               : "PRACTICE"
-            : demo
+            : session.demo
               ? "AUTOPLAY"
               : solo
                 ? "AURORA ONLY"
@@ -480,7 +454,7 @@ function sync() {
     "trackText",
     edit
       ? "波形の印で場面を切り替え"
-      : playing
+      : session.playing
         ? "曲に合わせて空の色が変化"
         : cues.length
           ? "光の印を選んで演出を編集"
@@ -489,28 +463,24 @@ function sync() {
   timeline();
 }
 function choose(i: number) {
-  if (playing || busy || !ready) return;
+  if (session.playing || session.busy || !ready) return;
   if (!cues.length) return;
   edit = true;
   index = (i + cues.length) % cues.length;
   idle();
 }
-function changeCues(next: Cue[]) {
-  cues = next;
-  base = updateLayout(base, level, {
-    notes: layoutOf(base, level).notes,
-    auroraCues: cues,
-  });
-}
-function change(patch: Partial<Cue>, save = true) {
-  if (playing || busy) return;
-  if (save) {
-    history.push(structuredClone(cues));
-    if (history.length > 80) history.shift();
-  }
-  changeCues(cues.map((c, i) => (i === index ? { ...c, ...patch } : c)));
+function commitLights() {
+  sheet.edit(
+    level,
+    { notes: layoutOf(sheet.chart, level).notes, auroraCues: cues },
+    "lights",
+  );
   songs.changed();
-  editor.reset();
+}
+function change(patch: Partial<Cue>, commit = true) {
+  if (session.playing || session.busy) return;
+  cues = cues.map((c, i) => (i === index ? { ...c, ...patch } : c));
+  if (commit) commitLights();
   rebuild();
   sync();
   preview();
@@ -519,23 +489,12 @@ function change(patch: Partial<Cue>, save = true) {
 }
 function idle(message = "") {
   transport.stop();
-  drill = undefined;
+  session.cancel();
   immersive(false);
-  replay = false;
-  playing = false;
-  ends = false;
-  busy = false;
-  training = false;
-  if (fromEditor) {
-    fromEditor = false;
-    editor.open();
-  }
+  if (session.fromEditor) editor.open();
   previewStart = -1;
   previewShown = false;
-  start = 0;
-  end = duration + tail;
-  correction = 0;
-  t = 0;
+  weak = undefined;
   $("retry").hidden = true;
   document.body.classList.remove("playing");
   rebuild();
@@ -551,68 +510,16 @@ function idle(message = "") {
   viewTime = edit ? cue().time - 1040 : 660;
   paint(viewTime, true);
 }
-let previousScore: Result,
-  weak = 0;
-function renderScore(r: Result) {
-  $("meter").hidden = !playing || edit;
-  if (playing && !edit) {
-    const pct = r.points / 10000;
-    $("meterFill").style.width = pct + "%";
-    $("meter").classList.toggle("reached", r.points >= clearScore);
-    set(
-      "meterLabel",
-      (r.points >= clearScore ? "CLEAR " : "") +
-        (Math.floor(pct * 10) / 10).toFixed(1) +
-        "%",
-    );
-  }
-  set("score", String(r.points).padStart(7, "0"));
-  set("combo", String(ends ? r.max : r.combo));
-  set("comboLabel", ends ? "MAX COMBO" : "COMBO");
-  set(
-    "scoreHeading",
-    ends
-      ? replay
-        ? "REPLAY RESULT"
-        : demo
-          ? "DEMO RESULT"
-          : training
-            ? "PRACTICE RESULT"
-            : "RESULT"
-      : "SCORE",
-  );
-  grades.forEach((g, i) => {
-    const txt = String(r.counts[i]);
-    if (g.textContent !== txt) g.textContent = txt;
-  });
-  // Replaying a delayed input can replace a miss with a hit without changing
-  // the number of judgments. A replay always has a new event array.
-  if (renderedLog === r.hits && rendered === r.hits.length) return;
-  renderedLog = r.hits;
-  rendered = r.hits.length;
-  let got = 0;
-  const gates = new Map(
-    r.hits
-      .filter((h) => notes[h.id].lane === 0 && h.part === "head")
-      .map((h) => [notes[h.id].time, h]),
-  );
-  stones.forEach((b, i) => {
-    const h = gates.get(cues[i].time);
-    const status = h ? (h.g < 3 ? "hit" : "miss") : "";
-    if (b.className !== status) b.className = status;
-    if (status === "hit") got++;
-  });
-  set("got", got + " / " + gateTotal);
-}
+let weak: number | undefined;
+const renderScore = scoreDisplay();
 function paint(time: number, still = false) {
   const chartMs = still ? viewTime : time;
-  const r = judge.at(still ? -2000 : time - correction);
-  previousScore = r;
-  if (playing && !demo && !replay && !still)
-    sounds.judgments(r.hits, time - correction);
+  const r = session.result;
   const tint = tintAt(still && edit ? cue().time + 800 : chartMs);
   document.documentElement.style.setProperty("--hot", tint);
-  const pulses: Pulse[] = still ? [] : scheduled(base.background, chartMs);
+  const pulses: Pulse[] = still
+    ? []
+    : scheduled(sheet.chart.background, chartMs);
   if (!still && options.six && fx.checked) {
     for (const c of cues) {
       const age = chartMs - c.time;
@@ -623,16 +530,16 @@ function paint(time: number, still = false) {
   if (!still && fx.checked)
     for (let i = r.hits.length - 1; i >= 0; i--) {
       const hit = r.hits[i];
-      const age = time - correction - hit.at;
+      const age = time - session.correction - hit.at;
       if (age > 1600) break;
       if (
         age < 0 ||
         hit.g === 3 ||
         hit.part !== "head" ||
-        notes[hit.id].lane !== 0
+        r.ns[hit.id].n.lane !== 0
       )
         continue;
-      const c = cueByTime.get(notes[hit.id].time);
+      const c = cueByTime.get(r.ns[hit.id].n.time);
       if (c) pulses.push({ cue: c, age, grade: hit.g });
     }
   if (still && previewShown && fx.checked && edit) {
@@ -645,85 +552,28 @@ function paint(time: number, still = false) {
     tint,
     pulses,
     calm.checked,
-    still || ends,
+    still || session.ends,
   );
   draw(r, chartMs, tint, solo, calm.checked, map, options);
-  renderScore(r);
+  renderScore(session, cues, stones, edit);
   const at = still
     ? edit
       ? cue().time
       : 0
-    : Math.min(duration, Math.max(start, time));
+    : Math.min(duration, Math.max(session.start, time));
   $("needle").style.left = (at / duration) * 100 + "%";
   set("position", clock(at));
-  if (replay) set("cinemaTime", clock(at) + " / " + clock(duration));
-  const last = r.hits.at(-1);
-  let side = "";
-  let msg = "",
-    sub = "";
-  if (ends) {
-    const summary = outcome(r);
-    msg = replay
-      ? "REPLAY"
-      : demo
-        ? "AUTOPLAY"
-        : training
-          ? "PRACTICE"
-          : summary.perfect
-            ? "ALL AURORA"
-            : summary.fc
-              ? "FULL COMBO"
-              : summary.clear
-                ? "CLEAR"
-                : "NOT CLEARED";
-    sub =
-      (replay || demo || training ? "" : summary.rank + "　·　") +
-      r.points.toLocaleString("en-US") +
-      " PTS";
-  } else if (!still && time < start) {
-    msg = String(Math.ceil((start - time) / (1000 * (drill?.rate ?? 1))));
-    sub = training || edit ? "PREVIEW" : "READY";
-  } else if (
-    !still &&
-    r.excess &&
-    time - correction - r.lastStray < 260 &&
-    r.lastStray >= (last?.at ?? -Infinity)
-  ) {
-    msg = "EXTRA";
-    sub = "過剰入力 × " + r.excess;
-  } else if (!still && last && time - correction - last.at < 340) {
-    msg = label[last.g];
-    sub =
-      last.dt == null
-        ? last.part === "hold"
-          ? "HOLD"
-          : ""
-        : last.g === 3
-          ? ""
-          : timingText(last.dt / (drill?.rate ?? 1));
-    if (last.dt !== undefined && last.g < 3)
-      side = timingSide(last.dt / (drill?.rate ?? 1));
-  }
-  set("judge", msg);
-  set("dt", sub);
-  $("dt").className = side;
-  $("judge").style.color =
-    msg === "EXTRA"
-      ? pressColor[3]
-      : last && !ends
-        ? pressColor[last.g]
-        : "#a2ffe4";
+  if (session.replay) set("cinemaTime", clock(at) + " / " + clock(duration));
+  judgmentDisplay(session, time, still);
 }
 function finish() {
   immersive(false);
-  playing = false;
   resetPlayer();
-  ends = true;
   transport.stop();
   document.body.classList.remove("playing");
   sync();
-  paint(end);
-  if (fromEditor) {
+  paint(session.end);
+  if (session.fromEditor) {
     idle("試奏が終了しました。");
     return;
   }
@@ -731,33 +581,35 @@ function finish() {
     idle("区間が終了しました。色や強さを変えてすぐに試せます。");
     return;
   }
-  const r = previousScore;
-  if (drill?.loop) {
-    void run(false, undefined, undefined, false, {
-      ...drill,
-      pass: drill.pass + 1,
-      previous: r.points,
+  const r = session.result;
+  if (session.drill?.loop) {
+    void run({
+      kind: "practice",
+      plan: {
+        ...session.drill,
+        pass: session.drill.pass + 1,
+        previous: r.points,
+      },
     });
     return;
   }
-  if (!demo)
+  if (!session.demo)
     showResults(
       r,
-      base.metadata.title + "　·　" + mode(),
-      replay
+      sheet.chart.metadata.title + "　·　" + mode(),
+      session.replay
         ? "REPLAY"
-        : training
-          ? "PRACTICE　" + (drill?.rate ?? 1).toFixed(2) + "×"
+        : session.training
+          ? "PRACTICE　" + (session.drill?.rate ?? 1).toFixed(2) + "×"
           : "RESULT",
       names(),
-      drill?.rate ?? 1,
+      session.drill?.rate ?? 1,
     );
-  if (replay) {
+  if (session.replay) {
     notice("リプレイが終了しました。");
     return;
   }
-  if (!demo && !training) void records.save(tape, r);
-  if (demo) {
+  if (session.demo) {
     notice("お手本が終了しました。「もう一度」で手動演奏できます。");
     return;
   }
@@ -765,7 +617,7 @@ function finish() {
     .filter((h) => h.g > 0)
     .sort((a, b) => b.g - a.g || Math.abs(b.dt ?? 0) - Math.abs(a.dt ?? 0))[0];
   if (bad) {
-    weak = notes[bad.id].time;
+    weak = r.ns[bad.id].n.time;
     set("retry", clock(weak) + " 付近を練習する →");
     $("retry").hidden = false;
   }
@@ -773,7 +625,7 @@ function finish() {
   const mean =
     timed.reduce((v, h) => v + h.dt!, 0) /
     Math.max(1, timed.length) /
-    (drill?.rate ?? 1);
+    (session.drill?.rate ?? 1);
   notice(
     timed.length
       ? "打鍵の平均は " +
@@ -783,95 +635,60 @@ function finish() {
               " ms " +
               (mean > 0 ? "遅め" : "早め")) +
           "。" +
-          (training ? "区間練習の結果です。" : "")
-      : training
+          (session.training ? "区間練習の結果です。" : "")
+      : session.training
         ? "区間練習が終了しました。記録には残りません。"
         : "「お手本」でキーを押す位置を確認できます。",
   );
 }
-async function run(
-  automatic: boolean,
-  practice?: number,
-  take?: Take,
-  cinema = false,
-  plan?: Drill,
-) {
-  if (busy || !ready) return;
-  if (playing) {
+function play(automatic: boolean) {
+  return run(
+    edit
+      ? { kind: "focus", center: cue().time, automatic }
+      : { kind: automatic ? "demo" : "manual" },
+  );
+}
+async function run(request: Request) {
+  if (session.busy || !ready) return;
+  if (session.playing) {
     idle("中断しました。");
     return;
   }
-  ends = false;
-  replay = !!take;
-  tape = [];
+  const plan = request.kind === "practice" ? request.plan : undefined;
   records.clearBadge();
-  demo = automatic;
-  busy = true;
-  drill = plan;
-  training = !!plan || practice !== undefined || edit;
-  const center = practice ?? cue()?.time ?? 0;
-  start = fromEditor ? center : training ? Math.max(0, center - 1800) : 0;
-  // Keep the head of any hold that contributes to the practice window.
-  if (training && !fromEditor) {
-    for (const n of playable)
-      if (n.time < start && n.time + n.duration >= center - 1000)
-        start = n.time;
-  }
-  end =
-    (fromEditor
-      ? Math.min(duration, start + 4000)
-      : training
-        ? Math.min(duration, center + 1800)
-        : duration) + tail;
-  // Extend the cut for holds that start inside the selected interval.
-  const cut = end - tail;
-  for (const n of playable)
-    if (n.time >= start && n.time <= cut && n.type === "Long")
-      end = Math.max(end, n.time + n.duration + tail);
-  if (plan) {
-    const section = segment(playable, duration, plan.from, plan.to);
-    if (!section) {
-      idle("この区間にノーツがありません。");
-      return;
-    }
-    start = section.start;
-    end = section.stop + tail;
-  }
   const offset = Math.max(
     -200,
     Math.min(200, Math.round(+field("offset").value || 0)),
   );
-  correction = demo || replay ? 0 : offset * (plan?.rate ?? 1);
   field("offset").value = String(offset);
-  rebuild();
-  if (take) judge = createJudge(notes, take.events);
-  else if (demo) judge = createJudge(notes, auto(notes));
-  previewShown = false;
+  if (!rebuild(request, offset)) {
+    idle("この区間にノーツがありません。");
+    return;
+  }
+  const attempt = session;
+  weak = undefined;
   $("retry").hidden = true;
   sync();
   notice("音源を準備中…");
   try {
-    const lead = plan && plan.pass > 1 ? 800 : training ? 1250 : 1650;
-    if (
-      !(await transport.play(
-        start,
-        Math.min(duration, plan ? end - tail : end),
-        lead,
-        plan?.rate,
-      ))
-    )
-      return;
+    const lead = plan && plan.pass > 1 ? 800 : session.training ? 1250 : 1650;
+    const started = await transport.play(
+      session.start,
+      session.stop,
+      lead,
+      plan?.rate,
+    );
+    if (attempt !== session) return;
+    if (!started) return idle("再生を中断しました。");
     if (document.hidden) {
       idle("タブが非表示になったため中断しました。");
       return;
     }
-    t = start - lead * (plan?.rate ?? 1);
-    if (!demo && !replay) sounds.prepare();
-    playing = true;
+    if (!attempt.begin()) return;
+    if (!session.demo && !session.replay) sounds.prepare();
     player.keyboardEnabled = true;
-    busy = false;
     document.body.classList.add("playing");
-    immersive(replay && cinema);
+    immersive(request.kind === "replay" && request.cinema);
     sync();
     notice(
       plan
@@ -882,10 +699,10 @@ async function run(
               ? "前回 " + plan.previous.toLocaleString("ja-JP") + " 点。"
               : "") +
             "Esc で中断。"
-        : (training ? "区間練習。" : "") +
-            (replay
+        : (session.training ? "区間練習。" : "") +
+            (session.replay
               ? "リプレイ再生中。"
-              : demo
+              : session.demo
                 ? "自動演奏中。"
                 : "白い線でキーを押します。") +
             "Esc で中断。",
@@ -893,13 +710,15 @@ async function run(
     game.element.focus({ preventScroll: true });
     centerLanes();
   } catch {
+    if (attempt !== session) return;
     idle(
       "音声を開始できませんでした。ブラウザで音声を許可して再試行してください。",
     );
   }
 }
 function interrupt() {
-  if (playing || busy) idle("画面が非アクティブになったので中断しました。");
+  if (session.playing || session.busy)
+    idle("画面が非アクティブになったので中断しました。");
 }
 function readControls() {
   let tapped = false;
@@ -913,19 +732,14 @@ function readControls() {
       continue;
     }
     if (
-      demo ||
-      replay ||
+      session.demo ||
+      session.replay ||
       (solo && keys[key] !== 0) ||
       (options.six && keys[key] === 0)
     )
       continue;
-    const at = transport.time(edge.time) - correction;
-    if (at >= start - 200 && at < end) {
-      const input = { key, at, down: edge.down };
-      if (!training && tape.length <= inputLimit) tape.push(input);
-      if (edge.down) tapped = true;
-      judge.add(input);
-    }
+    if (session.input(key, edge.down, transport.time(edge.time)) && edge.down)
+      tapped = true;
   }
   // A chord delivered in one update has a single attack.
   if (tapped) sounds.tap();
@@ -938,9 +752,11 @@ $("settings").onclick = () => {
   dialog.showModal();
 };
 $("close").onclick = () => dialog.close();
-$("go").onclick = () => void run(false);
-$("demo").onclick = () => void run(true);
-$("retry").onclick = () => void run(false, weak);
+$("go").onclick = () => void play(false);
+$("demo").onclick = () => void play(true);
+$("retry").onclick = () =>
+  weak !== undefined &&
+  void run({ kind: "focus", center: weak, automatic: false });
 $("live").onclick = () => {
   edit = false;
   idle();
@@ -950,31 +766,29 @@ function difficulty(next: Difficulty, fresh = false, keepMode = false) {
   const previous = level;
   if (options.six && next === "solo") next = "normal";
   level =
-    (next === "solo" && !base.auroraCues.length) ||
-    (next === "veryHard" && !base.veryHard)
+    (next === "solo" && !sheet.chart.auroraCues.length) ||
+    (next === "veryHard" && !sheet.chart.veryHard)
       ? "full"
       : next;
   if (fresh || (level === "veryHard") !== (previous === "veryHard")) {
     const lastTime = keepMode ? cue()?.time : undefined;
-    cues = layoutOf(base, level).auroraCues;
+    cues = layoutOf(sheet.chart, level).auroraCues;
     index = Math.max(
       0,
       cues.findIndex((c) => c.time === lastTime),
     );
-    history = [];
     if (!cues.length) edit = false;
     editor.reset();
-    skyEditor.reset();
     markersForChart();
   }
   solo = level === "solo";
-  playable = playNotes(base, level, options.six);
+  playable = playNotes(sheet.chart, level, options.six);
   const rating = showLevel(
     playable,
-    base.metadata.title + "　·　" + mode(),
+    sheet.chart.metadata.title + "　·　" + mode(),
     duration,
   );
-  records.select(songKey, base, level, options.six, rating ?? 0);
+  records.select(songKey, sheet.chart, level, options.six, rating ?? 0);
 }
 for (const l of Object.keys(levels) as Difficulty[])
   $(l).onclick = () => {
@@ -984,33 +798,33 @@ for (const l of Object.keys(levels) as Difficulty[])
 $("prev").onclick = () => choose(index - 1);
 $("next").onclick = () => choose(index + 1);
 $("undo").onclick = () => {
-  const prev = history.pop();
-  if (prev) {
-    const i = cues.findIndex(
-      (e, i) => JSON.stringify(e) !== JSON.stringify(prev[i]),
-    );
-    if (i >= 0) index = i;
-    changeCues(prev);
-    songs.changed();
-    editor.reset();
-    idle("直前の変更を戻しました。");
-  }
+  if (!sheet.layoutStatus(level).lights || !sheet.move(level, "undo")) return;
+  const prev = layoutOf(sheet.chart, level).auroraCues;
+  const i = cues.findIndex((e, i) => e !== prev[i]);
+  if (i >= 0) index = i;
+  cues = prev;
+  songs.changed();
+  idle("直前の光の変更を戻しました。");
 };
-let sliding = false;
 field("strength").oninput = () => {
-  change({ strength: +field("strength").value }, !sliding);
-  sliding = true;
+  change({ strength: +field("strength").value }, false);
 };
 field("strength").onchange = () => {
-  sliding = false;
+  if (cues === layoutOf(sheet.chart, level).auroraCues) return;
+  commitLights();
+  sync();
 };
 // Editors see the selected layout. Exports, drafts and replays always use
 // the complete document so editing one chart cannot overwrite the other.
-const current = () => ({ ...base, ...layoutOf(base, level), auroraCues: cues });
+const current = () => ({
+  ...sheet.chart,
+  ...layoutOf(sheet.chart, level),
+  auroraCues: cues,
+});
 function saveChart() {
   let text: string;
   try {
-    text = serializeChart(base);
+    text = serializeChart(sheet.chart);
   } catch (e) {
     return (e as Error).message;
   }
@@ -1018,8 +832,9 @@ function saveChart() {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(file);
   a.download =
-    (base.metadata.title.replace(/[^\p{L}\p{N}_. -]/gu, "_").slice(0, 100) ||
-      "Untitled") + ".arc";
+    (sheet.chart.metadata.title
+      .replace(/[^\p{L}\p{N}_. -]/gu, "_")
+      .slice(0, 100) || "Untitled") + ".arc";
   document.body.append(a);
   a.click();
   a.remove();
@@ -1033,10 +848,8 @@ const editor = chartEditor({
   six: () => options.six,
   names,
   duplicate() {
-    if (base.veryHard || !base.notes.length) return;
-    const next = { ...base, veryHard: structuredClone(layoutOf(base, "full")) };
-    serializeChart(next);
-    base = next;
+    if (sheet.chart.veryHard || !sheet.chart.notes.length) return;
+    sheet.duplicate(serializeChart);
     difficulty("veryHard");
     songs.changed();
     idle();
@@ -1044,29 +857,36 @@ const editor = chartEditor({
   wave: () => wave,
   transport,
   export: saveChart,
+  history: () => sheet.layoutStatus(level),
+  moveHistory(direction) {
+    if (!sheet.move(level, direction)) return false;
+    layoutChanged();
+    return true;
+  },
   apply(c) {
-    base = updateLayout(base, level, c);
-    cues = c.auroraCues;
-    songs.changed();
-    skyEditor.reset();
-    history = [];
-    index = Math.min(index, Math.max(0, cues.length - 1));
-    if (!cues.length) edit = false;
-    difficulty(level);
-    markersForChart();
-    idle(
-      c.notes.length
-        ? "配置を更新しました。「選曲」から自動保存を開けます。"
-        : "「譜面を編集」で最初のノーツを配置してください。",
-    );
+    sheet.edit(level, c, "notes");
+    layoutChanged();
   },
   play(ms) {
-    fromEditor = true;
     edit = false;
     difficulty(level === "veryHard" ? "veryHard" : "full");
-    void run(false, ms);
+    void run({ kind: "editor", from: ms });
   },
 });
+function layoutChanged() {
+  const c = layoutOf(sheet.chart, level);
+  cues = c.auroraCues;
+  songs.changed();
+  index = Math.min(index, Math.max(0, cues.length - 1));
+  if (!cues.length) edit = false;
+  difficulty(level);
+  markersForChart();
+  idle(
+    c.notes.length
+      ? "配置を更新しました。「選曲」から自動保存を開けます。"
+      : "「譜面を編集」で最初のノーツを配置してください。",
+  );
+}
 $("save").onclick = () => notice(saveChart());
 $("chartEdit").onclick = () => {
   edit = false;
@@ -1079,12 +899,15 @@ const skyEditor = backdrop({
   calm: () => calm.checked,
   transport,
   save: saveChart,
+  history: () => sheet.backgroundStatus,
+  moveHistory(direction) {
+    if (!sheet.moveBackground(direction)) return false;
+    songs.changed();
+    idle();
+    return true;
+  },
   apply(points) {
-    const c = { ...base };
-    if (points === undefined) delete c.background;
-    else c.background = points;
-    base = c;
-    editor.reset();
+    sheet.editBackground(points);
     songs.changed();
     idle();
   },
@@ -1096,11 +919,17 @@ $("skyEdit").onclick = () => {
 };
 
 const songs = setlist({
-  get: () => ({ chart: base, audio, key: songKey, name: songName, level }),
+  get: () => ({
+    chart: sheet.chart,
+    audio,
+    key: songKey,
+    name: songName,
+    level,
+  }),
   transport,
   notice,
   edit: () => editor.open(),
-  canImport: () => !playing && !busy && edit,
+  canImport: () => !session.playing && !session.busy && edit,
   six: () => options.six,
   toggleSix: bindings.toggle,
   auroraKey: () => names()[0],
@@ -1114,7 +943,7 @@ const songs = setlist({
     const nextMap = timelineMap(c.timingPoints);
     transport.select(buffer);
     audio = buffer;
-    base = c;
+    sheet = new ChartDocument(c);
     duration = c.chartEndTime;
     wave = nextWave;
     map = nextMap;
@@ -1135,12 +964,13 @@ gain.oninput = () => {
 };
 fx.onchange = () => {
   settings();
-  if (!playing && edit && fx.checked) preview();
-  if (playing) game.element.focus({ preventScroll: true });
+  if (!session.playing && edit && fx.checked) preview();
+  if (session.playing) game.element.focus({ preventScroll: true });
 };
 calm.onchange = () => {
   settings();
-  if (!playing) paint(ends ? end : viewTime, !ends);
+  if (!session.playing)
+    paint(session.ends ? session.end : viewTime, !session.ends);
 };
 let previousTick = 0;
 game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
@@ -1161,7 +991,13 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
     b.addEventListener(
       "pointerdown",
       (e) => {
-        if (!playing || demo || replay || fingers.has(e.pointerId)) return;
+        if (
+          !session.playing ||
+          session.demo ||
+          session.replay ||
+          fingers.has(e.pointerId)
+        )
+          return;
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         const source = player.createSource(scene);
@@ -1187,11 +1023,16 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
   window.addEventListener(
     "keydown",
     (e) => {
-      if (e.code === "Escape" && drill && busy) {
+      if (e.code === "Escape" && session.drill && session.busy) {
         idle("区間練習を中断しました。");
         return;
       }
-      if (e.code === "Escape" && playing && replay && !$("cinemaBar").hidden)
+      if (
+        e.code === "Escape" &&
+        session.playing &&
+        session.replay &&
+        !$("cinemaBar").hidden
+      )
         idle("鑑賞を終了しました。");
     },
     { signal },
@@ -1216,7 +1057,8 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
     () => {
       sky.resize();
       timeline();
-      if (ready && !playing) paint(ends ? end : viewTime, !ends);
+      if (ready && !session.playing)
+        paint(session.ends ? session.end : viewTime, !session.ends);
     },
     { signal },
   );
@@ -1224,7 +1066,7 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
   onDispose(() => transport.dispose());
   onUpdate(() => {
     if (!ready) return;
-    if (!playing) {
+    if (!session.playing) {
       if (document.querySelector("dialog[open]")) return;
       const now = performance.now();
       if (!calm.checked && now - previousTick > (previewShown ? 35 : 86)) {
@@ -1234,23 +1076,25 @@ game.scene("play", ({ scene, actions, onUpdate, onDispose, signal }) => {
           if (now - previewStart > 1600) previewShown = false;
           else pulses.push({ cue: cue(), age: now - previewStart, grade: 0 });
         }
-        const tint = tintAt(edit ? cue().time + 800 : ends ? end : viewTime);
+        const tint = tintAt(
+          edit ? cue().time + 800 : session.ends ? session.end : viewTime,
+        );
         sky.paint(now * 0.55, tint, pulses, false);
       }
       return;
     }
     readControls();
-    if (!playing) return;
+    if (!session.playing) return;
     if (!transport.active) {
       interrupt();
       return;
     }
-    t = Math.max(t, transport.time());
-    if (t >= end) {
-      finish();
-      return;
-    }
-    paint(t);
+    const completed = session.advance(transport.time());
+    if (completed) void records.save(completed.events, completed.result);
+    if (session.ends) return finish();
+    if (!session.demo && !session.replay)
+      sounds.judgments(session.result.hits, session.time - session.correction);
+    paint(session.time);
   });
 });
 window.addEventListener("pagehide", () => game.dispose(), { once: true });

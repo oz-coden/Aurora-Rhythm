@@ -1,3 +1,4 @@
+import type { Direction } from "./document.ts";
 import { backgroundPoints } from "./chart.ts";
 import { pointsFor, skyTrack } from "./light.ts";
 import type { Chart, BackgroundPoint } from "./rules.ts";
@@ -7,6 +8,8 @@ import type { Transport } from "./transport.ts";
 type State = Chart["background"];
 export function backdrop(host: {
   get: () => Chart;
+  history: () => { canUndo: boolean; canRedo: boolean };
+  moveHistory: (direction: Direction) => boolean;
   apply: (points: State) => void;
   save: () => string;
   transport: Transport;
@@ -29,8 +32,6 @@ export function backdrop(host: {
     points: BackgroundPoint[] = [],
     tint = skyTrack(host.get()),
     selected = -1;
-  const past: State[] = [],
-    future: State[] = [];
   let playing = false,
     frame = 0,
     generation = 0;
@@ -80,8 +81,8 @@ export function backdrop(host: {
     const chart = host.get();
     points = pointsFor(chart);
     tint = skyTrack(chart);
-    button("skyUndo").disabled = !past.length;
-    button("skyRedo").disabled = !future.length;
+    button("skyUndo").disabled = !host.history().canUndo;
+    button("skyRedo").disabled = !host.history().canRedo;
     button("skyFollow").disabled = !chart.background;
     el("skyMode").textContent = chart.background
       ? "独立した背景"
@@ -107,9 +108,6 @@ export function backdrop(host: {
   }
   function update(next: State, index: number) {
     stop();
-    past.push(host.get().background);
-    if (past.length > 80) past.shift();
-    future.length = 0;
     host.apply(next);
     render(index);
     help(
@@ -118,11 +116,9 @@ export function backdrop(host: {
         : "Space の色と時刻に連動します。",
     );
   }
-  function undo(from: State[], to: State[]) {
-    if (!from.length) return;
+  function history(direction: Direction) {
     stop();
-    to.push(host.get().background);
-    host.apply(from.pop());
+    if (!host.moveHistory(direction)) return;
     render(-1);
     help("背景を戻しました。");
   }
@@ -157,8 +153,8 @@ export function backdrop(host: {
       -1,
     );
   button("skyFollow").onclick = () => update(undefined, -1);
-  button("skyUndo").onclick = () => undo(past, future);
-  button("skyRedo").onclick = () => undo(future, past);
+  button("skyUndo").onclick = () => history("undo");
+  button("skyRedo").onclick = () => history("redo");
   button("skyNew").onclick = () => focus(-1);
   button("skyPrev").onclick = () =>
     focus(selected <= 0 ? points.length - 1 : selected - 1);
@@ -172,13 +168,15 @@ export function backdrop(host: {
     const id = ++generation;
     button("skyListen").textContent = "停止";
     try {
-      if (!(await host.transport.play(start, limit(), 80)) || id !== generation)
-        return;
+      const started = await host.transport.play(start, limit(), 80);
+      if (id !== generation) return;
+      if (!started) return stop();
       function next() {
         if (id !== generation) return;
+        if (!host.transport.active) return stop();
         const at = Math.max(start, host.transport.time());
         paint(at);
-        if (at >= limit() || !host.transport.active) return stop();
+        if (at >= limit()) return stop();
         frame = requestAnimationFrame(next);
       }
       next();
@@ -218,9 +216,6 @@ export function backdrop(host: {
           ? "設定で背景の動きを抑えています。プレビューには色の変化だけが表示されます。"
           : "印を選ぶと編集、スライダーを動かすとその時刻に追加できます。",
       );
-    },
-    reset() {
-      past.length = future.length = 0;
     },
   };
 }

@@ -97,17 +97,19 @@ const freeStrays = 2;
 function pass(notes: Note[]) {
   const hits: Hit[] = [],
     held = new Set<string>();
-  const ns = notes.map((n, id) => ({
+  const state = (n: Note, id: number) => ({
     n,
     id,
     end: n.time + n.duration,
     hit: false,
+    headGrade: -1,
     done: false,
     on: false,
     since: 0,
     covered: 0,
     release: Number.NaN,
-  }));
+  });
+  const ns = notes.map(state);
   type State = (typeof ns)[number];
   let cursor = 0,
     firstVisible = 0,
@@ -125,6 +127,42 @@ function pass(notes: Note[]) {
   let combo = 0,
     max = 0,
     credit = 0;
+  // Keep two recent boundaries. Only active holds and heads in the early
+  // capture window can have mutable state crossing a boundary.
+  let furthest = -1;
+  function checkpoint(at: number) {
+    const pending = new Set(holds);
+    for (let i = cursor; i <= furthest; i++) if (ns[i].hit) pending.add(ns[i]);
+    const saved = Array.from(pending, (s) => ({ ...s }));
+    const active = Array.from(holds, (s) => s.id);
+    const pressed = [...held];
+    const totals = [...counts];
+    const pos = { cursor, firstVisible, consumed, credited, furthest };
+    const stats = { strays, lastStray, combo, max, credit };
+    return {
+      at,
+      restore() {
+        for (let i = pos.cursor; i <= furthest; i++) ns[i] = state(notes[i], i);
+        for (const s of saved) ns[s.id] = { ...s };
+        holds.clear();
+        for (const id of active) holds.add(ns[id]);
+        held.clear();
+        for (const key of pressed) held.add(key);
+        ({ cursor, firstVisible, consumed, credited, furthest } = pos);
+        ({ strays, lastStray, combo, max, credit } = stats);
+        hits.length = credited;
+        counts.splice(0, counts.length, ...totals);
+      },
+    };
+  }
+  const checkpoints: ReturnType<typeof checkpoint>[] = [];
+  function rewind(before: number) {
+    while (checkpoints.length && checkpoints.at(-1)!.at >= before)
+      checkpoints.pop();
+    const point = checkpoints.at(-1);
+    point?.restore();
+    return point?.at;
+  }
   function lit(s: State) {
     return [...held].some((k) => covers(s.n, keys[k]));
   }
@@ -139,6 +177,8 @@ function pass(notes: Note[]) {
   }
   function head(s: State, t: number, g: number, dt?: number, key?: string) {
     hits.push({ id: s.id, at: t, g, part: "head", dt, key });
+    furthest = Math.max(furthest, s.id);
+    s.headGrade = g;
     s.hit = true;
     s.done = s.n.type === "Tap";
     if (!s.done) holds.add(s);
@@ -181,7 +221,7 @@ function pass(notes: Note[]) {
       else if (s.n.requireRelease && t > s.end + 200) close(s, s.end + 200);
     }
   }
-  return (log: Input[], now: number) => {
+  function run(log: Input[], now: number) {
     while (consumed < log.length && log[consumed].at <= now) {
       const { key, at, down } = log[consumed++];
       if (!Object.hasOwn(keys, key) || held.has(key) === down) continue;
@@ -243,6 +283,8 @@ function pass(notes: Note[]) {
       // chronologically, with chart order as the tie-breaker.
       const fresh = hits.slice(credited).sort(order);
       if (credited && order(hits[credited - 1], fresh[0]) > 0) {
+        // A reordered prefix no longer belongs to the saved counters.
+        checkpoints.length = 0;
         hits.sort(order);
         credited = combo = max = credit = 0;
         counts.fill(0);
@@ -272,47 +314,51 @@ function pass(notes: Note[]) {
       basePoints: total ? Math.round((credit * 250000) / total) : 0,
       points: total ? Math.round((credit * 250000) / (total + excess)) : 0,
     };
-  };
+  }
+  function mark(at: number) {
+    if (at - (checkpoints.at(-1)?.at ?? -Infinity) < 250) return;
+    checkpoints.push(checkpoint(at));
+    if (checkpoints.length > 2) checkpoints.shift();
+  }
+  return { run, rewind, mark };
 }
-export type Result = ReturnType<ReturnType<typeof pass>>;
+export type Result = ReturnType<ReturnType<typeof pass>["run"]>;
 // The returned arrays are live views for rendering. A backward seek or a late
 // hardware event replays the ordered log, preserving the same scoring rules.
 export function createJudge(notes: Note[], initial: Input[] = []) {
   const events = [...initial].sort((a, b) => a.at - b.at);
   let run = pass(notes),
-    last = -Infinity;
+    last = -Infinity,
+    dirty = Infinity;
   return {
     add(event: Input) {
       let i = events.length;
       while (i > 0 && events[i - 1].at > event.at) i--;
       events.splice(i, 0, event);
-      if (event.at <= last) {
-        run = pass(notes);
-        last = -Infinity;
-      }
+      if (event.at <= last) dirty = Math.min(dirty, event.at);
     },
     at(now: number) {
-      if (now < last) run = pass(notes);
+      if (now < last || dirty !== Infinity) {
+        const restored = run.rewind(Math.min(now, dirty));
+        if (restored === undefined) run = pass(notes);
+        last = restored ?? -Infinity;
+        dirty = Infinity;
+      }
+      // A first seek far into the track should also support a nearby retry.
+      if (now - last > 500 && now > 250) {
+        run.run(events, now - 250);
+        run.mark(now - 250);
+      }
       last = now;
-      return run(events, now);
+      const result = run.run(events, now);
+      run.mark(now);
+      return result;
     },
   };
 }
 export function score(notes: Note[], log: Input[], now: number) {
-  return createJudge(notes, log).at(now);
-}
-
-// Reserve the late-capture window and maximum positive input offset at each cut.
-export function excerpt(
-  notes: Note[],
-  start: number,
-  end: number,
-  solo: boolean,
-) {
-  return notes.filter(
-    (n) =>
-      (!solo || n.lane === 0) &&
-      n.time >= start &&
-      n.time + (n.duration || 0) + 400 < end,
+  return pass(notes).run(
+    [...log].sort((a, b) => a.at - b.at),
+    now,
   );
 }
