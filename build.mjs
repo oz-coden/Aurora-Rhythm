@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { awardModule, awardIndex } from "./scripts/achievement-index.mjs";
 import { catalog } from "./scripts/catalog.mjs";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -27,6 +28,7 @@ const result = await build({
   metafile: true,
   legalComments: "eof",
   define: {
+    AWARD_INDEX: JSON.stringify(awardIndex),
     SAMPLE: chart,
     BUNDLED_HASHES: JSON.stringify(
       Object.fromEntries(
@@ -77,7 +79,9 @@ const notices = pkgs
     return title + "\n" + read(f).trim();
   })
   .join("\n\n");
+const companion = awardModule();
 const html = read("index.html")
+  .replace("AWARD_HASH", createHash("sha256").update(companion).digest("hex"))
   .replace(
     "SIMPLUDIFY_VERSION",
     JSON.parse(read("node_modules/@simpludify/web/package.json")).version,
@@ -90,6 +94,7 @@ const html = read("index.html")
   );
 mkdirSync("dist", { recursive: true });
 writeFileSync("dist/index.html", html);
+writeFileSync("dist/aurora-index.js", companion);
 console.log(
   "Bundled",
   Object.keys(result.metafile.inputs).length,

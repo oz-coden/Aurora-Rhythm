@@ -10,7 +10,6 @@ import {
   lightProgress,
   marks,
   totals,
-  milestones,
   rankFor,
   nextRank,
   clearScore,
@@ -199,6 +198,7 @@ export function progressPanel(host: {
     level: Difficulty;
   };
   summaries: () => Promise<Progress[]>;
+  updateAwards: (rows: Progress[]) => void;
   select: (level: Difficulty) => void;
 }) {
   const dialog = $<HTMLDialogElement>("progressPanel");
@@ -228,9 +228,7 @@ export function progressPanel(host: {
       "danMode",
       "chartRows",
       "totalStats",
-      "medalGrid",
       "historyRows",
-      "medalHeading",
     ])
       $(id).replaceChildren();
     dialog.showModal();
@@ -296,33 +294,14 @@ export function progressPanel(host: {
       $("danList").replaceChildren(
         ...dan.steps.map((c) => tag("p", (c.passed ? "✓ " : "") + rule(c))),
       );
-      const s = totals(rows),
-        goals = milestones(s);
+      const s = totals(rows);
+      host.updateAwards(rows);
       $("totalStats").replaceChildren(
         stat("通し演奏", fmt(s.plays)),
         stat("クリア", fmt(s.clears)),
         stat("成功打鍵", fmt(s.hits)),
         stat("最大コンボ", fmt(s.combo)),
       );
-      set(
-        "medalHeading",
-        "共通実績　" +
-          goals.filter(([, , v, t]) => v >= t).length +
-          " / " +
-          goals.length,
-      );
-      for (const [name, desc, v, t] of goals) {
-        const c = tag("div", "", v >= t ? "won" : "");
-        const bar = tag("progress") as HTMLProgressElement;
-        bar.max = t;
-        bar.value = v;
-        c.append(
-          tag("b", (v >= t ? "✓  " : "") + name),
-          tag("small", desc + "　" + fmt(v) + " / " + fmt(t)),
-          bar,
-        );
-        $("medalGrid").append(c);
-      }
       const history = $("historyRows");
       if (!rows.length)
         history.append(tag("p", "通し演奏を終えるとここに記録されます。"));

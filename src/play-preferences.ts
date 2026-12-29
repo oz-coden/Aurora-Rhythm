@@ -29,6 +29,9 @@ export function playPreferences(
   calm.checked = prefs.calm;
   quickFinish.checked = prefs.quickFinish ?? false;
   quickFinish.onchange = settings;
+  const alerts = field("awardAlerts");
+  alerts.checked = prefs.awardAlerts ?? true;
+  alerts.onchange = settings;
   fx.checked = prefs.effects;
   gain.value = String(prefs.volume);
   offsetField.value = String(prefs.offset);
@@ -49,6 +52,7 @@ export function playPreferences(
       calm: calm.checked,
       effects: fx.checked,
       quickFinish: quickFinish.checked,
+      awardAlerts: alerts.checked,
     });
     set("prefStatus", ok ? "" : "設定はこのタブ内のみ有効です。");
   }
