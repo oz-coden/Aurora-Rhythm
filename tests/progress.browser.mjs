@@ -245,7 +245,8 @@ try {
   });
   await click("go");
   await ready();
-  assert.ok(await q("meter").isVisible());
+  // The playing class is set before the HUD paints its first frame.
+  await q("meter").waitFor({ state: "visible" });
   await done();
   assert.ok(await q("meter").isHidden());
   assert.match(await text("meterLabel"), /CLEAR/);

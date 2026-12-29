@@ -96,6 +96,7 @@ export function syncPlayView({
     "learn",
     "practice",
     "progressOpen",
+    "awards",
     "prev",
     "next",
     "save",

@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { score, auto, units } from "../src/rules.ts";
+import { awardIndex } from "../scripts/achievement-index.mjs";
+import { awardGroups } from "../src/award-catalog.ts";
 import { estimateLevel } from "../src/rating.ts";
 import { segment } from "../src/section.ts";
 import { Transport } from "../src/transport.ts";
@@ -15,7 +17,6 @@ import {
   advanceProgress,
   attempt,
   totals,
-  milestones,
 } from "../src/results.ts";
 
 const tap = (time, lane = 1) => ({
@@ -155,7 +156,24 @@ test("lifetime marks outlive a higher score and apply equally to imported layout
     highest: 10,
     lights: 2,
   });
-  assert.equal(milestones(sum).filter(([, , n, goal]) => n >= goal).length, 5);
+  const earned = awardGroups(awardIndex, [b, other])[0][1]
+    .filter((a) => a.earned)
+    .map((a) => a.id);
+  assert.deepEqual(
+    earned.filter((id) =>
+      [
+        "clear",
+        "ten-clears",
+        "hits-1000",
+        "combo-100",
+        "fc",
+        "level-ten",
+        "lights",
+        "aa",
+      ].includes(id),
+    ),
+    ["fc", "aa", "clear", "level-ten", "lights"],
+  );
 });
 test("A–B practice includes intersecting holds without adding surrounding taps", () => {
   const ns = [

@@ -1,4 +1,5 @@
 import { authored, completedSong, unlock } from "./achievements.ts";
+import { awardPanel } from "./award-panel.ts";
 import { songAudio } from "./song-audio.ts";
 import { ChartDocument } from "./document.ts";
 import { PlaybackSession, selection, type Request } from "./session.ts";
@@ -76,6 +77,8 @@ game.element.setAttribute(
 const records = replays({
   play: (take, cinema) => void run({ kind: "replay", take, cinema }),
 });
+const awards = awardPanel(records.summaries);
+let beforePlay: ReturnType<typeof awards.start>;
 const sounds = feedback(game);
 tutorial(options, sounds);
 
@@ -122,6 +125,7 @@ progressPanel({
     level,
   }),
   summaries: records.summaries,
+  updateAwards: awards.update,
   select: (next) => {
     difficulty(next);
     idle();
@@ -289,7 +293,8 @@ function finish() {
     return;
   }
   if (session.demo) {
-    if (session.request?.kind === "demo" && !session.skipped) unlock("watch");
+    if (session.request?.kind === "demo" && !session.skipped && unlock("watch"))
+      void awards.special("watch");
     notice("お手本終了");
     return;
   }
@@ -321,6 +326,7 @@ async function run(request: Request) {
     return;
   }
   const attempt = session;
+  beforePlay = awards.start(request.kind === "manual");
   weak = undefined;
   $("retry").hidden = true;
   sync();
@@ -492,7 +498,9 @@ const editor = chartEditor({
     serializeChart(updateLayout(sheet.chart, level, c));
     const before = sheet.chart;
     sheet.edit(level, c, "notes");
-    void authored(songKey, before, sheet.chart, level);
+    void authored(songKey, before, sheet.chart, level).then((fresh) => {
+      if (fresh) void awards.special("create");
+    });
     layoutChanged();
   },
   play(from, to) {
@@ -617,12 +625,14 @@ const scene = playScene(game, options, transport, stage, {
     const completed = session.advance(transport.time());
     if (completed) {
       const finished = session;
-      void completedSong(songKey, sheet.chart, level, completed.result);
-      void records
-        .save(completed.events, completed.result)
-        .then((comparison) => {
-          if (finished === session && comparison) showComparison(comparison);
-        });
+      const baseline = beforePlay;
+      void Promise.all([
+        records.save(completed.events, completed.result),
+        completedSong(songKey, sheet.chart, level, completed.result),
+      ]).then(([comparison]) => {
+        if (finished === session && comparison) showComparison(comparison);
+        if (baseline) void awards.finished(baseline, () => finished === session);
+      });
     }
     if (session.ends) return finish();
     if (!session.demo && !session.replay)

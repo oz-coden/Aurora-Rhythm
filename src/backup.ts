@@ -5,6 +5,8 @@ import {
   levels,
   type Take,
 } from "./performance.ts";
+import { awardPrefix } from "./award-catalog.ts";
+import { createdPrefix, earnedAwards, gameAwards } from "./achievements.ts";
 import { historyLimit } from "./results.ts";
 import { keys } from "./rules.ts";
 import { controls, validControls, type Controls } from "./controls.ts";
@@ -23,6 +25,8 @@ type Data = {
   settings: Settings;
   controls: Controls;
   rows: ArchiveRow[];
+  // Optional for existing v2 exports. Only stable IDs, never storage keys.
+  awards?: { unlocked: string[]; created: string[] };
 };
 const count = (n: number, max = Number.MAX_SAFE_INTEGER) =>
   Number.isSafeInteger(n) && n >= 0 && n <= max;
@@ -58,11 +62,26 @@ function validate(data: Data) {
     typeof s.calm !== "boolean" ||
     (s.quickFinish !== undefined && typeof s.quickFinish !== "boolean") ||
     typeof s.effects !== "boolean" ||
+    (s.awardAlerts !== undefined && typeof s.awardAlerts !== "boolean") ||
     [s.strike, s.verdict].some((n) => n !== undefined && !count(n, 100)) ||
     !validControls(data.controls) ||
     !Array.isArray(data.rows)
   )
     throw Error("設定または形式が不正です。");
+  if (data.awards !== undefined) {
+    const known = new Set(
+      gameAwards([]).flatMap(([, list]) => list.map((a) => a.id)),
+    );
+    const validIds = (ids: unknown, accept: (id: string) => boolean) =>
+      Array.isArray(ids) &&
+      ids.every((id) => typeof id === "string" && accept(id)) &&
+      new Set(ids).size === ids.length;
+    if (
+      !validIds(data.awards?.unlocked, (id) => known.has(id)) ||
+      !validIds(data.awards?.created, (id) => /^[0-9a-f]{64}$/.test(id))
+    )
+      throw Error("実績の形式が不正です。");
+  }
   const ids = new Set<string>();
   for (const { progress: p, records: r } of data.rows) {
     if (
@@ -121,23 +140,48 @@ export async function decodeBackup(file: Blob): Promise<Data> {
     throw Error("バックアップの内容が破損しています。");
   return contents.data;
 }
+function collectAwards(rows: ArchiveRow[]) {
+  const created: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key?.startsWith(createdPrefix)) continue;
+    const id = key.slice(createdPrefix.length);
+    if (/^[0-9a-f]{64}$/.test(id) && localStorage.getItem(key) === "1")
+      created.push(id);
+  }
+  return {
+    unlocked: earnedAwards(rows.map((row) => row.progress)).map((a) => a.id),
+    created,
+  };
+}
+
 async function restore(data: Data) {
-  const names = ["aurora.settings.1", "aurora.controls.1"];
-  const old = names.map((k) => localStorage.getItem(k));
-  let changed = false;
+  // Keep awards from both profiles even if a chart already has a local take.
+  const incoming =
+    data.awards?.unlocked ??
+    earnedAwards(data.rows.map((row) => row.progress)).map((a) => a.id);
+  const changes = new Map([
+    ["aurora.settings.1", JSON.stringify(data.settings)],
+    ["aurora.controls.1", JSON.stringify(data.controls)],
+  ]);
+  for (const id of incoming) changes.set(awardPrefix + id, "1");
+  for (const id of data.awards?.created ?? [])
+    changes.set(createdPrefix + id, "1");
+  const old = new Map<string, string | null>();
   try {
     return await restoreRows(data.rows, () => {
-      changed = true;
-      localStorage.setItem(names[0], JSON.stringify(data.settings));
-      localStorage.setItem(names[1], JSON.stringify(data.controls));
+      for (const [key, value] of changes) {
+        const prior = localStorage.getItem(key);
+        if (prior === value) continue;
+        localStorage.setItem(key, value);
+        old.set(key, prior);
+      }
     });
   } catch (e) {
-    if (changed)
-      old.forEach((v, i) =>
-        v === null
-          ? localStorage.removeItem(names[i])
-          : localStorage.setItem(names[i], v),
-      );
+    for (const [key, prior] of [...old].reverse()) {
+      if (prior === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, prior);
+    }
     throw e;
   }
 }
@@ -173,6 +217,7 @@ export function setupBackup() {
           effects: true,
         }),
         controls: controls(),
+        awards: collectAwards(rows),
         rows,
       });
       const a = document.createElement("a");
@@ -181,7 +226,7 @@ export function setupBackup() {
         "Aurora-Rhythm-" + new Date().toISOString().slice(0, 10) + ".json";
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 15000);
-      status(rows.length + " 譜面分の記録と設定を書き出しました。");
+      status(rows.length + " 譜面分の記録と実績、設定を書き出しました。");
     });
   load.onclick = () => file.click();
   file.onchange = () =>
@@ -194,7 +239,7 @@ export function setupBackup() {
         !confirm(
           "設定を置き換え、" +
             data.rows.length +
-            " 譜面分を読み込みます。同じ譜面の記録は端末側を優先します。再読み込みで現在の曲を閉じるので、必要なら先に保存してください。復元しますか？",
+            " 譜面分を読み込みます。同じ譜面の記録は端末側を優先し、実績は両方を残します。再読み込みで現在の曲を閉じるので、必要なら先に保存してください。復元しますか？",
         )
       )
         return;

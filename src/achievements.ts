@@ -1,14 +1,29 @@
 import { performanceKey, type Difficulty } from "./performance.ts";
-import { distribution, outcome } from "./results.ts";
+import {
+  awardGroups,
+  awardPrefix,
+  readAward,
+  type AwardIndex,
+} from "./award-catalog.ts";
+import { distribution, outcome, type Progress } from "./results.ts";
 import type { Chart, Result } from "./rules.ts";
 
-// Extra lifetime marks for the Play directory. Keep song metadata private.
-const prefix = "aurora.award.";
+declare const AWARD_INDEX: AwardIndex;
+export const createdPrefix = "aurora.created.";
+export function gameAwards(rows: Progress[]) {
+  return awardGroups(AWARD_INDEX, rows, readAward);
+}
+export function earnedAwards(rows: Progress[]) {
+  return gameAwards(rows).flatMap(([, list]) => list.filter((a) => a.earned));
+}
+
 export function unlock(mark: string) {
   try {
-    localStorage.setItem(prefix + mark, "1");
+    if (readAward(mark)) return false;
+    localStorage.setItem(awardPrefix + mark, "1");
+    return true;
   } catch {
-    // Storage can be disabled independently of audio playback.
+    return false;
   }
 }
 function layoutKey(song: string, chart: Chart, level: Difficulty) {
@@ -27,8 +42,8 @@ export async function authored(
       layoutKey(song, after, level),
     ]);
     if (old === id) return;
-    localStorage.setItem("aurora.created." + id, "1");
-    unlock("create");
+    localStorage.setItem(createdPrefix + id, "1");
+    return unlock("create");
   } catch {
     // Optional browser storage.
   }
@@ -52,7 +67,7 @@ export async function completedSong(
   if (clear && !fc) return;
   try {
     const id = await layoutKey(song, chart, level);
-    if (localStorage.getItem("aurora.created." + id) === "1")
+    if (localStorage.getItem(createdPrefix + id) === "1")
       unlock(fc ? "own-fc" : "own-fail");
   } catch {
     // No local authorship information.

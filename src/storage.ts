@@ -6,6 +6,7 @@ export type Settings = {
   calm: boolean;
   effects: boolean;
   quickFinish?: boolean;
+  awardAlerts?: boolean;
   strike?: number;
   verdict?: number;
 };
@@ -21,6 +22,7 @@ export function loadSettings(defaults: Settings): Settings {
       Number.isInteger(saved.offset) &&
       Math.abs(saved.offset) <= 200 &&
       (saved.quickFinish === undefined || typeof saved.quickFinish === "boolean") &&
+      (saved.awardAlerts === undefined || typeof saved.awardAlerts === "boolean") &&
       typeof saved.effects === "boolean" &&
       typeof saved.calm === "boolean"
     ) {

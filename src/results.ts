@@ -292,18 +292,6 @@ export function totals(rows: Progress[]) {
   }
   return s;
 }
-export function milestones(s: ReturnType<typeof totals>) {
-  return [
-    ["初クリア", "通し演奏でクリア", s.clears, 1],
-    ["積み重ね", "通算クリア", s.clears, 10],
-    ["千の音", "打鍵成功", s.hits, 1000],
-    ["一筋の光", "最大コンボ", s.combo, 100],
-    ["途切れない音", "FULL COMBO", s.fullCombos, 1],
-    ["高みへ", "クリアした最高 Lv.", s.highest, 10],
-    ["光を集めて", "Aurora 全成功", s.lights, 1],
-    ["満天の空", "ALL AURORA", s.perfect, 1],
-  ] as const;
-}
 export function chartLabel(level: Difficulty, six: boolean, mirror = false) {
   return (
     levels[level] +
