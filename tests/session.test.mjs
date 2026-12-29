@@ -261,7 +261,7 @@ test("practice uses real countdown seconds and retries the original selection", 
 test("manual play trims the outro without truncating a hold or its judgment window", () => {
   const chosen = [{ ...hold(1000, 4000), requireRelease: true }, tap(2000, 2)];
   const section = { start: 0, stop: 26000, chosen };
-  const run = new PlaybackSession(section, { kind: "manual" }, 200);
+  const run = new PlaybackSession(section, { kind: "manual", quickFinish: true }, 200);
   assert.equal(run.stop, 5300);
   assert.equal(run.end, 5750);
   run.begin();
@@ -269,13 +269,14 @@ test("manual play trims the outro without truncating a hold or its judgment wind
   assert.equal(run.advance(5749), undefined);
   assert.equal(run.advance(5750).result.points, 1000000);
   assert.equal(run.advance(26000), undefined);
-  const short = new PlaybackSession({ ...section, stop: 5000 }, { kind: "manual" });
+  const short = new PlaybackSession({ ...section, stop: 5000 }, { kind: "manual", quickFinish: true });
   assert.equal(short.end, 5450);
 });
 
 test("Afterglow ends promptly in manual play and retains its outro for listening", () => {
   const section = { chosen: sample.notes, start: 0, stop: sample.chartEndTime };
-  assert.equal(new PlaybackSession(section, { kind: "manual" }).end, 22750);
+  assert.equal(new PlaybackSession(section, { kind: "manual" }).end, 26450);
+  assert.equal(new PlaybackSession(section, { kind: "manual", quickFinish: true }).end, 22750);
   for (const request of [
     { kind: "demo" },
     { kind: "replay", take: { events: [] }, cinema: true },

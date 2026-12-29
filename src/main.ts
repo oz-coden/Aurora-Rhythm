@@ -309,6 +309,8 @@ function play(automatic: boolean) {
 async function run(request: Request) {
   if (session.busy || !ready) return;
   if (session.playing) return pauseUI.pause();
+  if (request.kind === "manual")
+    request = { ...request, quickFinish: prefs.quickFinish };
   const plan = request.kind === "practice" ? request.plan : undefined;
   records.clearBadge();
   const offset = prefs.offsetMs();

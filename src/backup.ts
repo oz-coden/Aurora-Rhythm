@@ -56,6 +56,7 @@ function validate(data: Data) {
     !count(Math.abs(s.offset), 200) ||
     typeof s.offset !== "number" ||
     typeof s.calm !== "boolean" ||
+    (s.quickFinish !== undefined && typeof s.quickFinish !== "boolean") ||
     typeof s.effects !== "boolean" ||
     [s.strike, s.verdict].some((n) => n !== undefined && !count(n, 100)) ||
     !validControls(data.controls) ||
