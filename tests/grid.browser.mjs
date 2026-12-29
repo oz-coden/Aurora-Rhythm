@@ -125,15 +125,24 @@ try {
   await click("noteRedo");
   assert.equal(await count(), 6);
   await stroke(at(1, 1000), at(1, 1500));
-  assert.equal((await notes()).find((n) => n.lane === 1).time, 1500);
+  // Keep the touch sequence on the grid. Exporting scrolls to the save
+  // button and changes the sheet height when the download message appears.
+  const moved = page.locator('#glyphs button[aria-pressed="true"]');
+  assert.match(await moved.getAttribute("aria-label"), /1500 ms$/);
   await q("eraseNotes").tap();
   await q('eraseNotes[aria-pressed="true"]').waitFor();
-  // Exporting the file and tapping the tools can scroll the sheet.
   at = await layout();
   await stroke(at(2, 1000), at(5, 1000), true);
   assert.equal(await count(), 6);
   await stroke(at(2, 1000), at(5, 1000));
   assert.equal(await count(), 2);
+  assert.deepEqual(
+    (await notes()).filter((n) => n.time < 4000).map((n) => [n.lane, n.time]),
+    [
+      [1, 1500],
+      [2, 2000],
+    ],
+  );
   await click("noteUndo");
   assert.equal(await count(), 6);
   await click("noteRedo");
