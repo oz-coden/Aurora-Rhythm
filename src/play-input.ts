@@ -2,10 +2,8 @@ import {
   Action,
   type ActionController,
   type ActionSource,
+  axisCrossings,
   defineActions,
-  pointerCrossings,
-  screenPoint,
-  worldPoint,
   type Scene,
 } from "@simpludify/runtime";
 import { assigned, keyLabel, type Controls } from "./controls.ts";
@@ -28,7 +26,6 @@ export const pad = defineActions({
 // or from either one must not synthesize any of the six central keys.
 const lanes = [0, 1, 2, 3, 4, 5, 6];
 export function crossedLanes(
-  pointerId: number,
   start: number,
   end: number,
   before: number,
@@ -37,16 +34,10 @@ export function crossedLanes(
   if (start === end) return [];
   if (!start || !end || Math.abs(end - start) === 1)
     return [{ index: end, time: now }];
-  const sample = (x: number, time: number) => ({
-    pointerId,
-    screen: screenPoint(x, 0),
-    world: worldPoint(x, 0),
-    time,
-  });
-  return pointerCrossings(
-    sample(start, Math.min(before, now)),
-    sample(end, now),
-    { axis: "x", lines: lanes },
+  return axisCrossings(
+    { position: start, time: Math.min(before, now) },
+    { position: end, time: now },
+    lanes,
   );
 }
 
@@ -135,14 +126,8 @@ export function bindPointers(
         const before = Number.isFinite(finger.lockedUntil)
           ? e.timeStamp
           : finger.stamp;
-        for (const hit of crossedLanes(
-          e.pointerId,
-          start,
-          end,
-          before,
-          e.timeStamp,
-        )) {
-          const stamp = hit.time ?? e.timeStamp;
+        for (const hit of crossedLanes(start, end, before, e.timeStamp)) {
+          const stamp = hit.time;
           const key =
             hit.index === end
               ? next

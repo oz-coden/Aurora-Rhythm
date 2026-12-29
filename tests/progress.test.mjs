@@ -221,7 +221,8 @@ test("practice schedules the decoded track once and uses the voice clock through
     assert.equal(options.playbackRate, rate);
     assert.equal(options.delay, 1.25);
     assert.equal(options.offset, 89.85);
-    assert.ok(Math.abs(options.duration - 0.15) < 1e-9);
+    assert.equal(options.endAt, 90);
+    assert.equal(options.duration, undefined);
     assert.ok(
       Math.abs(options.fadeOut - Math.min(0.08, 0.15 / rate / 3)) < 1e-9,
     );

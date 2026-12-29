@@ -34,7 +34,7 @@ export class Transport {
   private sample?: Track;
   private voice?: AudioPlayback;
   private mapping?: TimeMapping;
-  private demo?: { startSeconds: number; endMs: number };
+  private demo?: { untilMs: number; endAt: number; waitingAt?: number };
   private generation = 0;
   private readonly game: Game;
   private readonly data: string;
@@ -90,11 +90,13 @@ export class Transport {
     if (
       !this.demo ||
       !this.voice ||
-      this.voice.position <= this.demo.startSeconds ||
+      (this.demo.waitingAt !== undefined &&
+        this.voice.position <= this.demo.waitingAt) ||
       this.voice.state !== "playing"
     )
       return this.stop();
     this.generation++;
+    this.demo.waitingAt = undefined;
     this.voice.pause();
   }
   async play(
@@ -105,7 +107,7 @@ export class Transport {
     mode: "clip" | "demo" = "clip",
   ) {
     if (until <= from) throw Error("empty playback interval");
-    const sourceStart = from + this.songOffset;
+    const sourceStart = (from + this.songOffset) / 1000;
     const reuse =
       mode === "demo" &&
       !leadMs &&
@@ -114,8 +116,8 @@ export class Transport {
       this.voice?.state === "paused" &&
       this.clockOffset === this.songOffset &&
       sourceStart >= 0 &&
-      sourceStart < this.demo.endMs &&
-      until + this.songOffset >= this.demo.endMs
+      sourceStart < this.demo.endAt &&
+      until === this.demo.untilMs
         ? this.voice
         : undefined;
     if (!reuse) this.stop();
@@ -124,7 +126,7 @@ export class Transport {
     if (id !== this.generation) return false;
     if (!enabled) throw Error("audio");
     if (reuse) {
-      reuse.seek(sourceStart / 1000);
+      reuse.seek(sourceStart);
       reuse.resume();
       // scheduled describes the initial start, not this new segment.
       this.mapping = reuse.timeline;
@@ -132,8 +134,6 @@ export class Transport {
         this.stop();
         throw Error("audio");
       }
-      // The initial count-in has elapsed, even after a backward seek.
-      if (this.demo) this.demo.startSeconds = -Infinity;
       return true;
     }
     const audio = this.source();
@@ -141,29 +141,30 @@ export class Transport {
     if (id !== this.generation) return false;
     if (audio.status !== "ready" || !audio.value) throw Error("audio");
     // Clip positions use source seconds. Fades and the lead use real seconds.
-    const audioEnd = audio.value.duration * 1000;
-    const end = Math.min(until + this.songOffset, audioEnd);
-    // A short practice or preview window may lie entirely in the padding.
-    // Keep the same playback clock even when that interval is silent.
-    this.silent = end <= Math.max(0, sourceStart);
+    const startAt = Math.max(0, sourceStart);
+    const end = Math.min((until + this.songOffset) / 1000, audio.value.duration);
+    // Use a short muted source as a clock for windows entirely in the padding.
+    this.silent = end <= startAt;
     this.clockOffset = this.silent ? -from : this.songOffset;
-    const offset = this.silent ? 0 : Math.max(0, sourceStart) / 1000;
-    const delay = this.silent ? 0 : Math.max(0, -sourceStart) / rate;
-    const duration = this.silent
-      ? Math.min(0.05, audio.value.duration)
-      : (end - Math.max(0, sourceStart)) / 1000;
-    // A duration is a cumulative budget across seeks. A full demo must
-    // still reach the end of the buffer after any number of rewinds.
-    if (mode === "demo" && rate === 1 && !this.silent && end === audioEnd)
-      this.demo = { startSeconds: offset, endMs: end };
-    const playingSeconds = duration / rate;
+    const offset = this.silent ? 0 : startAt;
+    const endAt = this.silent ? Math.min(0.05, audio.value.duration) : end;
+    const delay =
+      leadMs / 1000 + (this.silent ? 0 : Math.max(0, -sourceStart) / rate);
+    // A seek keeps the buffer endpoint, even for a chart shorter than its audio.
+    if (mode === "demo" && rate === 1 && !this.silent)
+      this.demo = {
+        untilMs: until,
+        endAt,
+        waitingAt: delay > 0 ? offset : undefined,
+      };
+    const playingSeconds = (endAt - offset) / rate;
     const voice = (this.voice = this.game.audio.play(audio, {
       playbackRate: rate,
       group: "music",
       owner: this.game.engine.scene,
-      delay: (leadMs + delay) / 1000,
+      delay,
       offset,
-      duration: this.demo ? undefined : duration,
+      endAt,
       fadeIn: Math.min(playingSeconds / 3, 0.015),
       fadeOut: Math.min(playingSeconds / 3, 0.08),
       volume: this.silent ? 0 : this.level,
