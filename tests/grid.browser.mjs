@@ -97,12 +97,34 @@ try {
   );
 
   const device = await page.context().newCDPSession(page);
+  // Keep a single emulated finger for the grid and mode buttons. Send
+  // each release only after Chromium acknowledges the preceding press.
+  const touch = (type, point) =>
+    device.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: point ? [{ ...point, id: 1 }] : [],
+    });
+  async function tapMode(id) {
+    const button = q(id);
+    await button.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await button.boundingBox();
+    const events = await button.evaluateHandle((el) => {
+      const trace = [];
+      for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
+        el.addEventListener(type, () => trace.push(type), { once: true });
+      return trace;
+    });
+    await touch("touchStart", { x: x + width / 2, y: y + height / 2 });
+    await touch("touchEnd");
+    try {
+      await q(id + '[aria-pressed="true"]').waitFor();
+    } finally {
+      console.log(id, await events.jsonValue());
+      await events.dispose();
+    }
+    at = await layout();
+  }
   async function stroke(from, to, cancel = false) {
-    const touch = (type, point) =>
-      device.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: point ? [{ ...point, id: 1 }] : [],
-      });
     await touch("touchStart", from);
     await touch("touchMove", to);
     if (cancel) {
@@ -129,9 +151,7 @@ try {
   // button and changes the sheet height when the download message appears.
   const moved = page.locator('#glyphs button[aria-pressed="true"]');
   assert.match(await moved.getAttribute("aria-label"), /1500 ms$/);
-  await q("eraseNotes").tap();
-  await q('eraseNotes[aria-pressed="true"]').waitFor();
-  at = await layout();
+  await tapMode("eraseNotes");
   await stroke(at(2, 1000), at(5, 1000), true);
   assert.equal(await count(), 6);
   await stroke(at(2, 1000), at(5, 1000));
@@ -151,13 +171,11 @@ try {
     [1, 1500],
     [2, 2000],
   ]) {
-    const { x, y } = at(lane, time);
-    await page.touchscreen.tap(x, y);
+    await touch("touchStart", at(lane, time));
+    await touch("touchEnd");
   }
   assert.equal(await count(), 0);
-  await q("paintNotes").tap();
-  await q('paintNotes[aria-pressed="true"]').waitFor();
-  at = await layout();
+  await tapMode("paintNotes");
   await stroke(at(2, 500), at(2, 1000));
   assert.deepEqual(
     (await notes()).map((n) => n.time),
