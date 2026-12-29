@@ -257,3 +257,29 @@ test("practice uses real countdown seconds and retries the original selection", 
     assert.deepEqual(s.retrySection, request);
   }
 });
+
+test("manual play trims the outro without truncating a hold or its judgment window", () => {
+  const chosen = [{ ...hold(1000, 4000), requireRelease: true }, tap(2000, 2)];
+  const section = { start: 0, stop: 26000, chosen };
+  const run = new PlaybackSession(section, { kind: "manual" }, 200);
+  assert.equal(run.stop, 5300);
+  assert.equal(run.end, 5750);
+  run.begin();
+  for (const e of auto(chosen)) run.input(e.key, e.down, e.at + 200);
+  assert.equal(run.advance(5749), undefined);
+  assert.equal(run.advance(5750).result.points, 1000000);
+  assert.equal(run.advance(26000), undefined);
+  const short = new PlaybackSession({ ...section, stop: 5000 }, { kind: "manual" });
+  assert.equal(short.end, 5450);
+});
+
+test("Afterglow ends promptly in manual play and retains its outro for listening", () => {
+  const section = { chosen: sample.notes, start: 0, stop: sample.chartEndTime };
+  assert.equal(new PlaybackSession(section, { kind: "manual" }).end, 22750);
+  for (const request of [
+    { kind: "demo" },
+    { kind: "replay", take: { events: [] }, cinema: true },
+    { kind: "practice", plan: { rate: 1 } },
+    { kind: "editor", from: 0, to: 26000 },
+  ]) assert.equal(new PlaybackSession(section, request).stop, 26000);
+});

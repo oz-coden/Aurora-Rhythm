@@ -64,7 +64,12 @@ export class PlaybackSession {
       !!this.drill || this.fromEditor || request?.kind === "focus";
     this.recordable = request?.kind === "manual";
     this.start = section.start;
-    this.stop = section.stop;
+    // End manual play after the last playable tail. A hold may outlast
+    // later taps, and the full judgment window still follows the audio.
+    const last = this.recordable && section.chosen.length
+      ? section.chosen.reduce((t, n) => Math.max(t, n.time + n.duration), 0)
+      : section.stop;
+    this.stop = Math.min(section.stop, last + 300);
     this.end = this.stop + judgmentTail;
     this.correction =
       this.demo || this.replay ? 0 : offset * (this.drill?.rate ?? 1);
