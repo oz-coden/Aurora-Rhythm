@@ -13,7 +13,7 @@ import {
 } from "./appearance.ts";
 import { setupSpeed } from "./speed-control.ts";
 import { setupAppearance } from "./appearance-controls.ts";
-import { KeyCode } from "@simpludify/web";
+import { KeyCode } from "@simpludify/runtime";
 import { $, button, field, selected, set } from "./ui.ts";
 
 const defaults: KeyCode[] = [

@@ -8,7 +8,7 @@ import {
 import { headColor, type Appearance } from "./appearance.ts";
 import { pathStep } from "./slides.ts";
 import type { TimelineMap } from "./timing.ts";
-import { Actor, Renderable, Transform, type Scene } from "@simpludify/web";
+import { Box, type Scene } from "@simpludify/runtime";
 import type { Result } from "./rules.ts";
 import { keys } from "./rules.ts";
 
@@ -24,20 +24,18 @@ function box(
   opacity = 1,
   rotation = 0,
 ) {
-  const a = new Actor(),
-    pos = a.add(new Transform({ x, y })),
-    v = a.add(
-      new Renderable({
-        width: w,
-        height: h,
-        color,
-        opacity,
-        zIndex: z,
-        rotation,
-      }),
-    );
-  scene.add(a);
-  return { pos, v };
+  const actor = Box({
+    x,
+    y,
+    width: w,
+    height: h,
+    color,
+    opacity,
+    zIndex: z,
+    rotation,
+  });
+  scene.add(actor);
+  return { pos: actor.transform, v: actor.visual };
 }
 export function highway(scene: Scene, caps: HTMLElement[]) {
   const initialY = lineY(defaultLine.lineGap);

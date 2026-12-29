@@ -1,4 +1,4 @@
-import type { Scene } from "@simpludify/web";
+import type { Scene } from "@simpludify/runtime";
 import type { Chart } from "./rules.ts";
 import type { Controls } from "./controls.ts";
 import type { PlaybackSession } from "./session.ts";

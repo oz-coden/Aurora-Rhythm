@@ -1,3 +1,4 @@
+import { barPeak } from "./waveform.ts";
 import { chartGrid } from "./chart-grid.ts";
 import { liveEntry } from "./live-entry.ts";
 import { editorAudio } from "./editor-audio.ts";
@@ -166,7 +167,7 @@ export function chartEditor(host: Host) {
     const song = host.get().chartEndTime;
     const n = Math.min(Math.floor(w / 5), wave.length);
     for (let i = 0; i < n; i++) {
-      const height = Math.max(2, wave[Math.floor((wave.length * i) / n)] * h);
+      const height = Math.max(2, barPeak(wave, i, n) * h);
       ctx.fillStyle =
         (i * song) / n >= left && (i * song) / n < right()
           ? "#77ffda"

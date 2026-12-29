@@ -1,4 +1,5 @@
-import { estimateTempo, windowPeaks } from "./audio-analysis.ts";
+import { windowPeaks } from "./waveform.ts";
+import { estimateTempo } from "./audio-analysis.ts";
 import type { Transport } from "./transport.ts";
 import { $, button, field, set } from "./ui.ts";
 

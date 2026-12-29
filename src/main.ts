@@ -26,12 +26,13 @@ import { setlist, originalNumber } from "./setlist.ts";
 import { $, clock, set } from "./ui.ts";
 import { chartEditor } from "./editor.ts";
 import { timelineMap } from "./timing.ts";
-import { Game } from "@simpludify/web";
+import { Game, RenderMode } from "@simpludify/web";
 import { pauseControls } from "./pause.ts";
 import { playScene } from "./play-scene.ts";
 import { performanceLights } from "./light.ts";
 import { type Chart, type Cue } from "./rules.ts";
-import { Transport, waveform, chartWave, type Track } from "./transport.ts";
+import { waveform } from "./waveform.ts";
+import { Transport, chartWave, type Track } from "./transport.ts";
 import { playPreferences } from "./play-preferences.ts";
 import { playStage } from "./play-stage.ts";
 import { syncPlayView } from "./play-view.ts";
@@ -62,6 +63,7 @@ let session = new PlaybackSession({
   stop: duration,
 });
 const game = new Game({
+  renderMode: RenderMode.OnDemand,
   parent: $("board"),
   assets: { cacheEntries: 0 },
   resolution: { width: 640, height: 720 },
@@ -330,6 +332,7 @@ async function run(request: Request) {
       session.stop,
       lead,
       plan?.rate,
+      request.kind === "demo" ? "demo" : "clip",
     );
     if (attempt !== session) return;
     if (!started) return idle("再生を中断しました。");
@@ -556,7 +559,7 @@ const songs = setlist({
       buffer === audio
         ? peaks
         : buffer
-          ? waveform(buffer.value!, buffer.value!.duration * 1000)
+          ? waveform(buffer.value!)
           : PEAKS;
     const nextMap = timelineMap(c.timingPoints);
     transport.select(buffer);

@@ -69,6 +69,7 @@ flowchart TD
   E --> CG[chart-grid]
   CG --> A
   EA --> AA[audio-analysis]
+  EA --> W[waveform]
   E --> LE[live-entry]
   LE --> RE[recording]
   RE --> A[arrangement]
@@ -84,7 +85,7 @@ flowchart TD
   F --> C
   D --> C
   D --> P[performance]
-  D --> H["@simpludify/history"]
+  D --> H["@simpludify/runtime"]
   R --> P
   R --> DB[storage]
   S --> DB
@@ -94,7 +95,7 @@ flowchart TD
 
 [chart-grid.ts](../src/chart-grid.ts) は縦方向の時間と横方向のレーンを入力座標に対応付ける。移動・連続配置・連続削除の途中はプレビューだけを更新し、指を離した時点で1回の編集として確定する。
 
-[editor-audio.ts](../src/editor-audio.ts) が再生と同じデコード済み音源を参照し、音源別補正を加えた区間を [audio-analysis.ts](../src/audio-analysis.ts) に渡す。波形とテンポの解析は端末内で完結する。ノーツの一括整列は [arrangement.ts](../src/arrangement.ts) が実行し、全体を検証してから1回の編集として履歴に記録する。
+[editor-audio.ts](../src/editor-audio.ts) が再生と同じデコード済み音源を参照し、音源別補正を加えた区間を [波形の抽出](../src/waveform.ts) と [テンポの推定](../src/audio-analysis.ts) に使う。どちらも端末内で完結する。ノーツの一括整列は [arrangement.ts](../src/arrangement.ts) が実行し、全体を検証してから1回の編集として履歴に記録する。
 
 [live-entry.ts](../src/live-entry.ts) は再生時計で入力イベントを譜面時刻に変換し、[recording.ts](../src/recording.ts) が押下・解放を集約する。停止後のグリッド変更は毎回元の入力から計算する。「譜面に追加」までは編集履歴と下書きを変更しない。
 

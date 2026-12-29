@@ -13,8 +13,8 @@
     "test:browser:records": "node tests/progress.browser.mjs && node tests/mobile.browser.mjs && node tests/library.browser.mjs && node tests/catalog.browser.mjs && node tests/media.browser.mjs"
   },
   "dependencies": {
-    "@simpludify/history": "0.1.0",
-    "@simpludify/web": "0.8.0"
+    "@simpludify/runtime": "0.2.0",
+    "@simpludify/web": "0.11.0"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

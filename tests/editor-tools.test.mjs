@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { windowPeaks, estimateTempo } from "../src/audio-analysis.ts";
+import { estimateTempo } from "../src/audio-analysis.ts";
 import { timelineMap } from "../src/timing.ts";
 import { quantizeRange } from "../src/arrangement.ts";
 import { normalize } from "../src/chart.ts";
@@ -15,14 +15,6 @@ function samples(...channels) {
     getChannelData: (i) => channels[i],
   };
 }
-test("detail waveform includes both channels and preserves silence outside the source", () => {
-  const a = new Float32Array(1600),
-    b = a.slice();
-  a[5] = 0.5;
-  b[1200] = -1;
-  assert.deepEqual(windowPeaks(samples(a, b), -100, 300, 4), [0, 0.5, 1, 0]);
-  assert.deepEqual(windowPeaks(samples(a, b), 100, 200, 2), [0, 1]);
-});
 test("tempo suggestions use the selected audio interval, including the right channel, and skip silence", () => {
   const data = new Float32Array(16000 * 8);
   assert.equal(estimateTempo(samples(data), 0, 16000), undefined);

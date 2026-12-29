@@ -10,7 +10,7 @@ import {
   KeyCode,
   TimeMapping,
   defineActions,
-} from "@simpludify/core";
+} from "@simpludify/runtime";
 import { timelineMap } from "../src/timing.ts";
 const fixture = readFileSync("tests/fixtures/lights.arc", "utf8");
 const chart = parseChart(fixture, 6000);
@@ -162,4 +162,31 @@ test("omitted end uses audio, saved data round-trips and unrenderable bursts fai
       6010,
     ),
   );
+});
+
+test("slides interpolate missing key times in both directions without crossing mirrored Space", async () => {
+  const { crossedLanes } = await import("../src/play-input.ts");
+  const trace = (a, b, start = 50) =>
+    crossedLanes(17, a, b, start, 200).map(({ index, time }) => [index, time]);
+  assert.deepEqual(trace(1, 4), [
+    [2, 100],
+    [3, 150],
+    [4, 200],
+  ]);
+  assert.deepEqual(trace(6, 3), [
+    [5, 100],
+    [4, 150],
+    [3, 200],
+  ]);
+  assert.deepEqual(trace(0, 6), [[6, 200]]);
+  assert.deepEqual(trace(6, 0), [[0, 200]]);
+  assert.deepEqual(trace(2, 2), []);
+  assert.deepEqual(trace(2, 4, 200), [
+    [3, 200],
+    [4, 200],
+  ]);
+  assert.deepEqual(trace(2, 4, 201), [
+    [3, 200],
+    [4, 200],
+  ]);
 });

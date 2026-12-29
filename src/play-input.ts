@@ -3,8 +3,11 @@ import {
   type ActionController,
   type ActionSource,
   defineActions,
+  pointerCrossings,
+  screenPoint,
+  worldPoint,
   type Scene,
-} from "@simpludify/web";
+} from "@simpludify/runtime";
 import { assigned, keyLabel, type Controls } from "./controls.ts";
 import { $ } from "./ui.ts";
 import { covers, keys } from "./rules.ts";
@@ -20,6 +23,32 @@ export const pad = defineActions({
   KeyL: Action.button(),
   Escape: Action.button(),
 });
+
+// Interpolate in lane units. Both outer buttons play Space, so a jump to
+// or from either one must not synthesize any of the six central keys.
+const lanes = [0, 1, 2, 3, 4, 5, 6];
+export function crossedLanes(
+  pointerId: number,
+  start: number,
+  end: number,
+  before: number,
+  now: number,
+) {
+  if (start === end) return [];
+  if (!start || !end || Math.abs(end - start) === 1)
+    return [{ index: end, time: now }];
+  const sample = (x: number, time: number) => ({
+    pointerId,
+    screen: screenPoint(x, 0),
+    world: worldPoint(x, 0),
+    time,
+  });
+  return pointerCrossings(
+    sample(start, Math.min(before, now)),
+    sample(end, now),
+    { axis: "x", lines: lanes },
+  );
+}
 
 export function bindPointers(
   scene: Scene,
@@ -102,22 +131,22 @@ export function bindPointers(
           finger.stamp = e.timeStamp;
           return;
         }
-        // Touch delivery may combine movements across several keys. Reconstruct
-        // only crossed central lanes, never the two mirrored Space buttons.
-        const steps = start && end ? Math.abs(end - start) : 1;
         // A transfer after a hold must never backdate its release into the hold.
         const before = Number.isFinite(finger.lockedUntil)
           ? e.timeStamp
           : finger.stamp;
-        for (let i = 1; i <= steps; i++) {
-          const stamp = before + ((e.timeStamp - before) * i) / steps;
+        for (const hit of crossedLanes(
+          e.pointerId,
+          start,
+          end,
+          before,
+          e.timeStamp,
+        )) {
+          const stamp = hit.time ?? e.timeStamp;
           const key =
-            i === steps
+            hit.index === end
               ? next
-              : pad[
-                  caps[start + Math.sign(end - start) * i].dataset
-                    .key as keyof typeof pad
-                ];
+              : pad[caps[hit.index].dataset.key as keyof typeof pad];
           const time = timeAt(stamp / 1000) - session.correction;
           finger.source.set(finger.key, false, stamp / 1000);
           finger.source.set(key, true, stamp / 1000);
