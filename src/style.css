@@ -1630,7 +1630,19 @@ body.cinema {
 .song[aria-current="true"] .cardLevel::before {
   content: "選択中　";
 }
-#setlist {
+#seriesChoices {
+  margin-bottom: 10px;
+}
+#seriesChoices button {
+  letter-spacing: 0.08em;
+}
+#seriesChoices [aria-pressed="true"] {
+  color: #77f8dd;
+}
+#seriesChoices [aria-controls="ignitionList"][aria-pressed="true"] {
+  color: #ffbc80;
+}
+.trackSeries {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 13px;
@@ -2001,7 +2013,7 @@ nav svg {
     font-size: 10px;
     letter-spacing: 0;
   }
-  #setlist {
+  .trackSeries {
     gap: 7px;
   }
   #backdrop .row {
@@ -2217,7 +2229,7 @@ nav svg {
   }
 }
 @media (max-width: 360px) {
-  #setlist {
+  .trackSeries {
     grid-template-columns: 1fr;
   }
   #setlist .song strong {
