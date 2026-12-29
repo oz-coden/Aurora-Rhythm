@@ -66,7 +66,7 @@ export function setlist(host: {
     lookup: libraryAudio,
   };
 
-  for (const { key, chart } of catalog) {
+  for (const { key, chart, series } of catalog) {
     const card = document.createElement("button");
     card.id = key;
     card.className = "song";
@@ -91,10 +91,9 @@ export function setlist(host: {
       rating,
     );
     card.onclick = () => void openFiles(key);
-    $("setlist").append(card);
+    $(series + "List").append(card);
   }
   let desired: Difficulty = "full",
-    artReady = false,
     listing = 0;
   function refreshSetlist() {
     const six = host.six();
@@ -312,21 +311,30 @@ export function setlist(host: {
         "aria-current",
         String(card.id === (key === "afterglow" ? "resetSample" : key)),
       );
-    if (!artReady) {
-      for (const [i, canvas] of Array.from(
-        document.querySelectorAll<HTMLCanvasElement>(".song canvas"),
-      ).entries()) {
-        new Sky(canvas, true).paint(
-          3200 + i * 2600,
-          catalog[i - 1]?.color ?? "#54ffcd",
+    showSeries((bundled(key)?.series ?? "origin") + "List");
+  };
+  function showSeries(id: string) {
+    for (const choice of all("#seriesChoices button")) {
+      const panel = choice.getAttribute("aria-controls")!;
+      selected(choice, panel === id);
+      $(panel).hidden = panel !== id;
+    }
+    const list = $(id);
+    if (!list.dataset.painted) {
+      for (const card of list.querySelectorAll<HTMLButtonElement>(".song")) {
+        new Sky(card.querySelector("canvas")!, true).paint(
+          3200 + (Number(originalNumber(card.id) ?? 1) - 1) * 2600,
+          bundled(card.id)?.color ?? "#54ffcd",
           [],
           false,
           true,
         );
       }
-      artReady = true;
+      list.dataset.painted = "true";
     }
-  };
+  }
+  for (const choice of all("#seriesChoices button"))
+    choice.onclick = () => showSeries(choice.getAttribute("aria-controls")!);
   chartFile.onchange = () => {
     field("bpm").disabled = !!chartFile.files?.length;
   };

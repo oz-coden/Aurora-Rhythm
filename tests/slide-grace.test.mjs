@@ -78,6 +78,11 @@ test("Full-key mashing lowers input accuracy without score deductions on all bun
     "PrismDrift",
     "TimeFracture",
     "AuroraOverdrive",
+    "TidalCircuit",
+    "EmberFestival",
+    "VelvetVoltage",
+    "RiftHammer",
+    "AuroraSingularity",
   ]) {
     const c = JSON.parse(readFileSync("assets/" + title + ".arc"));
     for (const six of [false, true])

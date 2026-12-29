@@ -1,20 +1,21 @@
 import { createHash } from "node:crypto";
+import { catalog } from "./scripts/catalog.mjs";
 import { build } from "esbuild";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 const read = (path) => readFileSync(path, "utf8");
 const chart = read("assets/Afterglow.arc");
-const tracks = [
-  ["night", "NightCurrent", "#e489ff"],
-  ["prism", "PrismDrift", "#5cecff"],
-  ["fracture", "TimeFracture", "#ff857e"],
-  ["overdrive", "AuroraOverdrive", "#ffbc55"],
-].map(([key, name, color]) => ({
-  key,
-  color,
-  name: name + ".mp3",
-  chart: JSON.parse(read("assets/" + name + ".arc")),
-  audio: readFileSync("assets/" + name + ".mp3").toString("base64"),
-}));
+const tracks = Object.entries(catalog).flatMap(([series, songs]) =>
+  songs
+    .filter(([key]) => key !== "afterglow")
+    .map(([key, name, color]) => ({
+      key,
+      color,
+      series,
+      name: name + ".mp3",
+      chart: JSON.parse(read("assets/" + name + ".arc")),
+      audio: readFileSync("assets/" + name + ".mp3").toString("base64"),
+    })),
+);
 const result = await build({
   entryPoints: ["src/main.ts"],
   bundle: true,

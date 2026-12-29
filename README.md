@@ -6,15 +6,25 @@
 
 [ブラウザで Aurora Rhythm を遊ぶ](https://play.oz-coden.com/aurora-rhythm/)
 
-ビルド済みの `index.html` を端末に保存すれば、オフラインでも遊べます。ゲームとオリジナル音源5曲を1ファイルに収めています。全曲の原曲を Sound で生成し、Aurora Overdrive は終盤のテンポを調整しています。
+ビルド済みの `index.html` を端末に保存すれば、オフラインでも遊べます。ゲームとオリジナル音源10曲を1ファイルに収めています。全曲の原曲を Sound で生成し、Aurora Overdrive と Aurora Singularity は終盤のテンポを調整しています。
 
-| 「選曲」の収録曲 | 長さ | BPM | EASY | NORMAL | HARD | VERY HARD |
+「選曲」でシリーズを切り替えます。[実績一覧](https://play.oz-coden.com/awards/) の全曲・全譜面実績は、各シリーズの5曲・20譜面ごとに集計します。
+
+| ORIGIN | 長さ | BPM | EASY | NORMAL | HARD | VERY HARD |
 | --- | --- | --- | --- | --- | --- | --- |
 | Afterglow | 26秒 | 120 | 8 | 37 | 56 | 114 |
 | Night Current | 29秒 | 144 | 11 | 52 | 83 | 180 |
 | Prism Drift | 45秒 | 128 | 13 | 89 | 121 | 184 |
 | Time Fracture | 60秒 | 160→80→160 | 21 | 148 | 189 | 300 |
 | Aurora Overdrive | 75秒 | 175→200 | 33 | 186 | 351 | 501 |
+
+| IGNITION | 長さ | BPM | EASY | NORMAL | HARD | VERY HARD |
+| --- | --- | --- | --- | --- | --- | --- |
+| Tidal Circuit | 49秒 | 180 | 22 | 65 | 160 | 274 |
+| Ember Festival | 51秒 | 192 | 26 | 83 | 252 | 348 |
+| Velvet Voltage | 58.6秒 | 200 | 36 | 100 | 309 | 473 |
+| Rift Hammer | 62.1秒 | 220 | 37 | 114 | 361 | 499 |
+| Aurora Singularity | 76.4秒 | 240→300 | 53 | 165 | 524 | 797 |
 
 表の難易度欄は演奏時のノーツ数です。スライドは通過する鍵ごとに1個、長押しは1本で1個と数えます。「選曲」で難易度を選んで曲を押すか、演奏画面で難易度を切り替えます。「お手本」で曲を聴き、白い線に重なる位置を確認できます。
 
@@ -30,6 +40,9 @@
 - **Prism Drift** は短い左右のスライドから始まります。HARD の終盤では中央6鍵を端から端まで順番にたどります。
 - **Time Fracture** は24秒から半分のテンポになり、36秒で元に戻ります。空が明るくなったら次の速い区間に備えましょう。
 - **Aurora Overdrive** は約44秒で200 BPMに加速します。VERY HARD では連打、同時押し、スライドを切り替えながら最後の Aurora を狙います。
+- **Tidal Circuit** はドラムンベースの裏拍、**Ember Festival** は太鼓の連打、**Velvet Voltage** はスウィングの跳ねが目印です。
+- **Rift Hammer** は低いキックを追い、音が途切れる中盤で一息つけます。
+- **Aurora Singularity** は56秒から300 BPMに加速します。VERY HARD では左右交互の連打に同時押しが重なります。
 
 ### 一時停止とお手本
 

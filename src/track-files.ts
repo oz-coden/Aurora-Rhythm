@@ -12,6 +12,7 @@ type Song = {
 };
 
 export type BundledTrack = {
+  series: "origin" | "ignition";
   key: string;
   name: string;
   chart: Chart;

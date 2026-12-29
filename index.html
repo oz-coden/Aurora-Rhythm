@@ -288,7 +288,7 @@
 <p>幅広は範囲内の1鍵、金色は長押し、紫は光る点を順に打つか、鍵盤をなぞります。</p>
 <p>AURORA ±40 ms、GREAT ±80 ms、GOOD ±120 ms。Esc で一時停止。</p>
 </details>
-<small>収録5曲の原曲は Sound で生成<br>Simpludify Web 0.8.0</small>
+<small>収録10曲の原曲は Sound で生成<br>Simpludify Web 0.8.0</small>
 <details><summary>使用ライブラリ</summary><pre>NOTICES</pre></details>
 </section>
 </div>
@@ -306,7 +306,14 @@
 <button id="sixTracks" aria-pressed="false" class="outline">6鍵のみ</button>
 </div>
 <div id="setlist" aria-labelledby="setlistTab">
+<div class="choices" id="seriesChoices" role="group" aria-label="シリーズ">
+<button aria-controls="originList" aria-pressed="true">ORIGIN</button>
+<button aria-controls="ignitionList" aria-pressed="false">IGNITION</button>
+</div>
+<div id="originList" class="trackSeries">
 <button class="song" id="resetSample"><canvas aria-hidden="true"></canvas><span>01　/　120 BPM</span><strong>Afterglow</strong><small id="sampleInfo"></small><b class="cardLevel" id="sampleLevel"></b></button>
+</div>
+<div id="ignitionList" class="trackSeries" hidden></div>
 </div>
 <section id="savedTracks" aria-labelledby="savedTracksTab" hidden>
 <div class="divider"><h3 id="savedHeading">マイライブラリ</h3><button id="keepSong" class="outline">現在の曲を保存</button></div>
