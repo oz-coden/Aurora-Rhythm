@@ -35,19 +35,19 @@ export function editorAudio(
       buffer,
       left + transport.songOffset,
       right + transport.songOffset,
-      w,
+      h,
     );
-    const scale = (h / 2 - 2) / Math.max(0.03, ...peaks);
-    for (let i = 0; i < w; i++) {
-      const y = Math.max(0.5, peaks[i] * scale);
+    const scale = (w / 2 - 2) / Math.max(0.03, ...peaks);
+    for (let i = 0; i < h; i++) {
+      const size = Math.max(0.5, peaks[i] * scale);
       ctx.fillStyle = peaks[i] > 0.75 ? "#afffe2" : "#5fbac9";
-      ctx.fillRect(i, h / 2 - y, 1, 2 * y);
+      ctx.fillRect(w / 2 - size, h - 1 - i, 2 * size, 1);
     }
   }
   canvas.onclick = (e) => {
     const box = canvas.getBoundingClientRect();
     const { left, right } = view();
-    pick(left + ((e.clientX - box.left) * (right - left)) / box.width);
+    pick(left + ((box.bottom - e.clientY) * (right - left)) / box.height);
   };
   function candidates(bpm: number, description: string) {
     result.replaceChildren(description + "　");

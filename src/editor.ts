@@ -1,3 +1,4 @@
+import { chartGrid } from "./chart-grid.ts";
 import { liveEntry } from "./live-entry.ts";
 import { editorAudio } from "./editor-audio.ts";
 import { segment } from "./section.ts";
@@ -5,6 +6,7 @@ import type { Direction } from "./document.ts";
 import { estimateLevel, levelText } from "./rating.ts";
 import { expandSlides } from "./slides.ts";
 import {
+  convertNote,
   copyRange,
   pasteRange,
   mirrorRange,
@@ -53,11 +55,11 @@ export function chartEditor(host: Host) {
     seek = input("seek"),
     when = input("when"),
     lane = select("lane"),
-    kind = select("kind"),
     width = input("width"),
     hold = input("hold"),
     release = input("release");
   const hint = (s: string) => (el("editHint").textContent = s);
+  let kind: Note["type"] = "Tap";
   let selected: Note | undefined,
     left = 0,
     span = 4000,
@@ -72,7 +74,7 @@ export function chartEditor(host: Host) {
     const mark = el("waveMark"),
       time = when.valueAsNumber;
     mark.hidden = !(time >= left && time <= right());
-    mark.style.left = "min(" + percent(time) + ", calc(100% - 2px))";
+    mark.style.bottom = "min(" + percent(time) + ", calc(100% - 2px))";
   }
   when.oninput = markTime;
   const snappedTime = (ms: number) =>
@@ -104,7 +106,7 @@ export function chartEditor(host: Host) {
     if (n) {
       when.value = String(n.time);
       lane.selectedIndex = n.lane;
-      kind.value = n.type;
+      kind = n.type;
       if (n.type === "Slide") select("endLane").value = String(n.endLane);
       width.value = String(n.width);
       hold.value = String(n.duration || 500);
@@ -115,9 +117,12 @@ export function chartEditor(host: Host) {
     limits();
   }
   function limits() {
-    const slide = kind.value === "Slide";
-    hold.disabled = kind.value === "Tap";
-    release.disabled = kind.value !== "Long";
+    const slide = kind === "Slide";
+    el("typeLabel").textContent = selected ? "変換" : "種類";
+    for (const type of types)
+      btn("type" + type).setAttribute("aria-pressed", String(kind === type));
+    hold.disabled = kind === "Tap";
+    release.disabled = kind !== "Long";
     el("destination").hidden = !slide;
     width.disabled = slide;
     if (slide) {
@@ -132,7 +137,26 @@ export function chartEditor(host: Host) {
     width.max = String(lane.selectedIndex ? 7 - lane.selectedIndex : 4);
     if (+width.value > +width.max) width.value = width.max;
   }
-  lane.onchange = kind.onchange = limits;
+  lane.onchange = limits;
+  const types = ["Tap", "Long", "Slide"] as const;
+  for (const type of types) {
+    btn("type" + type).onclick = () => {
+      if (kind === type) return;
+      if (!selected) {
+        kind = type;
+        limits();
+        return;
+      }
+      try {
+        const chart = host.get();
+        const next = convertNote(chart, selected, type);
+        change(editNote(chart, selected, next), next);
+        hint("");
+      } catch (error) {
+        hint((error as Error).message);
+      }
+    };
+  }
   function overview() {
     const canvas = el<HTMLCanvasElement>("overview");
     const ctx = canvas.getContext("2d")!,
@@ -194,57 +218,14 @@ export function chartEditor(host: Host) {
       right(),
       false,
     );
-    const graphics = el("glyphs");
-    graphics.replaceChildren();
-    const divisions = +snap.value || 1;
-    const beats = new Set(map.beats(left, right()).map(Math.round));
-    for (const time of map.beats(left, right(), divisions)) {
-      const b = document.createElement("i");
-      b.className = beats.has(Math.round(time)) ? "beat" : "subdivision";
-      b.style.left = percent(time);
-      graphics.append(b);
-    }
-    for (const n of c.notes) {
-      if (n.time > right()) break;
-      if (n.time + n.duration < left) continue;
-      const b = document.createElement("button");
-      const aura = !n.lane;
-      const name =
-        host.names()[n.lane] +
-        (n.type === "Slide" ? " → " + host.names()[n.endLane!] : "") +
-        " · " +
-        n.time +
-        " ms" +
-        (n.duration ? " / " + n.duration + " ms" : "");
-      b.title = name;
-      b.setAttribute("aria-label", name);
-      b.setAttribute("aria-pressed", String(n === selected));
-      const start = Math.max(n.time, left);
-      b.style.left =
-        "clamp(0px, calc(" + percent(start) + " - 4px), 100% - 10px)";
-      b.style.width =
-        "calc(" +
-        (100 * Math.max(0, n.time + n.duration - start)) / span +
-        "% + 9px)";
-      b.style.top = "calc(" + (n.lane * 100) / 7 + "% + 5px)";
-      b.style.height = "calc(" + ((aura ? 1 : n.width) * 100) / 7 + "% - 10px)";
-      b.style.setProperty(
-        "--c",
-        aura ? c.auroraCues.find((x) => x.time === n.time)!.color : n.color,
-      );
-      if (n.type === "Slide") {
-        b.textContent =
-          (n.endLane! > n.lane ? "→ " : "← ") + host.names()[n.endLane!];
-        b.style.background = "#cfafff";
-      }
-      b.onclick = (e) => {
-        e.stopPropagation();
-        fields(n);
-        draw();
-        hint(name + "　変更後は「更新」を押してください。");
-      };
-      graphics.append(b);
-    }
+    roll.draw(
+      left,
+      span,
+      +snap.value,
+      new Set(map.beats(left, right()).map(Math.round)),
+      map.beats(left, right(), +snap.value || 1),
+      selected,
+    );
     overview();
     audioTools.draw();
     markTime();
@@ -262,54 +243,59 @@ export function chartEditor(host: Host) {
     draw();
     hint("");
   }
-  function place(old?: Note) {
+  function makeNote(key: number, time: number, old?: Note): Note {
+    const slide = kind === "Slide";
+    const dest = +select("endLane").value;
+    return {
+      ...old,
+      time,
+      lane: key,
+      type: kind,
+      width: slide ? 1 : width.valueAsNumber,
+      color:
+        old?.type === kind
+          ? old.color
+          : kind === "Long"
+            ? "#ffcf81"
+            : "#8af7f3",
+      duration: kind !== "Tap" ? hold.valueAsNumber : 0,
+      endLane: slide
+        ? dest === key && !old
+          ? key === 6
+            ? 5
+            : key + 1
+          : dest
+        : undefined,
+      requireRelease: kind === "Long" && release.checked,
+    };
+  }
+  const roll = chartGrid({
+    chart: host.get,
+    names: host.names,
+    snap: snappedTime,
+    make: makeNote,
+    hint,
+    select(n) {
+      fields(n);
+      draw();
+      hint("");
+    },
+    apply(chart, note) {
+      change(chart, note);
+      hint("");
+    },
+  });
+  btn("put").onclick = () => {
     try {
-      const type = kind.value as Note["type"],
-        time = when.valueAsNumber;
-      const n: Note = {
-        ...old,
-        time,
-        lane: lane.selectedIndex,
-        type,
-        width: width.valueAsNumber,
-        color:
-          old?.type === type
-            ? old.color
-            : type === "Long"
-              ? "#ffcf81"
-              : "#8af7f3",
-        duration: type !== "Tap" ? hold.valueAsNumber : 0,
-        endLane: type === "Slide" ? +select("endLane").value : undefined,
-        requireRelease: type === "Long" && release.checked,
-      };
-      const next = editNote(host.get(), old, n);
-      if (time < left || time > right()) left = time - span / 3;
+      const n = makeNote(lane.selectedIndex, when.valueAsNumber, selected);
+      const next = editNote(host.get(), selected, n);
+      if (n.time < left || n.time > right()) left = n.time - span / 3;
       change(next, n);
-      hint(
-        host.names()[n.lane] +
-          "　" +
-          n.time +
-          " ms に" +
-          (old ? "更新" : "配置") +
-          "しました。",
-      );
+      hint("");
     } catch (e) {
       hint((e as Error).message);
     }
-  }
-  grid.onclick = (e) => {
-    const box = grid.getBoundingClientRect();
-    when.value = String(
-      snappedTime(left + ((e.clientX - box.left) * span) / box.width),
-    );
-    lane.selectedIndex = Math.max(
-      0,
-      Math.min(6, Math.floor(((e.clientY - box.top) * 7) / box.height)),
-    );
-    limits();
-    place();
   };
-  btn("put").onclick = () => place(selected);
   btn("remove").onclick = () => {
     if (selected) {
       change(editNote(host.get(), selected));
@@ -359,7 +345,7 @@ export function chartEditor(host: Host) {
     const id = ++preview;
     btn("listen").textContent = "停止";
     cursor.hidden = false;
-    cursor.style.left = "0";
+    cursor.style.bottom = "0";
     try {
       const started = await host.transport.play(left, right(), 80);
       if (id !== preview) return;
@@ -372,7 +358,7 @@ export function chartEditor(host: Host) {
           stop();
           return;
         }
-        cursor.style.left = percent(Math.max(left, now));
+        cursor.style.bottom = percent(Math.max(left, now));
         animation = requestAnimationFrame(frame);
       }
       frame();
@@ -422,8 +408,8 @@ export function chartEditor(host: Host) {
       !el<HTMLDetailsElement>("rangeTools").open ||
       !(a < b && a < right() && b > left);
     if (!range.hidden) {
-      range.style.left = percent(Math.max(left, a));
-      range.style.width =
+      range.style.bottom = percent(Math.max(left, a));
+      range.style.height =
         ((Math.min(right(), b) - Math.max(left, a)) * 100) / span + "%";
     }
     el("rangeCount").textContent =
@@ -622,7 +608,7 @@ export function chartEditor(host: Host) {
       btn("pasteRange").disabled = true;
       left = 0;
       fields();
-      kind.value = "Tap";
+      kind = "Tap";
       width.value = "1";
       release.checked = false;
       when.value = "0";
@@ -652,10 +638,8 @@ export function chartEditor(host: Host) {
 
       dialog.showModal();
       void audioTools.open();
-      fields();
-      draw();
+      roll.reset();
       visibleRange();
-      hint("");
     },
   };
 }

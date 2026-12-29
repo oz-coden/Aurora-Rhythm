@@ -363,23 +363,33 @@
 <dialog id="editor" class="sheet" aria-labelledby="editorHeading">
 <div class="topline"><div><div class="kicker" id="editMode">CHART EDITOR</div><h3 id="editorHeading">譜面を編集</h3></div><button id="editorClose">完了　×</button></div>
 <div class="sheetBody">
-<div class="row gradeTools"><button id="openChartInfo" class="outline">曲・譜面情報</button><button id="shareChart" class="outline">共有用に書き出す</button><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
 <div class="row transport"><button id="back" aria-label="前の区間">‹</button><output id="rangeLabel"></output><button id="ahead" aria-label="次の区間">›</button>
 <label>表示 <select id="zoom"><option value="1000">1秒</option><option value="2000">2秒</option><option value="4000" selected>4秒</option><option value="8000">8秒</option></select></label>
 <label>グリッド <select id="snap"><option value="1">4分</option><option value="2">8分</option><option value="4" selected>16分</option><option value="3">3連</option><option value="0">自由</option></select></label>
 <button id="liveEntry" aria-haspopup="dialog">リアルタイム入力</button><button id="listen" class="outline">試聴</button><button id="try" class="outline">ここから試奏</button></div>
 <label class="scrub"><canvas id="overview" aria-hidden="true"></canvas><input type="range" id="seek" min="0" step="1" value="0" aria-label="表示区間の開始時刻"></label>
-<div class="detailStrip"><span>波形</span><div><canvas id="detailWave" aria-label="表示区間の波形。押すと時刻欄に入力します"></canvas><i id="waveMark" hidden></i></div></div>
-<div class="roll"><div id="laneLabels" aria-hidden="true"></div><div id="grid" aria-label="配置グリッド"><i id="playhead" hidden></i><div id="glyphs"></div></div></div>
+<div class="chartWorkspace">
+<div class="chartSurface">
+<div class="gridTools">
+<div role="group" aria-label="編集モード"><button id="paintNotes" aria-label="追加モード" aria-pressed="true">追加</button><button id="eraseNotes" aria-label="削除モード" aria-pressed="false">削除</button></div>
+<div id="noteTypes" role="group" aria-label="ノーツの種類"><span id="typeLabel">種類</span><button id="typeTap" aria-pressed="true">タップ</button><button id="typeLong" aria-pressed="false">長押し</button><button id="typeSlide" aria-pressed="false">スライド</button></div>
+</div>
+<div class="roll">
+<div class="detailStrip"><canvas id="detailWave" aria-label="表示区間の波形。押すと時刻欄に入力します"></canvas><i id="waveMark" hidden></i></div>
+<div id="grid" aria-label="配置グリッド。下から上に時間が進みます"><i id="playhead" hidden></i><div id="glyphs"></div></div>
+<span class="timeAxis" aria-hidden="true">↑ 時間</span><div id="laneLabels" aria-hidden="true"></div>
+</div>
+</div>
+<div class="chartSide">
 <div class="row noteFields">
 <label>時刻 (ms)<input type="number" id="when" min="0" step="1" value="0"></label>
 <label>キー<select id="lane"><option>Space</option><option>S</option><option>D</option><option>F</option><option>J</option><option>K</option><option>L</option></select></label>
-<label>種類<select id="kind"><option value="Tap">タップ</option><option value="Long">長押し</option><option value="Slide">スライド</option></select></label>
 <label hidden id="destination">終点キー<select id="endLane"></select></label>
 <label>幅<input id="width" type="number" min="1" max="4" step="1" value="1"></label>
 <label>長さ (ms)<input id="hold" type="number" min="201" value="500" step="1"></label>
 <label class="release"><input id="release" type="checkbox"> 離鍵判定</label>
 </div>
+<div class="row noteSelection"><button id="remove">選択を削除</button><button id="newNote">選択解除</button></div>
 <details class="tool" name="chartTools" id="rangeTools"><summary>範囲編集　<span id="rangeCount"></span></summary>
 <div class="row"><label>開始 ms<input type="number" id="rangeFrom" min="0"></label><label>終了 ms（含まない）<input type="number" id="rangeTo" min="1"></label>
 <button id="visibleRange">表示区間を選択</button><button id="copyRange">コピー</button><button id="mirrorRange">左右反転</button><button id="quantize">グリッドに揃える</button></div>
@@ -392,9 +402,11 @@
 <div id="tempoResult" role="status"></div>
 <small>全難易度に共通。BPM は拍線とスナップ、速度はノーツの移動に反映します。</small></details>
 </div>
+</div>
+<div class="row gradeTools"><button id="openChartInfo" class="outline">曲・譜面情報</button><button id="shareChart" class="outline">共有用に書き出す</button><button id="editRating" class="outline" disabled>推定 Lv. —</button><button id="newVeryHard" hidden>HARD を複製して VERY HARD を作る</button></div>
+</div>
 <div class="row editorStatus"><p id="editHint" role="status"></p><span class="draftState" role="status"></span></div>
 <div class="row editingActions"><button id="noteUndo">元に戻す</button><button id="noteRedo">やり直す</button>
-<button id="remove">削除</button><button id="newNote">選択解除</button>
 <button id="exportChart" class="outline">.arc 保存</button><button id="put" class="primary">追加</button></div>
 </dialog>
 <dialog id="entry" class="sheet" aria-labelledby="entryTitle">

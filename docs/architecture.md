@@ -66,6 +66,8 @@ flowchart TD
   M --> S[setlist]
   M --> R[replays]
   E --> EA[editor-audio]
+  E --> CG[chart-grid]
+  CG --> A
   EA --> AA[audio-analysis]
   E --> LE[live-entry]
   LE --> RE[recording]
@@ -89,6 +91,8 @@ flowchart TD
   S --> LI[library]
   LI --> DB
 ```
+
+[chart-grid.ts](../src/chart-grid.ts) は縦方向の時間と横方向のレーンを入力座標に対応付ける。移動・連続配置・連続削除の途中はプレビューだけを更新し、指を離した時点で1回の編集として確定する。
 
 [editor-audio.ts](../src/editor-audio.ts) が再生と同じデコード済み音源を参照し、音源別補正を加えた区間を [audio-analysis.ts](../src/audio-analysis.ts) に渡す。波形とテンポの解析は端末内で完結する。ノーツの一括整列は [arrangement.ts](../src/arrangement.ts) が実行し、全体を検証してから1回の編集として履歴に記録する。
 

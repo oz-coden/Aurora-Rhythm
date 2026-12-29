@@ -67,7 +67,7 @@ try {
   await check("#title", "練習");
   await check("#tempo", "150 BPM");
   assert.equal(await grid(), 0);
-  await q("#grid").click({ position: { x: 160, y: 12 } });
+  await q("#grid").click({ position: { x: 16, y: 45 } });
   assert.equal(await grid(), 1);
   assert.equal((await exported()).auroraCues.length, 1);
   await q("#when").fill("500");
@@ -75,7 +75,7 @@ try {
   await click("newNote");
   await q("#when").fill("1000");
   await q("#lane").selectOption("D");
-  await q("#kind").selectOption("Long");
+  await click("typeLong");
   await q("#hold").fill("750");
   await q("#width").fill("2");
   await q("#release").check();
@@ -166,7 +166,7 @@ try {
   ]) {
     await click("listen");
     await page.waitForFunction(
-      () => parseFloat(document.querySelector("#playhead").style.left) > 0.1,
+      () => parseFloat(document.querySelector("#playhead").style.bottom) > 0.1,
     );
     await click(action);
     await check("#listen", "試聴");

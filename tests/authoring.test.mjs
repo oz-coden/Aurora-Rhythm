@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { normalize, serializeChart } from "../src/chart.ts";
 import { auto, score, units } from "../src/rules.ts";
 import { playNotes, performanceKey } from "../src/performance.ts";
-import { copyRange, pasteRange, mirrorRange } from "../src/arrangement.ts";
+import {
+  convertNote,
+  copyRange,
+  pasteRange,
+  mirrorRange,
+} from "../src/arrangement.ts";
 import { segment } from "../src/section.ts";
 import { ChartDocument } from "../src/document.ts";
 import { compareLevels } from "../src/rating-check.ts";
@@ -140,4 +145,27 @@ test("Chart credits round-trip without splitting scores or replacing timing", as
   doc.editMetadata({ title: "New", targetAudio: " " }, serializeChart);
   assert.equal("targetAudio" in doc.chart.metadata, false);
   assert.equal(doc.chart.metadata.author, "B");
+});
+
+test("converting a note retains its start and picks an available slide lane", () => {
+  const c = chart([
+    { ...tap, lane: 3 },
+    { ...tap, lane: 4 },
+    { ...tap, lane: 3, time: 400 },
+  ]);
+  const n = c.notes[0];
+  const s = convertNote(c, n, "Slide");
+  assert.deepEqual([s.time, s.lane, s.endLane, s.duration], [100, 3, 2, 299]);
+  assert.equal(convertNote(c, n, "Long").duration, 300);
+  assert.equal(n.type, "Tap");
+  const other = chart();
+  assert.throws(() => convertNote(other, other.notes[0], "Slide"), /中央/);
+  const single = convertNote(other, other.notes[1], "Tap");
+  assert.equal(single.endLane, undefined);
+  assert.equal(single.duration, 0);
+  const full = chart([
+    { ...tap, lane: 6 },
+    { ...tap, lane: 6, time: 300 },
+  ]);
+  assert.throws(() => convertNote(full, full.notes[0], "Long"), /長さ/);
 });
