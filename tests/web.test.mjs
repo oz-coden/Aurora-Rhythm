@@ -167,7 +167,7 @@ test("omitted end uses audio, saved data round-trips and unrenderable bursts fai
 test("slides interpolate missing key times in both directions without crossing mirrored Space", async () => {
   const { crossedLanes } = await import("../src/play-input.ts");
   const trace = (a, b, start = 50) =>
-    crossedLanes(17, a, b, start, 200).map(({ index, time }) => [index, time]);
+    crossedLanes(a, b, start, 200).map(({ index, time }) => [index, time]);
   assert.deepEqual(trace(1, 4), [
     [2, 100],
     [3, 150],

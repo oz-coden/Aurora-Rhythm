@@ -145,7 +145,8 @@ test("audio alignment maps event times back to chart time through slow lead-in, 
       assert.ok(await t.play(from, until, 1000, rate));
       assert.equal(call.delay, 1 + wait / rate);
       assert.equal(call.offset, offset);
-      assert.equal(call.duration, seconds);
+      assert.ok(Math.abs(call.endAt - offset - seconds) < 1e-9);
+      assert.equal(call.duration, undefined);
       assert.equal(call.volume, seconds === 0.05 ? 0 : 0.5);
       for (const ms of [-100, 0, 200, until - from]) {
         assert.ok(

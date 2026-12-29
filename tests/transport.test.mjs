@@ -54,6 +54,7 @@ test("a full demo seeks on one voice and refreshes the mapping through the judgm
   const { transport, voices, play } = demo(250);
   await play(0, 1650);
   const voice = voices[0];
+  assert.equal(voice.options.endAt, 10);
   assert.equal(voice.options.duration, undefined);
   for (const target of [8000, 500, 9000, 0, 4000]) {
     voice.position += 0.3;
@@ -72,7 +73,7 @@ test("a full demo seeks on one voice and refreshes the mapping through the judgm
   assert.equal(voices.length, 2);
 });
 
-test("count-in, silent padding and trimmed demos schedule the requested interval", async () => {
+test("count-in and silent padding schedule the requested interval", async () => {
   const { transport, voices, play } = demo(-500, 11500);
   await play(0, 1650);
   transport.pause();
@@ -87,13 +88,39 @@ test("count-in, silent padding and trimmed demos schedule the requested interval
   transport.pause();
   await play(11000);
   assert.equal(voices[3].options.volume, 0);
+  assert.equal(voices[3].options.endAt, 0.05);
+});
 
-  const trimmed = demo(0, 8000);
-  await trimmed.play(2000);
-  assert.equal(trimmed.voices[0].options.duration, 6);
-  trimmed.transport.pause();
-  await trimmed.play(500);
-  assert.equal(trimmed.voices[1].options.duration, 7.5);
+test("trimmed demos keep one offset-adjusted endpoint across repeated seeks", async () => {
+  const { transport, voices, play } = demo(250, 8000);
+  await play(2000, 1650);
+  const voice = voices[0];
+  assert.equal(voice.options.offset, 2.25);
+  assert.equal(voice.options.endAt, 8.25);
+  assert.equal(voice.options.duration, undefined);
+  voice.position = 3;
+  for (const target of [500, 7900, 0, 4000]) {
+    transport.pause();
+    assert.ok(await play(target));
+    assert.equal(voices.length, 1);
+    assert.equal(voice.position, (target + 250) / 1000);
+    assert.equal(transport.time(20), target);
+  }
+});
+
+test("a new demo endpoint or alignment replaces the paused voice", async () => {
+  const { transport, voices, play } = demo(0, 8000);
+  await play(2000);
+  for (const [until, shift] of [[9000, 0], [7000, 0], [7000, -250]]) {
+    const previous = voices.at(-1);
+    previous.position = 3;
+    transport.pause();
+    transport.songOffset = shift;
+    assert.ok(await transport.play(500, until, 0, 1, "demo"));
+    assert.equal(previous.state, "stopped");
+    assert.equal(voices.at(-1).options.endAt, (until + shift) / 1000);
+  }
+  assert.equal(voices.length, 4);
 });
 
 test("an old seek cannot restart the demo after cancellation during unlock", async () => {
