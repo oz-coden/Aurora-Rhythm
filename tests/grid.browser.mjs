@@ -97,8 +97,6 @@ try {
   );
 
   const device = await page.context().newCDPSession(page);
-  // Keep a single emulated finger for the grid and mode buttons. Send
-  // each release only after Chromium acknowledges the preceding press.
   const touch = (type, point) =>
     device.send("Input.dispatchTouchEvent", {
       type,
@@ -108,20 +106,27 @@ try {
     const button = q(id);
     await button.scrollIntoViewIfNeeded();
     const { x, y, width, height } = await button.boundingBox();
-    const events = await button.evaluateHandle((el) => {
-      const trace = [];
-      for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
-        el.addEventListener(type, () => trace.push(type), { once: true });
-      return trace;
-    });
-    await touch("touchStart", { x: x + width / 2, y: y + height / 2 });
+    const center = { x: x + width / 2, y: y + height / 2 };
+    // A cancelled tap and a release over a different control must do nothing.
+    await touch("touchStart", center);
+    await touch("touchCancel");
+    assert.equal(await button.getAttribute("aria-pressed"), "false");
+    await touch("touchStart", center);
+    await touch("touchMove", { ...center, y: y + height + 20 });
     await touch("touchEnd");
-    try {
-      await q(id + '[aria-pressed="true"]').waitFor();
-    } finally {
-      console.log(id, await events.jsonValue());
-      await events.dispose();
-    }
+    assert.equal(await button.getAttribute("aria-pressed"), "false");
+    // Some Chromium builds emit pointerup but no click after dragging notes.
+    await button.evaluate((el) =>
+      el.addEventListener(
+        "click",
+        (e) => {
+          if (e.pointerType === "touch") e.stopImmediatePropagation();
+        },
+        { capture: true },
+      ),
+    );
+    await button.tap();
+    await q(id + '[aria-pressed="true"]').waitFor();
     at = await layout();
   }
   async function stroke(from, to, cancel = false) {
@@ -183,6 +188,10 @@ try {
   );
   await click("noteUndo");
   assert.equal(await count(), 0);
+  await q("eraseNotes").press("Enter");
+  assert.equal(await q("eraseNotes").getAttribute("aria-pressed"), "true");
+  await click("paintNotes");
+  assert.equal(await q("paintNotes").getAttribute("aria-pressed"), "true");
   for (const [width, height] of [
     [320, 654],
     [844, 390],
