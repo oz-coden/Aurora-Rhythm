@@ -63,7 +63,7 @@ try {
   await click("chartEdit");
   await fill("when", 600);
   await q("lane").selectOption({ index: 1 });
-  await q("kind").selectOption("Slide");
+  await click("typeSlide");
   await q("endLane").selectOption("3");
   await fill("hold", 600);
   await click("put");

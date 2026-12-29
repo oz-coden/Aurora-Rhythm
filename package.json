@@ -9,7 +9,7 @@
     "check": "tsc --noEmit",
     "test:browser": "npm run test:browser:play && npm run test:browser:editor && npm run test:browser:records",
     "test:browser:play": "node tests/browser.mjs && node tests/play.browser.mjs && node tests/pause.browser.mjs && node tests/personalization.browser.mjs",
-    "test:browser:editor": "node tests/editor.browser.mjs && node tests/difficulty.browser.mjs && node tests/authoring.browser.mjs && node tests/sharing.browser.mjs",
+    "test:browser:editor": "node tests/editor.browser.mjs && node tests/grid.browser.mjs && node tests/difficulty.browser.mjs && node tests/authoring.browser.mjs && node tests/sharing.browser.mjs",
     "test:browser:records": "node tests/progress.browser.mjs && node tests/mobile.browser.mjs && node tests/library.browser.mjs && node tests/catalog.browser.mjs && node tests/media.browser.mjs"
   },
   "dependencies": {
