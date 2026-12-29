@@ -9,36 +9,6 @@ function stereo(buffer: Samples) {
   );
 }
 
-// Keep the time scale fixed when the editor window includes silent padding.
-export function windowPeaks(
-  buffer: Samples,
-  from: number,
-  to: number,
-  count: number,
-) {
-  const channels = stereo(buffer);
-  const sample = (i: number) =>
-    Math.max(
-      0,
-      Math.min(
-        buffer.length,
-        Math.round(
-          ((from + ((to - from) * i) / count) * buffer.sampleRate) / 1000,
-        ),
-      ),
-    );
-  let start = sample(0);
-  return Array.from({ length: count }, (_, i) => {
-    const end = sample(i + 1);
-    let peak = 0;
-    for (const channel of channels)
-      for (let j = start; j < end; j++)
-        peak = Math.max(peak, Math.abs(channel[j]));
-    start = end;
-    return peak;
-  });
-}
-
 // Measure attacks in 5 ms frames. A short-term energy rise captures kicks;
 // first differences also pick up quieter, higher-frequency attacks.
 export function estimateTempo(buffer: Samples, from: number, to: number) {

@@ -3,7 +3,7 @@ import test from "node:test";
 import { normalize, parseChart } from "../src/chart.ts";
 import { compareAudio, sharedChart } from "../src/sharing.ts";
 import { chartWave, Transport } from "../src/transport.ts";
-import { TimeMapping } from "@simpludify/time";
+import { TimeMapping } from "@simpludify/runtime";
 
 const recording = { durationMs: 6000, sha256: "a".repeat(64) };
 const data = {

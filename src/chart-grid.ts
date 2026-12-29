@@ -109,8 +109,36 @@ export function chartGrid(host: GridHost) {
     button("put").disabled = remove;
     host.select();
   }
-  add.onclick = () => mode(false);
-  erase.onclick = () => mode(true);
+  // Chromium can suppress the click immediately after a grid drag. Accept
+  // a primary touch released on the same button, never a drag or a cancel.
+  function modeButton(el: HTMLButtonElement, remove: boolean) {
+    let press: PointerEvent | undefined;
+    el.onpointerdown = (e) => {
+      if (e.pointerType === "touch" && e.isPrimary) press = e;
+    };
+    el.onpointercancel = (e) => {
+      if (press?.pointerId === e.pointerId) press = undefined;
+    };
+    el.onpointerup = (e) => {
+      if (!press || press.pointerId !== e.pointerId) return;
+      const distance = Math.hypot(
+        e.clientX - press.clientX,
+        e.clientY - press.clientY,
+      );
+      press = undefined;
+      if (
+        distance < 10 &&
+        el.contains(document.elementFromPoint(e.clientX, e.clientY))
+      )
+        mode(remove);
+    };
+    // Retain keyboard and mouse activation without handling the same tap twice.
+    el.onclick = (e) => {
+      if (e.pointerType !== "touch" || deleting !== remove) mode(remove);
+    };
+  }
+  modeButton(add, false);
+  modeButton(erase, true);
   grid.oncontextmenu = (e) => e.preventDefault();
 
   // A stroke only changes the preview until release. Cancelling a gesture

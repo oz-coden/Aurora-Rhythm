@@ -1,3 +1,4 @@
+import { barPeak } from "./waveform.ts";
 import type { Cue } from "./rules.ts";
 import { colors, forms } from "./light.ts";
 import { $, field, set, selected, clock } from "./ui.ts";
@@ -83,7 +84,7 @@ export function lightPanel(
       ctx = el.getContext("2d")!;
     const n = Math.min(wave.length, Math.floor(w / 6));
     for (let i = 0; i < n; i++) {
-      const y = wave[Math.floor((i * wave.length) / n)] * h * 0.91;
+      const y = barPeak(wave, i, n) * h * 0.91;
       ctx.fillStyle = tintAt((i / n) * duration) + "99";
       ctx.fillRect(
         (i * w) / n,

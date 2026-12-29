@@ -5,7 +5,7 @@ import { score, auto, units } from "../src/rules.ts";
 import { estimateLevel } from "../src/rating.ts";
 import { segment } from "../src/section.ts";
 import { Transport } from "../src/transport.ts";
-import { TimeMapping } from "@simpludify/time";
+import { TimeMapping } from "@simpludify/runtime";
 import { playNotes, performanceKey } from "../src/performance.ts";
 import {
   rankFor,

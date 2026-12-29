@@ -1,5 +1,5 @@
 import { infoKeys, type ChartInfo } from "./chart.ts";
-import { SnapshotHistory } from "@simpludify/history";
+import { SnapshotHistory } from "@simpludify/runtime";
 import { layoutOf, updateLayout, type Difficulty } from "./performance.ts";
 import type { Chart, Layout } from "./rules.ts";
 

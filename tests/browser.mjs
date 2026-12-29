@@ -60,7 +60,7 @@ import fs from "node:fs";
         window.schedule = {
           clock: this.context,
           anchor: args[0],
-          duration: args[2],
+          duration: args[2] ?? this.buffer.duration - args[1],
           ramps: ramps.splice(0),
         };
         return original.apply(this, args);

@@ -85,7 +85,7 @@ export function pauseControls(
     generation++;
     dragging = false;
     host.reset();
-    transport.stop();
+    transport.pause();
     show(message);
   }
 
@@ -105,6 +105,7 @@ export function pauseControls(
         s.stop,
         s.demo || s.replay ? 0 : 2000,
         s.drill?.rate,
+        s.request?.kind === "demo" ? "demo" : "clip",
       );
       if (token !== generation || s !== host.current()) return;
       if (!ok || document.hidden || !s.resume(target)) {
@@ -130,7 +131,7 @@ export function pauseControls(
     if (request) host.restart(request);
   };
 
-  // Only commit a waveform drag on release, so it schedules one audio clip.
+  // Only seek once on release, even when the drag spans many frames.
   wave.oninput = () => {
     dragging = true;
     set("position", clock(wave.valueAsNumber));
@@ -143,6 +144,7 @@ export function pauseControls(
     const s = host.current();
     if (!s.playing || s.request?.kind !== "demo") return;
     s.pause();
+    transport.pause();
     host.reset();
     void resume(wave.valueAsNumber);
   };

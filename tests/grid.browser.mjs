@@ -97,15 +97,51 @@ try {
   );
 
   const device = await page.context().newCDPSession(page);
+  const touch = (type, point) =>
+    device.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: point ? [{ ...point, id: 1 }] : [],
+    });
+  async function tapMode(id) {
+    const button = q(id);
+    await button.scrollIntoViewIfNeeded();
+    const { x, y, width, height } = await button.boundingBox();
+    const center = { x: x + width / 2, y: y + height / 2 };
+    // A cancelled tap and a release over a different control must do nothing.
+    await touch("touchStart", center);
+    await touch("touchCancel");
+    assert.equal(await button.getAttribute("aria-pressed"), "false");
+    await touch("touchStart", center);
+    await touch("touchMove", { ...center, y: y + height + 20 });
+    await touch("touchEnd");
+    assert.equal(await button.getAttribute("aria-pressed"), "false");
+    // Some Chromium builds emit pointerup but no click after dragging notes.
+    await button.evaluate((el) =>
+      el.addEventListener(
+        "click",
+        (e) => {
+          if (e.pointerType === "touch") e.stopImmediatePropagation();
+        },
+        { capture: true },
+      ),
+    );
+    await button.tap();
+    await q(id + '[aria-pressed="true"]').waitFor();
+    at = await layout();
+  }
   async function stroke(from, to, cancel = false) {
-    const touch = (type, point) =>
-      device.send("Input.dispatchTouchEvent", {
-        type,
-        touchPoints: point ? [{ ...point, id: 1 }] : [],
-      });
     await touch("touchStart", from);
     await touch("touchMove", to);
-    await touch(cancel ? "touchCancel" : "touchEnd");
+    if (cancel) {
+      // Observe the erase preview and its rollback before starting the next
+      // gesture. The number of committed notes is six throughout cancellation.
+      const preview = page.locator("#glyphs .faded");
+      await preview.nth(3).waitFor();
+      await touch("touchCancel");
+      await preview.first().waitFor({ state: "detached" });
+    } else {
+      await touch("touchEnd");
+    }
   }
   await page.setViewportSize({ width: 390, height: 844 });
   at = await layout();
@@ -116,24 +152,35 @@ try {
   await click("noteRedo");
   assert.equal(await count(), 6);
   await stroke(at(1, 1000), at(1, 1500));
-  assert.equal((await notes()).find((n) => n.lane === 1).time, 1500);
-  await q("eraseNotes").tap();
+  // Keep the touch sequence on the grid. Exporting scrolls to the save
+  // button and changes the sheet height when the download message appears.
+  const moved = page.locator('#glyphs button[aria-pressed="true"]');
+  assert.match(await moved.getAttribute("aria-label"), /1500 ms$/);
+  await tapMode("eraseNotes");
   await stroke(at(2, 1000), at(5, 1000), true);
   assert.equal(await count(), 6);
   await stroke(at(2, 1000), at(5, 1000));
   assert.equal(await count(), 2);
+  assert.deepEqual(
+    (await notes()).filter((n) => n.time < 4000).map((n) => [n.lane, n.time]),
+    [
+      [1, 1500],
+      [2, 2000],
+    ],
+  );
   await click("noteUndo");
   assert.equal(await count(), 6);
   await click("noteRedo");
+  at = await layout();
   for (const [lane, time] of [
     [1, 1500],
     [2, 2000],
   ]) {
-    const { x, y } = at(lane, time);
-    await page.touchscreen.tap(x, y);
+    await touch("touchStart", at(lane, time));
+    await touch("touchEnd");
   }
   assert.equal(await count(), 0);
-  await q("paintNotes").tap();
+  await tapMode("paintNotes");
   await stroke(at(2, 500), at(2, 1000));
   assert.deepEqual(
     (await notes()).map((n) => n.time),
@@ -141,6 +188,10 @@ try {
   );
   await click("noteUndo");
   assert.equal(await count(), 0);
+  await q("eraseNotes").press("Enter");
+  assert.equal(await q("eraseNotes").getAttribute("aria-pressed"), "true");
+  await click("paintNotes");
+  assert.equal(await q("paintNotes").getAttribute("aria-pressed"), "true");
   for (const [width, height] of [
     [320, 654],
     [844, 390],

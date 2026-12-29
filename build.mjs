@@ -78,6 +78,10 @@ const notices = pkgs
   })
   .join("\n\n");
 const html = read("index.html")
+  .replace(
+    "SIMPLUDIFY_VERSION",
+    JSON.parse(read("node_modules/@simpludify/web/package.json")).version,
+  )
   .replace("/* ENGINE */", () => get(".css"))
   .replace("/* LOCAL */", () => read("src/style.css"))
   .replace("/* APP */", () => get(".js").replace(/<\/script/gi, "<\\/script"))
