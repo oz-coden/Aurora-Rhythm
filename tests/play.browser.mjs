@@ -160,6 +160,18 @@ try {
   await until("best", "1,000,000");
   await click("go");
   await playing();
+  // Desktop and non-fullscreen play use the same touch targets.
+  assert.ok(
+    await p.evaluate(() => {
+      const board = document.querySelector("#board").getBoundingClientRect();
+      const buttons = [...document.querySelectorAll("#keycaps button")];
+      return buttons.every((b, i) => {
+        const x = board.x + ((i + 0.5) * board.width) / buttons.length;
+        const at = (h) => document.elementFromPoint(x, board.bottom - board.height * h);
+        return at(0.3) === b && at(0.36) !== b;
+      });
+    }),
+  );
   await finished();
   assert.equal(await text("score"), "0000000");
   assert.equal(await text("best"), "1,000,000");
