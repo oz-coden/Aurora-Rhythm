@@ -3,7 +3,8 @@ import { inputLimit, judgmentTail, type Take } from "./performance.ts";
 import { segment, type Drill } from "./section.ts";
 
 export type Request =
-  | { kind: "manual" | "demo" }
+  | { kind: "manual"; quickFinish?: boolean }
+  | { kind: "demo" }
   | { kind: "replay"; take: Take; cinema: boolean }
   | { kind: "editor"; from: number; to: number }
   | { kind: "focus"; center: number; automatic: boolean }
@@ -64,7 +65,13 @@ export class PlaybackSession {
       !!this.drill || this.fromEditor || request?.kind === "focus";
     this.recordable = request?.kind === "manual";
     this.start = section.start;
+    // End manual play after the last playable tail. A hold may outlast
+    // later taps, and the full judgment window still follows the audio.
     this.stop = section.stop;
+    if (request?.kind === "manual" && request.quickFinish && section.chosen.length) {
+      const last = section.chosen.reduce((t, n) => Math.max(t, n.time + n.duration), 0);
+      this.stop = Math.min(section.stop, last + 300);
+    }
     this.end = this.stop + judgmentTail;
     this.correction =
       this.demo || this.replay ? 0 : offset * (this.drill?.rate ?? 1);

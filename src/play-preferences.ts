@@ -14,6 +14,7 @@ export function playPreferences(
   },
 ) {
   const calm = field("calm"),
+    quickFinish = field("quickFinish"),
     fx = field("effects"),
     gain = field("volume"),
     offsetField = field("offset");
@@ -26,6 +27,8 @@ export function playPreferences(
   mixSettings("strike", prefs.strike, settings);
   mixSettings("verdict", prefs.verdict, settings);
   calm.checked = prefs.calm;
+  quickFinish.checked = prefs.quickFinish ?? false;
+  quickFinish.onchange = settings;
   fx.checked = prefs.effects;
   gain.value = String(prefs.volume);
   offsetField.value = String(prefs.offset);
@@ -45,6 +48,7 @@ export function playPreferences(
       offset: offsetMs(),
       calm: calm.checked,
       effects: fx.checked,
+      quickFinish: quickFinish.checked,
     });
     set("prefStatus", ok ? "" : "設定はこのタブ内のみ有効です。");
   }
@@ -84,6 +88,9 @@ export function playPreferences(
   };
   return {
     offsetMs,
+    get quickFinish() {
+      return quickFinish.checked;
+    },
     get volume() {
       return +gain.value / 100;
     },

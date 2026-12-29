@@ -77,6 +77,9 @@ try {
   await p.goto(pathToFileURL(process.cwd() + "/dist/index.html").href);
   await playable();
   await click("settings");
+  await click("playPrefsTab");
+  assert.equal(await q("quickFinish").isChecked(), false);
+  await q("quickFinish").check();
   await click("soundPrefsTab");
   await click("calibrate");
   await p.waitForSelector("#tap:enabled");
@@ -105,6 +108,11 @@ try {
   assert.equal(await q("volume").inputValue(), "38");
   assert.equal(await q("effects").isChecked(), false);
   assert.equal(await q("calm").isChecked(), true);
+  assert.equal(await q("quickFinish").isChecked(), true);
+  await click("settings");
+  await click("playPrefsTab");
+  await q("quickFinish").uncheck();
+  await click("close");
   console.log("Tap calibration, double-hit rejection, settings reload PASS");
   await click("openTrack");
   await p.locator('[data-level="normal"]').click();
