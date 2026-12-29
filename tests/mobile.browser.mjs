@@ -81,9 +81,15 @@ try {
           Promise.reject(new DOMException("Fullscreen disabled"));
       });
     }
-    if (mode !== "portrait") {
-      await tap("settings");
-      await tap("viewPrefsTab");
+    await tap("settings");
+    await tap("viewPrefsTab");
+    if (mode === "portrait") {
+      await page.fill("#speed", "10");
+      await tap("speedDown");
+      assert.equal(await page.inputValue("#speed"), "9.95");
+      await tap("speedUp");
+      assert.equal(await page.inputValue("#speed"), "10.00");
+    } else {
       if (six) await page.locator("#lineGap").press("End");
       else await tap("lineEdge");
       await page.selectOption("#lineWeight", "10");
@@ -91,8 +97,8 @@ try {
         await page.locator("#lineGap").inputValue(),
         six ? "240" : "6",
       );
-      await tap("close");
     }
+    await tap("close");
     if (mode !== "landscape") {
       await tap("fullscreen");
       await page.waitForSelector('#fullscreen[aria-pressed="true"]');
@@ -143,18 +149,25 @@ try {
             y + height > innerHeight
           )
             throw Error("Touch key outside viewport");
-          if (wide) {
-            // Try both sides of each column, including the visible key gutters.
-            for (const px of [x + 1, x + width - 1])
-              for (const py of [hitY, row.bottom - 8])
-                if (document.elementFromPoint(px, py) !== b)
-                  throw Error("Unplayable lane edge " + id);
-            if (width < 96 || height < 110)
-              throw Error("Small landscape target");
-          } else if (y < row.top) throw Error("Portrait hit area changed");
+          // The whole column is playable from a quarter-lane above the
+          // line to the bottom edge, including the gutters between keys.
+          const top = hitY - board.height * 0.25;
+          if (Math.abs(y - top) > 1) throw Error("Incorrect reach " + id);
+          for (const px of [x + 1, x + width - 1]) {
+            for (const py of [top + 2, hitY, row.top, row.bottom - 8])
+              if (document.elementFromPoint(px, py) !== b)
+                throw Error("Unplayable lane edge " + id);
+            if (document.elementFromPoint(px, top - 2) === b)
+              throw Error("Hit area too tall " + id);
+          }
+          const face = parseFloat(getComputedStyle(b, "::before").top);
+          if (Math.abs(y + face - row.top - (wide ? 3 : 4)) > 1)
+            throw Error("Key face moved " + id);
+          if (wide && (width < 96 || height < 110))
+            throw Error("Small landscape target");
           return {
             x: x + width / 2,
-            y: wide ? hitY : y + height / 2,
+            y: hitY - board.height * 0.2,
             id: id + 1,
           };
         },

@@ -2,6 +2,8 @@ import {
   defaultLine,
   validLine,
   laneHeight,
+  minSpeed,
+  maxSpeed,
   type LineSettings,
 } from "./judgment-line.ts";
 import {
@@ -9,6 +11,7 @@ import {
   validAppearance,
   type Appearance,
 } from "./appearance.ts";
+import { setupSpeed } from "./speed-control.ts";
 import { setupAppearance } from "./appearance-controls.ts";
 import { KeyCode } from "@simpludify/web";
 import { $, button, field, selected, set } from "./ui.ts";
@@ -90,8 +93,8 @@ export function validControls(
     validAppearance(v.appearance) &&
     typeof v.six === "boolean" &&
     Number.isInteger(v.speed) &&
-    v.speed! >= 50 &&
-    v.speed! <= 300 &&
+    v.speed! >= minSpeed &&
+    v.speed! <= maxSpeed &&
     Number.isInteger(v.alpha) &&
     v.alpha! >= 0 &&
     v.alpha! <= 100 &&
@@ -125,7 +128,6 @@ export function setupControls(
   apply: (modeChanged: boolean) => void,
 ) {
   const dialog = $<HTMLDialogElement>("dialog"),
-    speed = field("speed"),
     alpha = field("alpha"),
     gap = field("lineGap"),
     weight = $<HTMLSelectElement>("lineWeight"),
@@ -140,9 +142,10 @@ export function setupControls(
     $("bindings").append(b);
     return b;
   });
+  const refreshSpeed = setupSpeed(c, commit);
   let waiting = -1;
   function refresh() {
-    speed.value = String(c.speed);
+    refreshSpeed();
     alpha.value = String(c.alpha);
     gap.value = String(c.lineGap);
     weight.value = String(c.lineWeight);
@@ -156,7 +159,6 @@ export function setupControls(
     preview.style.setProperty("--weight", c.lineWeight / 2 + "px");
     preview.style.setProperty("--column", 100 / (c.six ? 6 : 8) + "%");
     $("keycaps").style.setProperty("--gap-ratio", String(fraction));
-    set("speedValue", (c.speed / 100).toFixed(2) + "×");
     set("alphaValue", c.alpha + "%");
     mirror.checked = c.mirror;
     $("flash").style.setProperty("--gap", 100 * fraction + "%");
@@ -200,10 +202,6 @@ export function setupControls(
   };
   six.onchange = toggle;
   button("six").onclick = toggle;
-  speed.oninput = () => {
-    c.speed = +speed.value;
-    commit();
-  };
   alpha.oninput = () => {
     c.alpha = +alpha.value;
     commit();

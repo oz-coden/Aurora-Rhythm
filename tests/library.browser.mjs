@@ -135,6 +135,7 @@ try {
   console.log("Slide autoplay, personal level statistics PASS");
   await click("settings");
   await click("viewPrefsTab");
+  await fill("speed", 9.75);
   await click("lineEdge");
   await q("lineWeight").selectOption("10");
   await click("soundPrefsTab");
@@ -144,6 +145,7 @@ try {
   const backup = await download("backupOut");
   assert.equal(backup.data.rows.length, 1);
   assert.equal(backup.data.settings.offset, 37);
+  assert.equal(backup.data.controls.speed, 975);
   await q("backupFile").setInputFiles(
     file("broken.json", { ...backup, checksum: "bad" }),
   );
@@ -163,6 +165,7 @@ try {
   ]);
   await other.waitForSelector("#demo:enabled");
   assert.equal(await other.locator("#offset").inputValue(), "37");
+  assert.equal(await other.locator("#speed").inputValue(), "9.75");
   assert.equal(await other.locator("#lineGap").inputValue(), "6");
   assert.equal(await other.locator("#lineWeight").inputValue(), "10");
   await other.click("#openTrack");

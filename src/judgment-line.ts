@@ -13,3 +13,14 @@ export function validLine(v: Partial<LineSettings>) {
 export function lineY(gap: number) {
   return laneHeight - gap;
 }
+
+// Speed is stored as hundredths of the player's display multiplier.
+export const minSpeed = 50,
+  maxSpeed = 1000,
+  speedStep = 5;
+export function scrollSpeed(speed: number) {
+  return (0.34 * speed) / 100;
+}
+export function travelMs(speed: number, gap: number) {
+  return lineY(gap) / scrollSpeed(speed);
+}

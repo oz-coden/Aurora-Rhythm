@@ -1,6 +1,7 @@
 import {
   defaultLine,
   lineY,
+  scrollSpeed,
   laneHeight,
   type LineSettings,
 } from "./judgment-line.ts";
@@ -118,7 +119,7 @@ export function highway(scene: Scene, caps: HTMLElement[]) {
     rim.v.height = controls.lineWeight + 10;
     halo.v.height = controls.lineWeight + 26;
     const six = controls.six,
-      speed = (0.34 * controls.speed) / 100,
+      speed = scrollSpeed(controls.speed),
       size = 640 / (six ? 6 : 8),
       edge = six ? 1 : 0;
     plate.v.color = controls.alpha ? 0x000000 : 0x091328;

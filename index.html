@@ -218,7 +218,17 @@
 <div id="bindings"></div><p id="bindHint" role="status"></p>
 </section>
 <section id="viewPrefs" aria-labelledby="viewPrefsTab" hidden>
-<div class="sliderPair"><label>ノーツ速度 <output id="speedValue"></output><input type="range" id="speed" min="50" max="300" step="5" value="100"></label><label>レーンの透明度 <output id="alphaValue"></output><input type="range" id="alpha" min="0" max="100" step="5" value="0"></label></div>
+<div class="sliderPair">
+<div class="speedControl">
+<output id="speedValue" for="speed lineGap" title="譜面倍率1倍で判定ラインに届くまでの時間"></output><label for="speed">ノーツ速度</label>
+<div class="speedSteps">
+<button class="outline" id="speedDown" aria-label="ノーツ速度を下げる">−</button>
+<div><input type="number" inputmode="decimal" id="speed" value="1.00" aria-describedby="speedValue"><span aria-hidden="true">倍</span></div>
+<button class="outline" id="speedUp" aria-label="ノーツ速度を上げる">＋</button>
+</div>
+</div>
+<label>レーンの透明度 <output id="alphaValue"></output><input type="range" id="alpha" min="0" max="100" step="5" value="0"></label>
+</div>
 <section class="linePanel" aria-labelledby="lineHeading">
 <div class="row bindHead"><h4 id="lineHeading">判定ライン</h4><button class="outline" id="lineReset">標準に戻す</button></div>
 <div id="linePreview" aria-hidden="true"><div><i></i><b></b><em></em><span>FAST</span></div></div>

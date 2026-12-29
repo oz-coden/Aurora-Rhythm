@@ -137,9 +137,49 @@ try {
   await range("strike", 48);
   await range("verdict", 21);
   await click("viewPrefsTab");
-  await range("speed", 145);
+  const speed = q("speed");
+  assert.equal(await speed.inputValue(), "1.00");
+  assert.match(await text("speedValue"), /1941 ms/);
+  await speed.fill("12");
+  await speed.press("Enter");
+  assert.equal(await speed.inputValue(), "10.00");
+  assert.ok(await q("speedUp").isDisabled());
+  await click("speedDown");
+  assert.equal(await speed.inputValue(), "9.95");
+  await speed.fill("0.1");
+  await speed.blur();
+  assert.equal(await speed.inputValue(), "0.50");
+  assert.ok(await q("speedDown").isDisabled());
+  await q("speedUp").hover();
+  await page.mouse.down();
+  await page.waitForFunction(
+    () => document.querySelector("#speed").valueAsNumber >= 0.6,
+  );
+  await page.mouse.up();
+  const held = await speed.inputValue();
+  await page.waitForTimeout(180);
+  assert.equal(await speed.inputValue(), held);
+  await speed.fill("");
+  await speed.blur();
+  assert.equal(await speed.inputValue(), held);
+  await speed.fill("4.52");
+  await speed.blur();
+  assert.equal(await speed.inputValue(), "4.50");
+  assert.match(await text("speedValue"), /431 ms/);
+  const note = page.locator("#linePreview b");
+  assert.equal(await note.evaluate((n) => n.getAnimations().length), 0);
+  await q("calm").uncheck();
+  await page.waitForFunction(
+    () => document.querySelector("#linePreview b").getAnimations().length,
+  );
+  const travel = await note.evaluate((n) =>
+    n.getAnimations()[0].effect.getTiming().duration / 2,
+  );
+  assert.equal(Math.round(travel), 431);
+  await q("calm").check();
   await range("alpha", 70);
   await range("lineGap", 180);
+  assert.match(await text("speedValue"), /353 ms/);
   await q("lineWeight").selectOption("10");
   await click("playPrefsTab");
   await page.locator("#bindings button").nth(1).click();
@@ -155,7 +195,7 @@ try {
   await click("settings");
   assert.equal(await q("strike").inputValue(), "48");
   assert.equal(await q("verdict").inputValue(), "21");
-  assert.equal(await q("speed").inputValue(), "145");
+  assert.equal(await speed.inputValue(), "4.50");
   assert.equal(await q("lineGap").inputValue(), "180");
   assert.equal(await q("lineWeight").inputValue(), "10");
   await click("viewPrefsTab");
