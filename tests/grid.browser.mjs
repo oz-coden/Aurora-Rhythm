@@ -105,7 +105,16 @@ try {
       });
     await touch("touchStart", from);
     await touch("touchMove", to);
-    await touch(cancel ? "touchCancel" : "touchEnd");
+    if (cancel) {
+      // Observe the erase preview and its rollback before starting the next
+      // gesture. The number of committed notes is six throughout cancellation.
+      const preview = page.locator("#glyphs .faded");
+      await preview.nth(3).waitFor();
+      await touch("touchCancel");
+      await preview.first().waitFor({ state: "detached" });
+    } else {
+      await touch("touchEnd");
+    }
   }
   await page.setViewportSize({ width: 390, height: 844 });
   at = await layout();
@@ -118,6 +127,9 @@ try {
   await stroke(at(1, 1000), at(1, 1500));
   assert.equal((await notes()).find((n) => n.lane === 1).time, 1500);
   await q("eraseNotes").tap();
+  await q('eraseNotes[aria-pressed="true"]').waitFor();
+  // Exporting the file and tapping the tools can scroll the sheet.
+  at = await layout();
   await stroke(at(2, 1000), at(5, 1000), true);
   assert.equal(await count(), 6);
   await stroke(at(2, 1000), at(5, 1000));
@@ -125,6 +137,7 @@ try {
   await click("noteUndo");
   assert.equal(await count(), 6);
   await click("noteRedo");
+  at = await layout();
   for (const [lane, time] of [
     [1, 1500],
     [2, 2000],
@@ -134,6 +147,8 @@ try {
   }
   assert.equal(await count(), 0);
   await q("paintNotes").tap();
+  await q('paintNotes[aria-pressed="true"]').waitFor();
+  at = await layout();
   await stroke(at(2, 500), at(2, 1000));
   assert.deepEqual(
     (await notes()).map((n) => n.time),
